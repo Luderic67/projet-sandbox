@@ -1,0 +1,128 @@
+extends TestCase
+
+var reg: GroundTypeRegistry
+
+
+func before_each():
+	reg = GroundTypeRegistry.new()
+	reg.load_from_file(GroundTypeRegistry.DEFAULT_PATH)
+
+
+func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func test_aller_retour_identique():
+	var w := WorldData.create_new("Brumeval", 9007199254740993, "herbe")
+	w.unlock_chunk(Vector2i(0, 0), "terre")
+	w.get_chunk(Vector2i(6, 6)).ground[0].set_pixel(17, 33, Color(0.25, 0.75, 0, 0))
+	var dir := tmp_dir().path_join("brumeval")
+	assert_eq(WorldSerializer.save_world(w, dir), OK)
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_eq(r.error, "")
+	assert_eq(r.world.world_name, "Brumeval")
+	assert_eq(r.world.world_seed, 9007199254740993)
+	assert_eq(r.world.unlocked_coords(), w.unlocked_coords())
+	for c in w.unlocked_coords():
+		assert_true(r.world.get_chunk(c).is_equal(w.get_chunk(c)), "bloc %s" % c)
+
+
+func test_le_json_est_lisible_et_contient_la_version():
+	var w := WorldData.create_new("Brumeval", 12345, "herbe")
+	var dir := tmp_dir().path_join("lisible")
+	WorldSerializer.save_world(w, dir)
+	var data = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
+	assert_eq(int(data["format_version"]), WorldSerializer.FORMAT_VERSION)
+	assert_eq(data["seed"], "12345")
+	assert_eq(data["name"], "Brumeval")
+	assert_eq(data["chunks"].size(), 16)
+	assert_true(FileAccess.file_exists(dir.path_join("chunks/6_6_ground0.png")))
+	assert_true(FileAccess.file_exists(dir.path_join("chunks/6_6_ground1.png")))
+
+
+func test_resauvegarde_apres_verrouillage_supprime_le_bloc():
+	var w := WorldData.create_new("m", 1, "herbe")
+	w.unlock_chunk(Vector2i(0, 0), "herbe")
+	var dir := tmp_dir().path_join("m")
+	WorldSerializer.save_world(w, dir)
+	w.lock_chunk(Vector2i(0, 0))
+	WorldSerializer.save_world(w, dir)
+	assert_false(FileAccess.file_exists(dir.path_join("chunks/0_0_ground0.png")))
+	assert_false(WorldSerializer.load_world(dir, reg).world.is_unlocked(Vector2i(0, 0)))
+
+
+func test_json_illisible():
+	var dir := tmp_dir().path_join("casse")
+	DirAccess.make_dir_recursive_absolute(dir)
+	_write(dir.path_join("world.json"), "{ pas du json")
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_null(r.world)
+	assert_eq(r.error, "Fichier world.json introuvable ou illisible.")
+
+
+func test_dossier_sans_world_json():
+	var dir := tmp_dir().path_join("vide")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_null(r.world)
+	assert_eq(r.error, "Fichier world.json introuvable ou illisible.")
+
+
+func test_version_future_refusee():
+	var w := WorldData.create_new("m", 1, "herbe")
+	var dir := tmp_dir().path_join("futur")
+	WorldSerializer.save_world(w, dir)
+	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"format_version": 1', '"format_version": 99')
+	_write(dir.path_join("world.json"), txt)
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_null(r.world)
+	assert_eq(r.error, "Ce monde vient d'une version plus récente du jeu (format 99).")
+
+
+func test_png_manquant():
+	var w := WorldData.create_new("m", 1, "herbe")
+	var dir := tmp_dir().path_join("trou")
+	WorldSerializer.save_world(w, dir)
+	DirAccess.remove_absolute(dir.path_join("chunks/6_6_ground1.png"))
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_null(r.world)
+	assert_eq(r.error, "Données du bloc (6, 6) manquantes ou invalides.")
+
+
+func test_png_de_mauvaise_taille():
+	var w := WorldData.create_new("m", 1, "herbe")
+	var dir := tmp_dir().path_join("taille")
+	WorldSerializer.save_world(w, dir)
+	Image.create_empty(16, 16, false, Image.FORMAT_RGBA8).save_png(dir.path_join("chunks/7_6_ground0.png"))
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_null(r.world)
+	assert_eq(r.error, "Données du bloc (7, 6) manquantes ou invalides.")
+
+
+func test_type_de_sol_inconnu_conserve_avec_avertissement():
+	var w := WorldData.create_new("m", 1, "lave")
+	var dir := tmp_dir().path_join("lave")
+	WorldSerializer.save_world(w, dir)
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_eq(r.error, "")
+	assert_eq(r.warnings, PackedStringArray(["Type de sol inconnu : lave"]))
+	assert_eq(r.world.get_chunk(Vector2i(6, 6)).palette, PackedStringArray(["lave"]))
+
+
+func test_noms_de_dossier():
+	assert_eq(WorldSerializer.sanitize_dir_name("Mon monde: été/2026"), "Mon monde_ été_2026")
+	assert_eq(WorldSerializer.sanitize_dir_name("  ..  "), "monde")
+	assert_eq(WorldSerializer.sanitize_dir_name("a*b?c\"d<e>f|g\\h"), "a_b_c_d_e_f_g_h")
+	assert_eq(WorldSerializer.unique_dir_name("Brumeval", PackedStringArray(["Brumeval", "Brumeval 2"])), "Brumeval 3")
+	assert_eq(WorldSerializer.unique_dir_name("Neuf", PackedStringArray(["Brumeval"])), "Neuf")
+
+
+func test_liste_des_mondes():
+	var root := tmp_dir()
+	WorldSerializer.save_world(WorldData.create_new("b", 1, "herbe"), root.path_join("b"))
+	WorldSerializer.save_world(WorldData.create_new("a", 1, "herbe"), root.path_join("a"))
+	DirAccess.make_dir_recursive_absolute(root.path_join("vide"))
+	assert_eq(WorldSerializer.list_worlds(root), PackedStringArray(["a", "b"]))
+	assert_eq(WorldSerializer.list_worlds(root.path_join("absent")), PackedStringArray())
