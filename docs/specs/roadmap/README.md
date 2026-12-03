@@ -1,0 +1,33 @@
+# Feuille de route
+
+Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne passe au palier suivant que lorsque le précédent tient.
+
+| Phase | Palier | Spec | Statut |
+|---|---|---|---|
+| **A. Le monde** | 0 · Socle (caméra, blocs, nouveau monde, sauvegarde) | [Le monde](../world/README.md) | **À construire** |
+| | 1 · Terrain et terraforming | [Le monde](../world/README.md) | **À construire** |
+| | 2 · Eau et chemins | [Le monde](../world/README.md) | **À construire** |
+| | 3 · Décor | [Le monde](../world/README.md) | **À construire** |
+| | Bâtiments | — | Reporté |
+| | Zones (régions, villes, points d'apparition) | — | Reporté |
+| **B. La vie** | Aventuriers (apparition, déplacements, journée type) | — | Plus tard |
+| | Grande échelle (milliers d'aventuriers, temps accéléré) | — | Plus tard |
+| | Monstres | — | Plus tard |
+| **C. Les règles** | Stats personnalisées | — | Plus tard |
+| | Races | — | Plus tard |
+| | Combat au tour par tour | — | Plus tard |
+| | Éditeur de sorts et labo de combat | — | Plus tard |
+| | Classes | — | Plus tard |
+| | Progression | — | Plus tard |
+| **D. Économie MMO** | Objets et équipement | — | Plus tard |
+| | Récolte et métiers | — | Plus tard |
+| | Fabrication | — | Plus tard |
+| | Hôtel des ventes et monnaie | — | Plus tard |
+| | Quêtes | — | Plus tard |
+| | Donjons | — | Plus tard |
+| **E. Gestion** | Abonnés | — | Plus tard |
+| | Argent et coûts | — | Plus tard |
+| | Temps de développement et patchs | — | Plus tard |
+| | Crises (bots, inflation, déséquilibres) | — | Plus tard |
+| | Groupes et guildes | — | Plus tard |
+| Hors phase | Relief sculptable (collines, falaises) | — | Repoussé |

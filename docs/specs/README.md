@@ -1,0 +1,12 @@
+# Spécifications fonctionnelles
+
+Les specs décrivent **uniquement le fonctionnel** : ce que le joueur voit, fait et obtient, ainsi que les règles du jeu. On n'y trouve **ni code, ni détail technique**. Les choix techniques sont dans [`../adr`](../adr/README.md).
+
+- **Organisation :** un dossier par domaine, avec un `README.md` d'entrée. On peut ajouter d'autres fichiers dans le dossier si le domaine grossit.
+- **Mise à jour :** une spec est un document vivant. Elle reflète toujours le comportement voulu à date.
+
+| Domaine | Contenu | État |
+|---|---|---|
+| [Vision](vision/README.md) | Intention, piliers, direction artistique, questions ouvertes | Validé dans le brainstorming |
+| [Feuille de route](roadmap/README.md) | Phases et paliers | Phase A en cours de conception |
+| [Le monde](world/README.md) | Phase A : blocs, caméra, sauvegarde, terrain, eau et chemins, décor | Prêt pour validation |

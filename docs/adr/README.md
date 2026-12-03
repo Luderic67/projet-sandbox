@@ -1,0 +1,20 @@
+# Décisions d'architecture (ADR)
+
+Les ADR contiennent **le technique** : chacun enregistre une décision structurante (contexte, décision, options écartées, conséquences). Le fonctionnel est décrit dans [`../specs`](../specs/README.md).
+
+- **Nommage :** `AAAA-MM-JJ-NNNN-titre-court.md`. La date est celle de la décision, et le numéro n'est jamais réutilisé.
+- **Chaque ADR est daté :** la date de décision figure dans son titre et son en-tête, et chaque changement de statut est daté.
+- **Statuts :** Proposé · Accepté le … · Remplacé le … par ADR-XXXX · Abandonné le ….
+- **On ne réécrit pas un ADR accepté.** Si la décision change, on écrit un nouvel ADR qui le remplace, et on date le changement de statut de l'ancien.
+- **Modèle :** [`0000-modele.md`](0000-modele.md).
+
+| N° | Date | Titre | Statut |
+|---|---|---|---|
+| [0001](2026-12-03-0001-godot-gdscript.md) | 2026-12-03 | Moteur Godot 4.7 et langage GDScript | Accepté le 2026-12-03 |
+| [0002](2026-12-03-0002-separation-donnees-affichage.md) | 2026-12-03 | Séparation entre les données et l'affichage | Accepté le 2026-12-03 |
+| [0003](2026-12-03-0003-carte-libre-par-blocs.md) | 2026-12-03 | Carte en édition libre, découpée en blocs | Accepté le 2026-12-03 |
+| [0004](2026-12-03-0004-format-de-sauvegarde-lisible.md) | 2026-12-03 | Format de sauvegarde lisible (JSON + PNG) | Accepté le 2026-12-03 |
+| [0005](2026-12-03-0005-contenu-defini-par-donnees.md) | 2026-12-03 | Contenu défini par des fichiers de données | Accepté le 2026-12-03 |
+| [0006](2026-12-03-0006-rendu-et-performance.md) | 2026-12-03 | Moteur de rendu, machine de référence et objectifs de performance | Accepté le 2026-12-03 |
+| [0007](2026-12-03-0007-historique-annulation-par-commandes.md) | 2026-12-03 | Historique d'annulation par commandes | Accepté le 2026-12-03 |
+| [0008](2026-12-03-0008-generation-par-bloc.md) | 2026-12-03 | Génération déterministe, bloc par bloc | Accepté le 2026-12-03 |
