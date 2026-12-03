@@ -1,0 +1,10 @@
+{
+  "ground_types": [
+    { "id": "herbe", "name": "Herbe", "base_color": "#5f7040", "priority": 0 },
+    { "id": "terre", "name": "Terre", "base_color": "#746248", "priority": 1 },
+    { "id": "roche", "name": "Roche", "base_color": "#7d7a72", "priority": 2 },
+    { "id": "sable", "name": "Sable", "base_color": "#b8a67e", "priority": 3 },
+    { "id": "boue",  "name": "Boue",  "base_color": "#5a4a36", "priority": 4 },
+    { "id": "neige", "name": "Neige", "base_color": "#d8dcd8", "priority": 5 }
+  ]
+}

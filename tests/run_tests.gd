@@ -12,7 +12,7 @@ func _initialize() -> void:
 	var failed := 0
 	for path in files:
 		var script: GDScript = load(path)
-		if script == null:
+		if script == null or not script.can_instantiate():
 			print("FAIL %s — script illisible" % path.get_file())
 			failed += 1
 			continue
