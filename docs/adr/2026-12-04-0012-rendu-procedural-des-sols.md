@@ -61,3 +61,18 @@ Sur maquette, l'auteur a validé l'aspect « texturé peint » obtenu par calcul
 - Le palier 0 s'arrêtait à des aplats ; `ground_flat.gdshader` est remplacé par le shader de sol procédural.
 - L'aspect final se règle à l'œil, par des captures d'écran comparées à la maquette.
 - La performance est à mesurer avec les 256 blocs débloqués et entièrement peints, au dézoom maximum.
+
+## Mise à jour du 2026-12-04 : herbe en touffes et détails (palier 1b, ADR-0013)
+
+- **Base prairie.** Le motif `prairie` reprend la base de la maquette `docs/maquettes/herbe-details-v3.html` :
+  - touffes en cellules de Voronoi aux bords adoucis ;
+  - creux interrompus par un bruit ;
+  - fines irrégularités.
+
+  Les zones sèche et drue sont relatives à la couleur de base. Elles s'appliquent donc à tout type au motif prairie.
+- **Résultat combiné des calques.** Le shader lit le résultat combiné (3 bandes de 258 × 258) au lieu des poids d'un seul bloc. Les poids sont interpolés. Les détails sont lus au texel près, sans interpolation, par un second échantillonneur de la même texture.
+- **Détails.** Il y a trois motifs, dessinés dans cet ordre, avec une ombre commune : cailloux, petites herbes (brins), fleurs.
+  - Le seuil de chaque motif dépend de la densité lue et de la répartition (îlots naturels ou uniforme).
+  - `quantite` et `taille` (`data/detail_types.json`) multiplient la densité et la taille des motifs.
+  - Les détails s'effacent quand on dézoome (`vis = 2,2 − 0,8 × unités par pixel`) : presque rien à 40 %.
+- **Mesure.** Toute la carte débloquée (256 blocs), 3 calques (herbe, chemin, détails partout), zoom 100 % : 240 i/s, la limite de l'écran sur la machine de l'auteur (RTX 3070), comme au palier 1.

@@ -116,3 +116,17 @@ func test_avertissements_des_types_de_sol_affiches():
 	var ui := _make_ui(s)
 	assert_true(ui._message_dialog.visible)
 	assert_true(ui._message_dialog.dialog_text.contains("spirales"))
+
+
+func test_uniformes_de_details_chargees():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var view := WorldView.new()
+	root.add_child(view)
+	_nodes.append(view)
+	view.bind_world(s.world, s.registry, s.detail_registry)
+	var v: ChunkView = view._views[Vector2i(6, 6)]
+	assert_eq(v.material.get_shader_parameter("detail_motif"), PackedInt32Array([0, 1, 2, -1]))
+	assert_eq(v.material.get_shader_parameter("detail_quantite"), PackedFloat32Array([1, 1, 1, 0]))
+	assert_true(v.material.get_shader_parameter("result_nearest") is Texture2D)

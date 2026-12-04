@@ -17,6 +17,7 @@ var refresh_count := 0 ## number of layer slices re-sent (tests, debugging)
 
 var _world: WorldData
 var _registry: GroundTypeRegistry
+var _details: DetailTypeRegistry
 var _views: Dictionary = {} # Vector2i -> ChunkView
 var _queue: Dictionary = {} # Vector3i(layer id, x, y) -> true: layer slices to re-send
 var _compositor: ChunkCompositor
@@ -26,7 +27,7 @@ var _background: LockedBackground
 var _cursor: BrushCursor
 
 
-func bind_world(world: WorldData, registry: GroundTypeRegistry) -> void:
+func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailTypeRegistry = null) -> void:
 	if _world != null:
 		_world.chunk_unlocked.disconnect(_on_chunk_unlocked)
 		_world.chunk_locked.disconnect(_on_chunk_locked)
@@ -38,6 +39,7 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry) -> void:
 	_queue.clear()
 	_world = world
 	_registry = registry
+	_details = details
 	_ensure_compositor()
 	_compositor.bind(world)
 	_ensure_background()
@@ -116,7 +118,7 @@ func _draw() -> void:
 
 func _add_view(c: Vector2i) -> void:
 	var view := ChunkView.new()
-	view.setup(_world, c, _compositor, _registry, grid_everywhere)
+	view.setup(_world, c, _compositor, _registry, grid_everywhere, _details)
 	add_child(view)
 	_views[c] = view
 

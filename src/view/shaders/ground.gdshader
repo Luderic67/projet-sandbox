@@ -6,6 +6,11 @@ shader_type canvas_item;
 // Combined result of the chunk's layers (ADR-0013), 258 x 774: band 0 = weights 0-3, band 1 = weights 4-7,
 // band 2 = details. Each band is 258 x 258 with a 1-texel border from the neighbours.
 uniform sampler2D result : filter_linear, repeat_disable;
+uniform sampler2D result_nearest : filter_nearest, repeat_disable; // same texture: the details band is not interpolated
+// Detail kinds by channel (data/detail_types.json): motif 0 brins, 1 fleurs, 2 cailloux, -1 empty channel.
+uniform int detail_motif[4];
+uniform float detail_quantite[4];
+uniform float detail_taille[4];
 uniform vec4 palette_colors[8];
 uniform int motifs[8];          // 0 prairie, 1 cailloux, 2 fissures, 3 grain, 4 aplat
 uniform vec4 tex_params[8];     // nuance, grain, densite, contraste
@@ -67,6 +72,34 @@ float spot(vec2 p, float cell, float seed, float density) {
 	return smoothstep(0.32, 0.08, length(f - center));
 }
 
+const vec2 WIND = vec2(0.55, -0.35);
+
+// Voronoi: distance to the nearest and second nearest cell points, and the nearest cell's id.
+vec3 voro(vec2 x) {
+	vec2 n = floor(x);
+	vec2 f = fract(x);
+	float F1 = 8.0;
+	float F2 = 8.0;
+	float id = 0.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 g = vec2(float(i), float(j));
+			vec2 c = n + g;
+			vec2 r = g + vec2(hash12(c + 3.1), hash12(c + 9.7)) * 0.8 + 0.1 - f;
+			float d = dot(r, r);
+			if (d < F1) { F2 = F1; F1 = d; id = hash12(c + 5.5); } else if (d < F2) { F2 = d; }
+		}
+	}
+	return vec3(sqrt(F1), sqrt(F2), id);
+}
+
+float seg_dist(vec2 p, vec2 a, vec2 b, out float t) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return length(pa - ba * t);
+}
+
 // Grain of one type at this point. B: large shade, F: fine noise, S: tufts/streaks.
 vec3 shade(int slot, vec2 wp, float B, float F, float S, float detail) {
 	vec3 base = palette_colors[slot].rgb;
@@ -77,10 +110,19 @@ vec3 shade(int slot, vec2 wp, float B, float F, float S, float detail) {
 	float co = p.w * detail;
 	float k = 1.0;
 	int m = motifs[slot];
-	if (m == 0) { // prairie: shades and tufts
+	if (m == 0) { // prairie: dry and lush zones, shades, clumps (Voronoi) with soft edges, fine irregularities
+		float D = fbm(wp / 260.0, 71.0, 4);
+		base = mix(base, base * vec3(1.34, 1.07, 1.08), smoothstep(0.55, 0.75, D) * 0.6);
+		base = mix(base, base * vec3(0.72, 0.87, 0.80), (1.0 - smoothstep(0.22, 0.42, D)) * 0.45);
 		float tuft = smoothstep(0.58, 0.75, S);
 		k = 0.78 + B * 0.38 * nu + 0.19 * (1.0 - nu) + (F - 0.5) * 0.22 * gr
 			+ tuft * 0.05 * co * de - spot(wp, 5.0, 11.0, 0.05 * de) * 0.14 * co;
+		vec2 wq = wp / 9.0 + (vec2(vnoise(wp / 14.0, 3.0), vnoise(wp / 14.0, 4.0)) - 0.5) * 1.4;
+		vec3 vr = voro(wq);
+		float gap = (1.0 - smoothstep(0.0, 0.12, vr.y - vr.x)) * smoothstep(0.35, 0.65, vnoise(wp / 7.0, 8.0));
+		k += (vr.z - 0.5) * 0.16 * smoothstep(0.0, 0.35, vr.y - vr.x) - gap * 0.06 * co + (0.5 - vr.x) * 0.05 * co;
+		k += (hash12(floor(wp / 1.3) + 7.0) - 0.5) * 0.08 * detail;
+		k += (vnoise(wp / 2.2, 19.0) - 0.5) * 0.08 * detail;
 		base = vec3(base.r * (0.95 + B * 0.1), base.g, base.b * (1.05 - B * 0.2));
 	} else if (m == 1) { // cailloux: light and dark pebbles
 		k = 0.80 + B * 0.25 * nu + 0.125 * (1.0 - nu) + (F - 0.5) * 0.30 * gr
@@ -100,6 +142,180 @@ vec3 shade(int slot, vec2 wp, float B, float F, float S, float detail) {
 	vec3 c = base * k;
 	float t = (tex_tint[slot] - 0.5) * 0.12;
 	return c * vec3(1.0 + t, 1.0, 1.0 - t);
+}
+
+// Details (ADR-0013), drawn over the ground. d: density at this texel (0..1, × quantité); reg: regular
+// distribution instead of the natural patches; ts: size factor (taille); aa: anti-aliasing width.
+// Each returns rgb + coverage and raises the common shadow.
+
+// Small sprigs seen from above: 3 to 5 blades from one root, bent by the wind.
+vec4 detail_brins(vec2 wp, float d, bool reg, float ts, float aa, inout float shadow) {
+	float cell = 5.0 * ts;
+	vec2 n = floor(wp / cell);
+	vec4 acc = vec4(0.0);
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 c = n + vec2(float(i), float(j));
+			float h = hash12(c + 101.0);
+			float zone = smoothstep(0.5, 0.68, fbm(c * cell / 60.0, 97.0, 3));
+			if (h > (reg ? d * 0.35 : d * (0.03 + 0.55 * zone))) {
+				continue;
+			}
+			vec2 root = (c + vec2(hash12(c + 103.0), hash12(c + 107.0))) * cell;
+			float size = (1.6 + hash12(c + 109.0) * 1.6) * ts;
+			float nb = 3.0 + floor(hash12(c + 113.0) * 3.0);
+			float rot = hash12(c + 127.0) * 6.2832;
+			shadow = max(shadow, (1.0 - smoothstep(0.0, size * 0.7, length(wp - root - vec2(0.25, 0.35)))) * 0.3);
+			for (int k = 0; k < 5; k++) {
+				if (float(k) >= nb) {
+					break;
+				}
+				float hk = hash12(c + float(k) * 7.3 + 131.0);
+				float ang = rot + float(k) * 6.2832 / nb + (hk - 0.5) * 0.8;
+				vec2 dir = vec2(cos(ang), sin(ang));
+				float L = size * (0.6 + 0.4 * hk);
+				vec2 tip = root + dir * L + WIND * L * 0.45;
+				float t;
+				float dist = seg_dist(wp, root, tip, t);
+				float w = 0.26 * ts * (1.0 - t * 0.7);
+				float m = 1.0 - smoothstep(w - aa, w + aa, dist);
+				if (m > acc.a) {
+					vec3 col = mix(vec3(0.33, 0.43, 0.19), vec3(0.64, 0.73, 0.35), t) * (0.88 + 0.24 * h);
+					acc = vec4(col, m);
+				}
+			}
+		}
+	}
+	return acc;
+}
+
+// Five-petal flowers with a yellow heart, in patches; one dominant species per patch.
+vec4 detail_fleurs(vec2 wp, float d, bool reg, float ts, float aa, inout float shadow) {
+	float fz = reg ? 1.0 : smoothstep(0.45, 0.62, fbm(wp / 45.0, 83.0, 3));
+	if (fz <= 0.0) {
+		return vec4(0.0);
+	}
+	float cell = 3.5 * ts;
+	vec2 n = floor(wp / cell);
+	vec4 acc = vec4(0.0);
+	float species = hash12(floor(wp / 40.0) + 211.0);
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 c = n + vec2(float(i), float(j));
+			float h = hash12(c + 61.0);
+			if (h > (reg ? d * 0.2 : d * 0.38 * fz)) {
+				continue;
+			}
+			vec2 ctr = (c + vec2(hash12(c + 63.0), hash12(c + 67.0))) * cell;
+			float R = (0.55 + hash12(c + 73.0) * 0.4) * ts;
+			vec2 q = wp - ctr;
+			float r = length(q);
+			if (r > R * 1.6) {
+				continue;
+			}
+			shadow = max(shadow, (1.0 - smoothstep(0.0, R * 1.3, length(q - vec2(0.2, 0.3)))) * 0.4);
+			float a = atan(q.y, q.x) + hash12(c + 79.0) * 6.2832;
+			float rr = R * (0.72 + 0.28 * cos(5.0 * a));
+			float m = 1.0 - smoothstep(rr - aa, rr + aa, r);
+			if (m <= 0.0) {
+				continue;
+			}
+			float pick = hash12(c + 71.0) < 0.75 ? species : hash12(c + 83.0);
+			vec3 petal = pick < 0.35 ? vec3(0.93, 0.92, 0.86) : (pick < 0.6 ? vec3(0.90, 0.80, 0.32)
+				: (pick < 0.82 ? vec3(0.70, 0.58, 0.82) : vec3(0.55, 0.66, 0.88)));
+			petal *= 0.92 + 0.12 * (1.0 - r / R);
+			float heart = 1.0 - smoothstep(R * 0.26 - aa, R * 0.26 + aa, r);
+			vec3 col = mix(petal, vec3(0.95, 0.72, 0.20), heart);
+			if (m > acc.a) {
+				acc = vec4(col, m);
+			}
+		}
+	}
+	return acc;
+}
+
+// Small pebbles lit from the top left, with a drop shadow; rare, sometimes in twos or threes.
+vec4 detail_cailloux(vec2 wp, float d, bool reg, float ts, float aa0, inout float shadow) {
+	float cell = 4.0 * ts;
+	vec2 n = floor(wp / cell);
+	vec4 acc = vec4(0.0);
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 c = n + vec2(float(i), float(j));
+			float h = hash12(c + 151.0);
+			float cl = smoothstep(0.55, 0.8, vnoise(c * cell / 30.0, 17.0));
+			if (h > (reg ? d * 0.08 : d * (0.025 + 0.16 * cl))) {
+				continue;
+			}
+			vec2 ctr = (c + vec2(hash12(c + 153.0), hash12(c + 157.0))) * cell;
+			float r = (0.45 + hash12(c + 159.0) * 0.9) * ts;
+			float asp = 0.6 + hash12(c + 163.0) * 0.4;
+			float ang = hash12(c + 167.0) * 3.1416;
+			vec2 p = wp - ctr;
+			vec2 q = vec2(cos(ang) * p.x + sin(ang) * p.y, -sin(ang) * p.x + cos(ang) * p.y) / vec2(r, r * asp);
+			float aa = aa0 / (r * asp);
+			float dist = length(q);
+			vec2 sp = p - vec2(0.3, 0.4) * r;
+			vec2 sq = vec2(cos(ang) * sp.x + sin(ang) * sp.y, -sin(ang) * sp.x + cos(ang) * sp.y) / vec2(r, r * asp);
+			shadow = max(shadow, 1.0 - smoothstep(0.75, 1.35, length(sq)));
+			float m = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, dist);
+			if (m <= 0.0) {
+				continue;
+			}
+			vec3 stone = mix(vec3(0.56, 0.55, 0.51), vec3(0.64, 0.59, 0.49), hash12(c + 171.0)) * (0.82 + 0.3 * hash12(c + 173.0));
+			vec2 lp = p / r;
+			float lit = clamp(0.5 - 0.5 * dot(lp, normalize(vec2(1.0, 1.3))), 0.0, 1.0);
+			vec3 col = stone * (0.72 + 0.45 * lit) * (1.0 - 0.18 * smoothstep(0.6, 1.0, dist));
+			if (m > acc.a) {
+				acc = vec4(col, m);
+			}
+		}
+	}
+	return acc;
+}
+
+// Draws the details of this texel over col: pebbles, then sprigs, then flowers, with a common shadow.
+vec3 draw_details(vec3 col, vec2 wp, vec2 uv, float upp) {
+	float vis = clamp(2.2 - upp * 0.8, 0.0, 1.0); // details fade out when zoomed out
+	if (vis <= 0.0) {
+		return col;
+	}
+	vec2 tex = (1.0 + min(floor(uv * 256.0), vec2(255.0)) + 0.5) / 258.0; // centre of this texel
+	ivec4 b = ivec4(round(texture(result_nearest, vec2(tex.x, (2.0 + tex.y) / 3.0)) * 255.0));
+	if (b.x < 2 && b.y < 2 && b.z < 2 && b.w < 2) {
+		return col;
+	}
+	float aa = max(upp * 0.7, 0.03);
+	float sh = 0.0;
+	vec4 got[4];
+	for (int ch = 0; ch < 4; ch++) {
+		got[ch] = vec4(0.0);
+		int m = detail_motif[ch];
+		int bv = b[ch];
+		if (m < 0 || bv < 2) {
+			continue;
+		}
+		float d = float(bv >> 1) / 127.0 * detail_quantite[ch];
+		bool reg = (bv & 1) == 1;
+		float ts = max(detail_taille[ch], 0.05);
+		if (m == 0) {
+			got[ch] = detail_brins(wp, d, reg, ts, aa, sh);
+		} else if (m == 1) {
+			got[ch] = detail_fleurs(wp, d, reg, ts, aa, sh);
+		} else {
+			got[ch] = detail_cailloux(wp, d, reg, ts, aa, sh);
+		}
+	}
+	col *= 1.0 - sh * 0.22 * vis;
+	int order[3] = int[3](2, 0, 1);
+	for (int o = 0; o < 3; o++) {
+		for (int ch = 0; ch < 4; ch++) {
+			if (detail_motif[ch] == order[o]) {
+				col = mix(col, got[ch].rgb, got[ch].a * vis);
+			}
+		}
+	}
+	return col;
 }
 
 void fragment() {
@@ -146,6 +362,8 @@ void fragment() {
 		col = palette_colors[0].rgb;
 		vierge_share = vierge_slot == 0 ? 1.0 : 0.0;
 	}
+
+	col = draw_details(col, wp, UV, fwidth(wp).x);
 
 	// Reference grid: on blank play space only, or everywhere with G (1 px at any zoom).
 	vec2 g = UV * grid_cells;

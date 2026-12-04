@@ -4,6 +4,7 @@ extends Node
 ## `-- --unlock-all` first unlocks every chunk (like F9) and prints the measured frame rate;
 ## `-- --bench-stroke` (debug builds) times fast strokes with the big brush, then quits;
 ## `-- --check-composite` (debug builds) compares the GPU layer combination with LayerMath, then quits.
+## `-- --demo-layers` (debug builds) builds the layers mockup scene: grass, a dirt path, details, a regular band.
 
 var session: WorldSession
 var world_view: WorldView
@@ -28,7 +29,7 @@ func _ready() -> void:
 
 
 func _on_world_replaced(world: WorldData) -> void:
-	world_view.bind_world(world, session.registry)
+	world_view.bind_world(world, session.registry, session.detail_registry)
 	camera.frame_rect(_unlocked_rect(world))
 
 
@@ -126,6 +127,8 @@ func _handle_screenshot_arg() -> void:
 		camera.frame_rect(session.world.world_rect())
 	if OS.is_debug_build() and "--demo-paint" in args:
 		_demo_paint()
+	if OS.is_debug_build() and "--demo-layers" in args:
+		_demo_layers()
 	for arg in args:
 		if arg.begins_with("--focus="): # --focus=x,y,zoom (world units, zoom factor)
 			var p := arg.trim_prefix("--focus=").split(",")
@@ -208,3 +211,34 @@ func _check_composite() -> void:
 		print("composite OK (écart max %d)" % worst)
 	else:
 		print("composite KO (écart max %d au bloc (%d, %d))" % [worst, worst_at.x, worst_at.y])
+
+
+## Debug: the scene of the layers mockup. « Terrain » in grass, « Chemins » with a dirt path, « Fleurs » with
+## sprigs, flowers and pebbles in their natural patches, plus a band in regular distribution.
+func _demo_layers() -> void:
+	var o := float(WorldData.CHUNK_SIZE)
+	session.add_layer("Terrain")
+	_demo_fill(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe"), Vector2(6.5, 6.5) * o)
+	session.add_layer("Chemins")
+	for pass_i in 3:
+		session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "terre", 150.0, 0.45, 0.9))
+		for p in [Vector2(6.1, 7.3), Vector2(6.6, 7.05), Vector2(7.0, 7.2), Vector2(7.4, 7.0), Vector2(7.9, 6.6), Vector2(8.4, 6.5)]:
+			session.stroke_to(p * o + Vector2(pass_i * 9.0, pass_i * -6.0))
+		session.end_stroke()
+	session.add_layer("Fleurs")
+	var nat := BrushSettings.of(GroundBrush.Mode.PAINT, "", 96.0, 0.3, 0.8)
+	nat.detail_channels = PackedInt32Array([0, 1, 2])
+	_demo_fill(nat, Vector2(6.5, 6.5) * o)
+	var band := BrushSettings.of(GroundBrush.Mode.PAINT, "", 200.0, 0.8, 1.0)
+	band.detail_channels = PackedInt32Array([0, 1, 2])
+	band.regular = true
+	session.begin_stroke(band)
+	session.stroke_to(Vector2(6.2, 7.75) * o)
+	session.stroke_to(Vector2(8.8, 7.75) * o)
+	session.end_stroke()
+
+
+func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:
+	session.start_fill(pos, settings, 0.5)
+	while not session.process_fill(1_000_000):
+		pass
