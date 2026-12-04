@@ -26,6 +26,10 @@ func _init(world: WorldData, p_label: String) -> void:
 	_label = p_label
 
 
+func world() -> WorldData:
+	return _world
+
+
 ## The 2 byte arrays of a chunk for this operation, or [] when it is locked.
 func bytes_for(c: Vector2i) -> Array:
 	if _bytes.has(c):
