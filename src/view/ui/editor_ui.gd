@@ -7,6 +7,8 @@ enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, MANNEQUIN }
 const SAVED_MESSAGE_SECONDS := 3.0
 const NOTICE_SECONDS := 4.0
 const FILL_PROGRESS_DELAY := 0.3
+const TOOL_PANEL_TOP := 56.0
+const TOOL_PANEL_BOTTOM_MARGIN := 44.0 # status bar and a gap
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
 		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
 		[Tool.MANNEQUIN, "Mannequin"]]
@@ -42,6 +44,9 @@ var _detail_ids := PackedStringArray() # detail id of each check, in the order o
 var _distribution: OptionButton
 var _erase_ground: CheckBox
 var _erase_checks: Array[CheckBox] = []
+var _tool_panel: PanelContainer
+var _tool_scroll: ScrollContainer
+var _tool_col: VBoxContainer
 var _layers_panel: LayersPanel
 var _unlock_box: Control
 var _ground_box: Control
@@ -119,12 +124,21 @@ func _build_top_bar() -> void:
 func _build_tool_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	panel.position = Vector2(8, 56)
+	panel.position = Vector2(8, TOOL_PANEL_TOP)
 	panel.custom_minimum_size = Vector2(220, 0)
 	add_child(panel)
+	_tool_panel = panel
+	# Scrolls when the window is too short for the settings of the selected tool (see _fit_tool_panel).
+	_tool_scroll = ScrollContainer.new()
+	_tool_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(_tool_scroll)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
-	panel.add_child(col)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tool_scroll.add_child(col)
+	_tool_col = col
+	if get_viewport() != null:
+		get_viewport().size_changed.connect(_fit_tool_panel)
 	var title := Label.new()
 	title.text = "Outils"
 	title.add_theme_color_override("font_color", EditorTheme.TITLE)
@@ -278,6 +292,22 @@ func _update_settings_visibility() -> void:
 	_ground_list.set_item_disabled(0, _tool == Tool.FILL)
 	if _tool == Tool.FILL and _ground_list.selected == 0 and _ground_list.item_count > 1:
 		_ground_list.select(1)
+	_fit_tool_panel.call_deferred()
+
+
+## Height of the tool panel's scrolling area: its content, at most the room between the top bar and the status
+## bar (never under 120 px).
+static func tool_panel_height(content: float, viewport_height: float) -> float:
+	return minf(content, maxf(viewport_height - TOOL_PANEL_TOP - TOOL_PANEL_BOTTOM_MARGIN - 16.0, 120.0))
+
+
+## The tool panel takes the height of its content, at most the space between the top bar and the status bar.
+func _fit_tool_panel() -> void:
+	if _tool_col == null or not is_inside_tree():
+		return
+	var content := _tool_col.get_combined_minimum_size()
+	_tool_scroll.custom_minimum_size = Vector2(content.x + 12.0, tool_panel_height(content.y, get_viewport_rect().size.y))
+	_tool_panel.reset_size()
 
 
 func _tool_names() -> Array:
@@ -616,7 +646,7 @@ func _label(text: String) -> Label:
 ## au sol, Eau et glace). The checks go into `checks`, in the order of _detail_ids.
 func _detail_list(checks: Array[CheckBox], pressed: bool) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 190)
+	scroll.custom_minimum_size = Vector2(0, 170)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL

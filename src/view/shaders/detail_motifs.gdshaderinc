@@ -454,14 +454,19 @@ vec3 stepsAt(vec3 c, vec2 wp, float dens, float aa, GP g, TR t, float lim, float
 	for (int w = 0; w < 3; w++) {
 		float fw = float(w);
 		if (fw >= walkers) break;
-		float lat = (hash12(vec2(fw, 1641.0)) - 0.5) * 7.0 * min(fw, 1.0);
-		float ph = floor(hash12(vec2(fw, 1643.0)) * 6.0) * sp * 0.5; // keeps the step parity across the wrap
+		// Walkers side by side, each with its own phase: 64 is 6 steps, so the left/right parity survives the wrap.
+		float lat = fw == 0.0 ? (hash12(vec2(fw, 1641.0)) - 0.5) * 2.0
+			: (fw == 1.0 ? -1.0 : 1.0) * (5.0 + hash12(vec2(fw, 1642.0)) * 4.0);
+		float ph = hash12(vec2(fw, 1643.0)) * 64.0;
 		float u = t.along - ph;
 		float v = t.across - lat;
 		float s = floor(u / sp + 0.5);
 		if (abs(s * sp) > lim) continue;
 		float side = mod(s, 2.0) < 0.5 ? -1.0 : 1.0;
-		vec2 q = vec2(u - s * sp, v - side * 3.8) / 2.4;
+		// Each step a little off: along, across, and the foot turned out (same jitter every 6 steps, as the trace).
+		vec2 sk = vec2(mod(s, 6.0), fw * 7.0 + 1651.0);
+		vec2 off = vec2((hash12(sk) - 0.5) * 1.8, (hash12(sk + 3.0) - 0.5) * 1.4 + side * 3.2);
+		vec2 q = rot(vec2(u - s * sp, v) - off, side * (0.12 + 0.18 * hash12(sk + 5.0))) / 2.4;
 		if (abs(q.x) > 4.0 || abs(q.y) > 3.0) continue;
 		float d = min(ell(q - vec2(0.8, 0.0), vec2(1.5, 0.9)), ell(q + vec2(1.3, 0.0), vec2(0.85, 0.75)));
 		vec2 ctr = wp - (q.x * T + q.y * N) * 2.4;

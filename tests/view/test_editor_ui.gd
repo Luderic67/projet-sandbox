@@ -213,3 +213,16 @@ func test_details_groupes_par_famille():
 	ui._detail_checks[ui._detail_ids.find("ornieres")].button_pressed = true
 	ui._detail_checks[ui._detail_ids.find("flaques")].button_pressed = true
 	assert_eq(ui.brush_settings().detail_ids, PackedStringArray(["ornieres", "flaques"]))
+
+
+func test_panneau_doutils_tient_entre_les_barres():
+	assert_almost_eq(EditorUI.tool_panel_height(1500.0, 900.0), 900.0 - 56.0 - 44.0 - 16.0) # scrolls
+	assert_almost_eq(EditorUI.tool_panel_height(382.0, 1080.0), 382.0) # fits: its own height
+	assert_almost_eq(EditorUI.tool_panel_height(1500.0, 100.0), 120.0)
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui._set_tool(EditorUI.Tool.PAINT)
+	ui._fit_tool_panel()
+	assert_almost_eq(ui._tool_scroll.custom_minimum_size.y,
+		EditorUI.tool_panel_height(ui._tool_col.get_combined_minimum_size().y, ui.get_viewport_rect().size.y))
