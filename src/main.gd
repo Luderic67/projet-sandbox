@@ -19,7 +19,12 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	session.world_replaced.connect(_on_world_replaced)
-	session.new_world("Nouveau monde", "")
+	# The debug demos and measures start from a world without layers.
+	var debug_args := ["--check-composite", "--bench-stroke", "--demo-paint", "--demo-layers"]
+	var blank := false
+	for a in OS.get_cmdline_user_args():
+		blank = blank or a in debug_args
+	session.new_world("Nouveau monde", "", WorldSession.Template.VIERGE if blank else WorldSession.Template.EXEMPLE)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var ui := EditorUI.new()

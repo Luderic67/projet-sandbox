@@ -18,7 +18,7 @@ func _details_at(s: WorldSession, tx: int, ty: int, ch: int) -> int:
 
 func test_force_vise_une_quantite_sans_la_depasser():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	for i in 5:
 		s.begin_stroke(_settings("herbe", [1], 0.3))
 		s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
@@ -32,7 +32,7 @@ func test_force_vise_une_quantite_sans_la_depasser():
 
 func test_sol_seul_garde_les_details_du_calque():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.begin_stroke(_settings("herbe", [1], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
 	s.end_stroke()
@@ -44,7 +44,7 @@ func test_sol_seul_garde_les_details_du_calque():
 
 func test_details_sans_sol_et_repartition_uniforme():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var b := _settings("", [2], 1.0)
 	b.regular = true
 	s.begin_stroke(b)
@@ -58,7 +58,7 @@ func test_details_sans_sol_et_repartition_uniforme():
 
 func test_gomme_ciblee_et_annulation():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.begin_stroke(_settings("herbe", [0, 1], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
 	s.end_stroke()
@@ -81,7 +81,7 @@ func test_gomme_ciblee_et_annulation():
 
 func test_remplissage_applique_les_details_coches():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var b := _settings("herbe", [1], 0.5)
 	s.start_fill(Vector2(6600, 6600), b, 0.5)
 	while not s.process_fill(1_000_000):
@@ -91,7 +91,7 @@ func test_remplissage_applique_les_details_coches():
 
 func test_remplissage_sans_sol_ne_pose_que_les_details():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.start_fill(Vector2(6600, 6600), _settings("", [2], 1.0), 0.5)
 	while not s.process_fill(1_000_000):
 		pass

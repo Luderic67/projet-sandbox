@@ -3,7 +3,7 @@ extends TestCase
 
 func _s() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	return s
 
 

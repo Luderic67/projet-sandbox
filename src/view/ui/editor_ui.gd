@@ -25,6 +25,7 @@ var _redo_btn: Button
 var _new_dialog: ConfirmationDialog
 var _new_name: LineEdit
 var _new_seed: LineEdit
+var _new_template: OptionButton # item index = WorldSession.Template
 var _load_dialog: ConfirmationDialog
 var _load_list: ItemList
 var _confirm_dialog: ConfirmationDialog
@@ -317,8 +318,13 @@ func _build_dialogs() -> void:
 	_new_seed = LineEdit.new()
 	_new_seed.placeholder_text = "vide = aléatoire"
 	form.add_child(_new_seed)
+	form.add_child(_label("Modèle"))
+	_new_template = OptionButton.new()
+	_new_template.add_item("Exemple (quelques calques et une petite carte)", WorldSession.Template.EXEMPLE)
+	_new_template.add_item("Vierge (aucun calque)", WorldSession.Template.VIERGE)
+	form.add_child(_new_template)
 	_new_dialog.add_child(form)
-	_new_dialog.confirmed.connect(func(): _session.new_world(_new_name.text.strip_edges() if not _new_name.text.strip_edges().is_empty() else "Nouveau monde", _new_seed.text))
+	_new_dialog.confirmed.connect(_create_world)
 	add_child(_new_dialog)
 
 	_load_dialog = ConfirmationDialog.new()
@@ -387,9 +393,16 @@ func _guard_unsaved(action: Callable) -> void:
 func _open_new_dialog() -> void:
 	_new_name.text = "Nouveau monde"
 	_new_seed.text = ""
+	_new_template.select(0)
 	_new_dialog.popup_centered(Vector2i(380, 0))
 	_new_name.grab_focus()
 	_new_name.select_all()
+
+
+func _create_world() -> void:
+	var n := _new_name.text.strip_edges()
+	_session.new_world(n if not n.is_empty() else "Nouveau monde", _new_seed.text,
+			_new_template.get_item_id(maxi(_new_template.selected, 0)) as WorldSession.Template)
 
 
 func _open_load_dialog() -> void:

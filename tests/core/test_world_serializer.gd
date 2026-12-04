@@ -210,7 +210,7 @@ func _filled(p_name: String, p_seed: int, ground: String) -> WorldData:
 func test_aller_retour_v2_a_lidentique():
 	var root := tmp_dir()
 	var s := WorldSession.new(root)
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var b := BrushSettings.new()
 	b.ground_id = "herbe"
 	b.detail_channels = PackedInt32Array([1])
@@ -242,7 +242,7 @@ func test_aller_retour_v2_a_lidentique():
 func test_session_rouvre_le_calque_actif():
 	var root := tmp_dir()
 	var s := WorldSession.new(root)
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.add_layer("A")
 	var bid := s.add_layer("B")
 	s.set_active_layer(s.world.layers[0].id)

@@ -157,7 +157,7 @@ func test_le_voisin_recoit_les_types_du_bord_pour_eviter_une_couture():
 
 func test_bande_vers_transparent_si_le_voisin_na_rien_sur_ce_calque():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.generate_at(Vector2(6.5, 6.5) * 1024) # creates « Calque 1 »
 	var terrain := s.active_layer()
 	var autre := LayerData.new(s.world, s.world.new_layer_id(), "Autre")
@@ -177,7 +177,7 @@ func test_bande_vers_transparent_si_le_voisin_na_rien_sur_ce_calque():
 	assert_eq(ch.slot_of("vierge"), -1)
 	# nothing from the other layer: same chunk as in a world without it
 	var s2 := WorldSession.new(tmp_dir())
-	s2.new_world("m", "1")
+	s2.new_world("m", "1", WorldSession.Template.VIERGE)
 	s2.generate_at(Vector2(6.5, 6.5) * 1024)
 	s2.generate_at(Vector2(7.5, 6.5) * 1024)
 	assert_true(ch.is_equal(s2.active_layer().get_chunk(Vector2i(7, 6))))
@@ -185,7 +185,7 @@ func test_bande_vers_transparent_si_le_voisin_na_rien_sur_ce_calque():
 
 func test_generer_efface_les_details_du_bloc_et_sannule():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var b := BrushSettings.new()
 	b.ground_id = "herbe"
 	b.detail_channels = PackedInt32Array([1])

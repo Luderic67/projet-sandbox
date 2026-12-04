@@ -12,7 +12,7 @@ func after_each():
 
 func _panel() -> Array:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var p := LayersPanel.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(p)
 	_nodes.append(p)
@@ -92,7 +92,7 @@ func test_oeil_cadenas_opacite_et_renommer():
 
 func test_supprimer_un_calque_verrouille_affiche_le_message():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var view := WorldView.new()
 	var cam := CameraController.new()

@@ -11,6 +11,7 @@ signal notice(text: String)
 signal active_layer_changed(id: int)
 
 enum UnlockMode { VIERGE, GENERE }
+enum Template { EXEMPLE, VIERGE }
 
 const MSG_PALETTE_FULL := "Ce bloc contient déjà 8 types de sol. Retirez-en un pour en peindre un nouveau."
 const MSG_BUSY := "Une opération est en cours."
@@ -54,12 +55,16 @@ func is_busy() -> bool:
 
 
 
-func new_world(world_name: String, seed_text: String) -> void:
+## A new world from a starting template: EXEMPLE paints a small map on a few layers (nothing to undo),
+## VIERGE has no layer.
+func new_world(world_name: String, seed_text: String, template := Template.EXEMPLE) -> void:
 	if is_busy():
 		return
 	dir_name = WorldSerializer.unique_dir_name(
 		WorldSerializer.sanitize_dir_name(world_name), WorldSerializer.existing_dir_names(_worlds_root))
 	_set_world(WorldData.create_new(world_name, WorldData.parse_seed(seed_text)), -1)
+	if template == Template.EXEMPLE:
+		ExampleTemplate.apply(self)
 	_set_dirty(true) # not on disk yet
 
 

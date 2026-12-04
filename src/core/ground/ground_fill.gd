@@ -26,6 +26,7 @@ var _visited: Array = [] # PackedByteArray(N * N) or null
 var _dslot := PackedInt32Array() # slot of D, -1 when the chunk cannot be filled
 var _tslot := PackedInt32Array() # slot of the new type, -2 = not yet asked
 var _dead := PackedByteArray() # refused or locked
+var _whole := PackedByteArray() # the chunk holds only D (at 255): accepted whole, without the texel loop
 var _work: Array[int] = [] # chunk indices with pending texels
 
 
@@ -49,6 +50,7 @@ func _init(canvas: GroundCanvas, start_world_pos: Vector2, settings: BrushSettin
 	_tslot.resize(count)
 	_tslot.fill(-2)
 	_dead.resize(count)
+	_whole.resize(count)
 	var tex := Vector2i((start_world_pos / WorldData.TEXEL_SIZE).floor())
 	var c := Vector2i(floori(float(tex.x) / N), floori(float(tex.y) / N))
 	# An absent layer chunk is created 100 % transparent (removed again by finish if left empty).
@@ -122,6 +124,12 @@ func _process_chunk(ci: int, start: int, budget_usec: int) -> bool:
 		_incoming[ci] = null
 		_queue[ci] = null
 		return true
+	if _whole[ci]:
+		_whole[ci] = 0
+		if _fill_whole(ci, c):
+			_incoming[ci] = null
+			_queue[ci] = null
+			return true
 	var b: Array = _canvas.bytes_for(c)
 	var g0: PackedByteArray = b[0]
 	var g1: PackedByteArray = b[1]
@@ -244,6 +252,7 @@ func _init_chunk(ci: int, c: Vector2i) -> void:
 	var visited := PackedByteArray()
 	visited.resize(N * N)
 	_visited[ci] = visited
+	_whole[ci] = 1 if _canvas.palette_of(c).size() == 1 else 0
 
 
 ## Unlocked chunks connected to c through unlocked 4-neighbours.
@@ -257,3 +266,55 @@ func _count_reachable(c: Vector2i) -> int:
 				seen[nc] = true
 				stack.append(nc)
 	return seen.size()
+
+
+## A chunk holding only D (every texel at 255, above any threshold, all 4-connected) is accepted whole:
+## its bytes are written at once instead of texel by texel (a new layer is fully transparent, so this is
+## the usual fill of a blank layer). False when its details already hold something: the texel loop then
+## keeps the max with the existing details.
+func _fill_whole(ci: int, c: Vector2i) -> bool:
+	var det := PackedByteArray()
+	if not _det_channels.is_empty():
+		det = _canvas.details_for(c)
+		if det.count(0) != det.size():
+			return false
+	if _tslot[ci] == -2:
+		_tslot[ci] = -1 if _ground_id.is_empty() else _canvas.ensure_slot(c, _ground_id)
+		if not _ground_id.is_empty() and _tslot[ci] < 0:
+			_dead[ci] = 1
+			return true
+	var ts := _tslot[ci]
+	var all := Rect2i(0, 0, N, N)
+	if ts >= 0:
+		var b: Array = _canvas.bytes_for(c)
+		b[0] = _solid(PackedInt32Array([ts]) if ts < 4 else PackedInt32Array(), 255)
+		if ts >= 4 or not (b[1] as PackedByteArray).is_empty():
+			b[1] = _solid(PackedInt32Array([ts - 4]) if ts >= 4 else PackedInt32Array(), 255)
+		_canvas.mark_dirty(c, all)
+	if not det.is_empty() and (_det_byte >> 1) > 0:
+		_canvas.mark_details_dirty(c, all, _solid(_det_channels, _det_byte))
+	var visited: PackedByteArray = _visited[ci]
+	visited.fill(1)
+	_visited[ci] = visited
+	_processed += N * N
+	# Every edge texel was accepted: its neighbours across the edge are checked.
+	for k in N:
+		if c.x > 0:
+			_push(ci - 1, k * N + N - 1)
+		if c.x < W - 1:
+			_push(ci + 1, k * N)
+		if c.y > 0:
+			_push(ci - W, (N - 1) * N + k)
+		if c.y < W - 1:
+			_push(ci + W, k)
+	return true
+
+
+## N × N RGBA8 bytes holding value in the given channels, 0 elsewhere.
+static func _solid(channels: PackedInt32Array, value: int) -> PackedByteArray:
+	var v := [0, 0, 0, 0]
+	for ch in channels:
+		v[ch] = value
+	var img := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
+	img.fill(Color8(v[0], v[1], v[2], v[3]))
+	return img.get_data()

@@ -87,7 +87,8 @@ L'auteur a choisi l'approche « chaque calque stocke ses données, combinées un
 - **Chargement d'un monde version 1 :** un calque « Terrain » reçoit tous les blocs. Dans les palettes, `vierge` est renommé `transparent`, ce qui donne le même rendu.
 
 **Modèles de départ**
-- Le modèle d'exemple est un dossier de monde au format 2, livré dans `data/templates/exemple/` et copié à la création. Le modèle vierge est un monde sans calque.
+- Le modèle d'exemple est peint par code à la création (`ExampleTemplate`), avec l'API de la session : calques `Terrain` (herbe), `Chemins` (chemin de terre) et `Fleurs` (détails). Le calque actif est `Terrain` et rien n'est à annuler. Le modèle vierge est un monde sans calque.
+- *Mise à jour (2026-12-04, tâche 12) :* le modèle n'est plus un dossier copié depuis `data/templates/exemple/`. Godot importe les PNG de `res://`, et les fichiers bruts manqueraient dans un jeu exporté. Mesure : 285 ms. Le remplissage d'un bloc qui ne contient qu'un type (cas d'un calque neuf, entièrement transparent) écrit le bloc d'un coup au lieu de parcourir ses texels : 108 ms au lieu de 890 ms pour 16 blocs.
 
 **Affichage de l'herbe et des détails**
 - **Référence visuelle :** la maquette `herbe-details-v3.html` validée par l'auteur. Le motif `prairie` de l'[ADR-0012](2026-12-04-0012-rendu-procedural-des-sols.md) évolue vers sa base :

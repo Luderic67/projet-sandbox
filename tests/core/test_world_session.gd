@@ -4,20 +4,20 @@ extends TestCase
 func test_nouveau_monde_est_modifie_et_a_un_dossier_unique():
 	var root := tmp_dir()
 	var s := WorldSession.new(root)
-	s.new_world("Mon monde: été", "42")
+	s.new_world("Mon monde: été", "42", WorldSession.Template.VIERGE)
 	assert_eq(s.world.world_seed, 42)
 	assert_eq(s.dir_name, "Mon monde_ été")
 	assert_true(s.is_dirty)
 	assert_eq(s.save(), OK)
 	assert_false(s.is_dirty)
 	var s2 := WorldSession.new(root)
-	s2.new_world("Mon monde: été", "")
+	s2.new_world("Mon monde: été", "", WorldSession.Template.VIERGE)
 	assert_eq(s2.dir_name, "Mon monde_ été 2")
 
 
 func test_deblocage_rend_modifie_et_sannule():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.save()
 	assert_true(s.unlock_at(Vector2(100, 100)))
 	assert_true(s.is_dirty)
@@ -31,7 +31,7 @@ func test_deblocage_rend_modifie_et_sannule():
 
 func test_deblocage_refuse_ne_pousse_pas_de_commande():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	assert_false(s.unlock_at(Vector2(7000, 7000))) # bloc (6, 6), déjà débloqué
 	assert_false(s.history.can_undo())
 
@@ -40,7 +40,7 @@ func test_dirty_changed_est_emis():
 	var s := WorldSession.new(tmp_dir())
 	var states := []
 	s.dirty_changed.connect(func(d): states.append(d))
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.save()
 	s.unlock_at(Vector2(100, 100))
 	assert_eq(states, [true, false, true])
@@ -49,7 +49,7 @@ func test_dirty_changed_est_emis():
 func test_chargement_en_echec_garde_le_monde_courant():
 	var root := tmp_dir()
 	var s := WorldSession.new(root)
-	s.new_world("courant", "1")
+	s.new_world("courant", "1", WorldSession.Template.VIERGE)
 	s.unlock_at(Vector2(100, 100))
 	var before := s.world
 	DirAccess.make_dir_recursive_absolute(root.path_join("casse"))
@@ -64,11 +64,11 @@ func test_chargement_en_echec_garde_le_monde_courant():
 func test_chargement_reussi_remplace_et_nest_pas_modifie():
 	var root := tmp_dir()
 	var s := WorldSession.new(root)
-	s.new_world("a", "7")
+	s.new_world("a", "7", WorldSession.Template.VIERGE)
 	s.save()
 	var replaced := [0]
 	s.world_replaced.connect(func(_w): replaced[0] += 1)
-	s.new_world("b", "8")
+	s.new_world("b", "8", WorldSession.Template.VIERGE)
 	var r := s.load_world_dir("a")
 	assert_eq(r.error, "")
 	assert_eq(s.world.world_seed, 7)
@@ -82,13 +82,13 @@ func test_nouveau_monde_evite_un_dossier_existant_sans_world_json():
 	var root := tmp_dir()
 	DirAccess.make_dir_recursive_absolute(root.path_join("brumeval"))
 	var s := WorldSession.new(root)
-	s.new_world("Brumeval", "1")
+	s.new_world("Brumeval", "1", WorldSession.Template.VIERGE)
 	assert_eq(s.dir_name, "Brumeval 2")
 
 
 func test_nouveau_monde_sans_calque_et_deblocage_sans_sol():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	assert_eq(s.world.layers.size(), 0)
 	assert_eq(s.active_layer_id, -1)
 	s.unlock_at(Vector2(0, 0))
@@ -99,7 +99,7 @@ func test_nouveau_monde_sans_calque_et_deblocage_sans_sol():
 
 func test_generer_a_une_position_et_annuler():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "42")
+	s.new_world("m", "42", WorldSession.Template.VIERGE)
 	assert_true(s.generate_at(Vector2(2 * 1024 + 10, 2 * 1024 + 10)))
 	assert_true(s.active_layer().get_chunk(Vector2i(2, 2)).genere_intact)
 	assert_eq(s.history._undo[-1].label(), "Générer le bloc (2, 2)")
@@ -112,7 +112,7 @@ func test_generer_a_une_position_et_annuler():
 
 func test_mode_genere_au_deblocage():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "42")
+	s.new_world("m", "42", WorldSession.Template.VIERGE)
 	s.unlock_mode = WorldSession.UnlockMode.GENERE
 	s.unlock_at(Vector2(10, 10))
 	assert_true(s.active_layer().get_chunk(Vector2i(0, 0)).genere_intact)
@@ -120,7 +120,7 @@ func test_mode_genere_au_deblocage():
 
 func test_deblocage_vierge_a_cote_dun_genere_rafraichit_sa_bande():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "42")
+	s.new_world("m", "42", WorldSession.Template.VIERGE)
 	s.generate_at(Vector2(5 * 1024 + 10, 6 * 1024 + 10)) # (5,6), next to blank (6,6)
 	s.unlock_at(Vector2(4 * 1024 + 10, 6 * 1024 + 10)) # unlocked, empty on the layer: band stays toward transparent
 	var c := s.active_layer().get_chunk(Vector2i(5, 6))
@@ -131,7 +131,7 @@ func test_deblocage_vierge_a_cote_dun_genere_rafraichit_sa_bande():
 
 func test_trait_complet_et_annulation():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	s.stroke_to(Vector2(6600, 6600))
 	assert_true(s.is_busy())
@@ -146,7 +146,7 @@ func test_trait_complet_et_annulation():
 
 func test_occupe_pendant_un_remplissage():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	s.process_fill(100)
 	assert_true(s.is_busy())
@@ -162,7 +162,7 @@ func test_occupe_pendant_un_remplissage():
 
 func test_remplissage_complet_une_etape():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "sable"), 0.5)
 	while not s.process_fill(1000000):
 		pass
@@ -174,7 +174,7 @@ func test_remplissage_complet_une_etape():
 
 func test_notice_palette_pleine():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var l := LayerData.new(s.world, s.world.new_layer_id(), "A")
 	s.world.set_stack([l] as Array[LayerData], [] as Array[LayerFolder])
 	s.set_active_layer(l.id)
@@ -191,7 +191,7 @@ func test_notice_palette_pleine():
 
 func _session() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	return s
 
 
@@ -226,3 +226,49 @@ func test_calque_cache_ou_verrouille_refuse_avec_message():
 	assert_false(s.is_busy())
 	assert_false(s.generate_at(Vector2(6600, 6600)))
 	assert_eq(notices, ["Ce calque est caché.", "Ce calque est verrouillé.", "Ce calque est verrouillé."])
+
+
+func test_modele_exemple_a_trois_calques_et_rien_a_annuler():
+	var s := WorldSession.new(tmp_dir())
+	var t0 := Time.get_ticks_msec()
+	s.new_world("m", "1", WorldSession.Template.EXEMPLE)
+	var ms := Time.get_ticks_msec() - t0
+	print("modèle d'exemple appliqué en %d ms" % ms)
+	assert_true(ms < 1000)
+	assert_eq(s.world.layers.map(func(l): return l.name), ["Terrain", "Chemins", "Fleurs"])
+	assert_eq(s.active_layer().name, "Terrain")
+	assert_false(s.history.can_undo())
+	assert_not_null(s.world.layer_by_id(s.world.layers[2].id).get_details(Vector2i(7, 7)))
+	var ch := s.world.layers[0].get_chunk(Vector2i(6, 6))
+	assert_eq(ch.weights_at(10, 10)[ch.slot_of("herbe")], 1.0)
+	assert_true(s.is_dirty) # not on disk yet
+
+
+func test_modele_vierge_sans_calque():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	assert_eq(s.world.layers.size(), 0)
+
+
+func test_remplissage_dun_calque_vide_rapide_et_exact():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.add_layer("A")
+	var b := BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 96.0, 0.3, 0.5)
+	b.detail_channels = PackedInt32Array([2])
+	var t0 := Time.get_ticks_msec()
+	s.start_fill(Vector2(6600, 6600), b, 0.5)
+	while not s.process_fill(1_000_000):
+		pass
+	assert_true(Time.get_ticks_msec() - t0 < 300) # 16 blank chunks
+	var l := s.active_layer()
+	for c in [Vector2i(6, 6), Vector2i(9, 9), Vector2i(6, 9)]:
+		var ch := l.get_chunk(c)
+		for t in [Vector2i(0, 0), Vector2i(255, 255), Vector2i(17, 200)]:
+			assert_eq(ch.weights_at(t.x, t.y)[ch.slot_of("herbe")], 1.0)
+			assert_eq(ch.weights_at(t.x, t.y)[ch.slot_of(ChunkData.TRANSPARENT)], 0.0)
+		assert_eq(DetailMath.density(l.get_details(c).get_data()[(200 * 256 + 17) * 4 + 2]), roundi(0.5 * 127))
+		assert_eq(l.get_details(c).get_data()[(200 * 256 + 17) * 4 + 1], 0)
+	assert_false(l.has_chunk(Vector2i(5, 6))) # locked chunk untouched
+	s.undo()
+	assert_false(l.has_chunk(Vector2i(6, 6)))

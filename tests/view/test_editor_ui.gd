@@ -24,7 +24,7 @@ func _make_ui(session: WorldSession) -> EditorUI:
 
 func test_fermer_avec_des_modifications_demande_confirmation():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
 	assert_false((Engine.get_main_loop() as SceneTree).auto_accept_quit)
 	ui.request_quit()
@@ -33,7 +33,7 @@ func test_fermer_avec_des_modifications_demande_confirmation():
 
 func test_vue_rafraichit_le_bloc_peint_et_ses_voisins():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var view := WorldView.new()
 	root.add_child(view)
@@ -61,7 +61,7 @@ func test_vue_rafraichit_le_bloc_peint_et_ses_voisins():
 
 func test_le_remplissage_desactive_la_sauvegarde():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
 	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	ui._refresh()
@@ -74,7 +74,7 @@ func test_le_remplissage_desactive_la_sauvegarde():
 
 func test_g_bascule_la_grille():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
 	ui._toggle_grid()
 	assert_true(ui._world_view.grid_everywhere)
@@ -84,7 +84,7 @@ func test_g_bascule_la_grille():
 
 func test_outils_et_reglages():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
 	assert_eq(ui._tool_names(), ["Navigation", "Débloquer un bloc", "Pinceau", "Gomme", "Remplissage", "Adoucir", "Générer un bloc"])
 	assert_eq(ui._ground_ids, PackedStringArray(["herbe", "terre", "roche", "sable", "boue", "neige"]))
@@ -102,7 +102,7 @@ func test_outils_et_reglages():
 
 func test_notice_saffiche_dans_la_barre_detat():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
 	s.notice.emit("Bonjour")
 	ui._process(0.0)
@@ -111,7 +111,7 @@ func test_notice_saffiche_dans_la_barre_detat():
 
 func test_avertissements_des_types_de_sol_affiches():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.registry.warnings = PackedStringArray(["Type de sol « a » : motif inconnu « spirales », affiché en aplat."])
 	var ui := _make_ui(s)
 	assert_true(ui._message_dialog.visible)
@@ -120,7 +120,7 @@ func test_avertissements_des_types_de_sol_affiches():
 
 func test_uniformes_de_details_chargees():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var view := WorldView.new()
 	root.add_child(view)
@@ -134,7 +134,7 @@ func test_uniformes_de_details_chargees():
 
 func test_reglages_de_details_et_gomme():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1")
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
 	ui._set_tool(EditorUI.Tool.PAINT)
 	assert_eq(ui._ground_list.get_item_text(0), "Aucun sol")
@@ -160,3 +160,17 @@ func test_reglages_de_details_et_gomme():
 	assert_eq(g.erase_channels, PackedInt32Array([0, 1, 2]))
 	assert_true(ui._erase_box.visible)
 	assert_false(ui._details_box.visible)
+
+
+func test_choix_du_modele_dans_nouveau_monde():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui._open_new_dialog()
+	assert_eq(ui._new_template.get_item_text(0), "Exemple (quelques calques et une petite carte)")
+	assert_eq(ui._new_template.get_item_text(1), "Vierge (aucun calque)")
+	assert_eq(ui._new_template.selected, 0)
+	ui._new_template.select(1)
+	ui._new_dialog.confirmed.emit()
+	assert_eq(s.world.layers.size(), 0)
+	ui._new_dialog.hide()
