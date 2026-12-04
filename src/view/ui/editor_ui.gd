@@ -616,7 +616,7 @@ func _label(text: String) -> Label:
 ## au sol, Eau et glace). The checks go into `checks`, in the order of _detail_ids.
 func _detail_list(checks: Array[CheckBox], pressed: bool) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.custom_minimum_size = Vector2(0, 190)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL

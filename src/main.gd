@@ -5,6 +5,8 @@ extends Node
 ## `-- --bench-stroke` (debug builds) times fast strokes with the big brush, then quits;
 ## `-- --bench-layers` (debug builds) measures painting, hiding, display and memory with many layers, then quits;
 ## `-- --check-composite` (debug builds) compares the GPU layer combination with LayerMath, then quits.
+## `-- --bench-details` (debug builds) measures the display of the 11 grounds and of the worst case of ADR-0014 §8
+## at 300 % without vsync, and the biggest brush painting a detail that follows the stroke, then quits.
 ## `-- --demo-layers` (debug builds) builds the layers mockup scene: grass, a dirt path, details, a regular band.
 ## `-- --demo-grounds` (debug builds) paints one patch of each ground type.
 ## `-- --demo-details` (debug builds) paints one patch of each detail kind on 6 different grounds.
@@ -24,7 +26,7 @@ func _ready() -> void:
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
-			"--demo-details"]
+			"--demo-details", "--bench-details"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -74,9 +76,11 @@ func _demo_stroke(id: String, diameter: float, hardness: float, strength: float,
 
 ## Debug: a fast stroke across the start area at a fixed speed; prints where each frame's time went.
 func _bench_stroke(diameter: float, speed: float, mode: int, pts: Array = [Vector2(6.1, 6.1), Vector2(9.9, 6.4),
-		Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)]) -> void:
+		Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)], details := PackedStringArray()) -> void:
 	var o := float(WorldData.CHUNK_SIZE)
-	session.begin_stroke(BrushSettings.of(mode, "terre_battue", diameter, 0.3, 0.5))
+	var settings := BrushSettings.of(mode, "terre_battue", diameter, 0.3, 0.5)
+	settings.detail_ids = details
+	session.begin_stroke(settings)
 	var seg := 0
 	var pos: Vector2 = pts[0] * o
 	session.stroke_to(pos)
@@ -125,6 +129,11 @@ func _handle_screenshot_arg() -> void:
 	if OS.is_debug_build() and "--bench-layers" in args:
 		await get_tree().create_timer(1.0).timeout
 		await _bench_layers()
+		get_tree().quit()
+		return
+	if OS.is_debug_build() and "--bench-details" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_details()
 		get_tree().quit()
 		return
 	if OS.is_debug_build() and "--bench-stroke" in args:
@@ -312,6 +321,65 @@ func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:
 		pass
 
 
+# --- Ground and detail measures (ADR-0014 §8) -----------------------------------
+
+## Debug: frames per second at 300 % (vsync off) on a block of each ground, then on the worst case (4 grounds
+## mixed, 8 detail kinds of which 3 follow the stroke), then the biggest brush painting steps.
+func _bench_details() -> void:
+	var o := float(WorldData.CHUNK_SIZE)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var ids := session.registry.ids()
+	ids.remove_at(ids.find(GroundTypeRegistry.DEFAULT_GROUND_ID))
+	session.add_layer("Sols")
+	for i in ids.size():
+		var origin := Vector2(6 + i % 4, 6 + i / 4) * o
+		for row in 3:
+			session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, ids[i], 512.0, 1.0, 1.0))
+			session.stroke_to(origin + Vector2(60, 170 + row * 340))
+			session.stroke_to(origin + Vector2(o - 60, 170 + row * 340))
+			session.end_stroke()
+	camera.zoom = Vector2.ONE * 3.0
+	var line := ""
+	for i in ids.size():
+		camera.position = (Vector2(6 + i % 4, 6 + i / 4) + Vector2(0.5, 0.5)) * o
+		await _bench_idle()
+		var r := await _bench_fps(1.0)
+		line += "%s %.0f, " % [ids[i], r[0]]
+	print("bench-details sols au zoom 300 %% (i/s) : %s" % line)
+	# Worst case in block (9, 8): 4 grounds mixed, 8 detail kinds, 3 of them following the stroke.
+	var c := Vector2(9.5, 8.5) * o
+	session.add_layer("Pire cas")
+	session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 512.0, 1.0, 1.0))
+	session.stroke_to(c)
+	session.end_stroke()
+	for g in [["terre_battue", Vector2(-1, -1)], ["boue_retournee", Vector2(1, -1)], ["neige_poudreuse", Vector2(0, 1)]]:
+		session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, g[0], 512.0, 0.0, 0.5))
+		session.stroke_to(c + g[1] * 120.0)
+		session.stroke_to(c + g[1] * 40.0)
+		session.end_stroke()
+	for kinds in [["pas", "sabots", "ornieres", "flaques"], ["petites_herbes", "fleurs", "cailloux", "feuilles"]]:
+		var b := BrushSettings.of(GroundBrush.Mode.PAINT, "", 512.0, 1.0, 1.0)
+		b.detail_ids = PackedStringArray(kinds)
+		session.begin_stroke(b)
+		for k in 9:
+			session.stroke_to(c + Vector2(-400 + k * 100, sin(k * 0.8) * 60))
+		session.end_stroke()
+	camera.position = c
+	await _bench_idle()
+	var worst := await _bench_fps(3.0)
+	print("bench-details pire cas au zoom 300 %% : %.0f i/s (pire image %.1f ms), palette de détails %s" % [
+		worst[0], worst[1], str(world_view._compositor.result_detail_palette(Vector2i(9, 8)))])
+	camera.zoom = Vector2.ONE * 0.5
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	await _bench_stroke(512.0, 8000.0, GroundBrush.Mode.PAINT, [Vector2(6.1, 6.1), Vector2(9.9, 6.4),
+			Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)], PackedStringArray(["pas"]))
+	await _bench_stroke(512.0, 8000.0, GroundBrush.Mode.PAINT, [Vector2(6.1, 6.1), Vector2(9.9, 6.4),
+			Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)], PackedStringArray(["cailloux"]))
+	await _bench_stroke(512.0, 8000.0, GroundBrush.Mode.PAINT)
+
+
+
+
 # --- Layer measures (ADR-0013, « Mesures ») -------------------------------------
 
 ## Debug: the 4 layer scenarios of ADR-0013, one line each, on a blank world each time.
@@ -335,7 +403,7 @@ func _bench_layers() -> void:
 		await RenderingServer.frame_post_draw
 	var ram := OS.get_static_memory_usage()
 	var vram := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
-	print("bench-layers 4 mémoire (10 calques pleins, 3 avec détails) : RAM %.0f Mo (+%.0f), mémoire vidéo %.0f Mo (+%.0f)" % [
+	print("bench-layers 4 mémoire (10 calques pleins, 3 avec détails dont traces sur 10 %% des blocs) : RAM %.0f Mo (+%.0f), mémoire vidéo %.0f Mo (+%.0f)" % [
 		ram / 1048576.0, (ram - ram0) / 1048576.0, vram / 1048576.0, (vram - vram0) / 1048576.0])
 	var t10 := await _bench_until_composited(func(): session.set_layer_visible(ten[5].id, false), full)
 	print("bench-layers 4b cacher un des 10 calques (tranches libérées à reconstruire) : blocs à l'écran (%d) %.0f ms, toute la carte %.0f ms, tranches %.0f Mo" % [
@@ -350,6 +418,8 @@ func _bench_layers() -> void:
 	session.set_active_layer(stack[-1].id)
 	await _bench_idle()
 	print("bench-layers 1 peinture (20 calques) :")
+	await _bench_stroke(512.0, 8000.0, GroundBrush.Mode.PAINT, [Vector2(6.1, 6.1), Vector2(9.9, 6.4),
+			Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)], PackedStringArray(["cailloux"]))
 	await _bench_stroke(512.0, 8000.0, GroundBrush.Mode.PAINT)
 	print("bench-layers 1b peinture le long d'un bord de bloc, sur un calque neuf au-dessus des 20 :")
 	session.set_active_layer(session.add_layer("Neuf"))
@@ -406,7 +476,11 @@ func _bench_layer(ground: String, coords: Array, with_details: bool) -> LayerDat
 		b[0] = img.get_data()
 		ch.write_bytes(b)
 		if det != null:
-			l.set_details(c, det.duplicate_chunk())
+			var dc := det.duplicate_chunk()
+			if (c.x * 7 + c.y * 3) % 10 == 0: # stroke trace on about 10 % of the chunks (ADR-0014 §8)
+				dc.trace = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+				dc.trace.fill(Color8(0, 140, 200, 255))
+			l.set_details(c, dc)
 	return l
 
 

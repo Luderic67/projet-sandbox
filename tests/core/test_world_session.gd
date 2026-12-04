@@ -228,17 +228,28 @@ func test_calque_cache_ou_verrouille_refuse_avec_message():
 	assert_eq(notices, ["Ce calque est caché.", "Ce calque est verrouillé.", "Ce calque est verrouillé."])
 
 
-func test_modele_exemple_a_trois_calques_et_rien_a_annuler():
+func test_modele_exemple_a_quatre_calques_et_rien_a_annuler():
 	var s := WorldSession.new(tmp_dir())
 	var t0 := Time.get_ticks_msec()
 	s.new_world("m", "1", WorldSession.Template.EXEMPLE)
 	var ms := Time.get_ticks_msec() - t0
 	print("modèle d'exemple appliqué en %d ms" % ms)
 	assert_true(ms < 1000)
-	assert_eq(s.world.layers.map(func(l): return l.name), ["Terrain", "Chemins", "Fleurs"])
+	assert_eq(s.world.layers.map(func(l): return l.name), ["Terrain", "Chemins", "Lieux", "Fleurs"])
 	assert_eq(s.active_layer().name, "Terrain")
 	assert_false(s.history.can_undo())
-	assert_not_null(s.world.layer_by_id(s.world.layers[2].id).get_details(Vector2i(7, 7)))
+	assert_not_null(s.world.layers[3].get_details(Vector2i(7, 7)))
+	var path := s.world.layers[1].get_details(Vector2i(8, 8)) # the path in S crosses the centre
+	assert_true(path != null and path.palette.has("pas") and path.trace != null)
+	var ids := {}
+	for l in s.world.layers:
+		for c in s.world.unlocked_coords():
+			var lc := l.get_chunk(c)
+			if lc != null:
+				for id in lc.palette:
+					ids[id] = true
+	for id in ["sable_fin", "roche", "boue_argileuse"]:
+		assert_true(ids.has(id), id)
 	var ch := s.world.layers[0].get_chunk(Vector2i(6, 6))
 	assert_eq(ch.weights_at(10, 10)[ch.slot_of("herbe")], 1.0)
 	assert_true(s.is_dirty) # not on disk yet

@@ -23,10 +23,17 @@ uniform int remap[256];
 uniform int det_src[256];
 // out_dir[o]: 1 when the combined details slot o follows the stroke.
 uniform int out_dir[8];
+// Number of combined details slots in use, and whether one of them follows the stroke: bands left empty skip
+// the details loop.
+uniform int det_count = 0;
+uniform bool any_dir = false;
 
 void fragment() {
 	float band = floor(UV.y * 5.0);
 	vec2 uv = vec2(UV.x, fract(UV.y * 5.0));
+	if ((band > 1.5 && det_count == 0) || (band > 2.5 && band < 3.5 && det_count <= 4) || (band > 3.5 && !any_dir)) {
+		COLOR = vec4(0.0); // nothing in this band
+	} else {
 	float res[8];
 	res[0] = 1.0;
 	for (int k = 1; k < 8; k++) { res[k] = 0.0; }
@@ -100,5 +107,6 @@ void fragment() {
 		COLOR = bytes / 255.0;
 	} else {
 		COLOR = trace;
+	}
 	}
 }

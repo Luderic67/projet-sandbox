@@ -142,6 +142,38 @@ Calques, opacité, dossiers, fusion, annulation par commandes, outils (pinceau, 
 - **Si l'objectif n'est pas tenu :** d'abord ne calculer les normales des boues et neiges qu'au zoom rapproché (`detail` > 0) ; ensuite séparer le shader en variantes selon les motifs présents dans le bloc. On ne revient vers l'auteur que si l'aspect validé doit être dégradé.
 - **Mémoire :** un calque qui couvre toute la carte avec des détails utilise désormais 2 images au lieu d'une (plus la trace là où il y a des chemins). Vérifier le budget de l'ADR-0013 (2 Go de RAM, 1,5 Go de mémoire vidéo pour 10 calques dont 3 avec détails) avec 2 images de détails partout et des traces sur 10 % de la carte.
 
+## Mesures du palier (2026-12-04, tâche 11)
+
+Commandes `--bench-details` et `--bench-layers` (build de débogage), sur la machine de l'auteur (RTX 3070, Compatibility), 1920 × 1080, synchronisation verticale coupée pour l'affichage.
+
+| Scénario | Mesure | Objectif | Tenu |
+|---|---|---|---|
+| Un bloc plein de chacun des 11 sols, zoom 300 % | de 526 i/s (boue argileuse) à 659 i/s (terre battue) | 60 i/s | oui |
+| Pire cas : 4 sols mêlés + 8 détails dont 3 qui suivent le trait, zoom 300 % | 160 i/s, pire image 8,6 ms | 60 i/s | oui |
+| Mémoire : 10 calques pleins sur 16 × 16 blocs, 3 avec détails, traces sur 10 % des blocs | RAM + 1 311 Mo ; mémoire vidéo + 1 037 Mo | 2 Go et 1,5 Go | oui |
+| Cacher l'un de ces 10 calques | 15 ms à l'écran, 1 175 ms pour toute la carte | 50 ms et 1 s | à l'écran oui ; toute la carte non (416 ms au palier 1b) |
+| Cacher / montrer un calque sur 16 × 16 blocs | 36 / 41 ms à l'écran, 57 / 74 ms en tout | 50 ms et 1 s | oui |
+| Fusionner vers le bas 2 calques sur 16 blocs | 810 à 885 ms | — | 658 ms au palier 1b |
+| Peinture : trait de 512 sur 20 calques visibles | 20 à 24 ms par image (42 à 50 i/s) | 60 i/s | non (13,5 ms au palier 1b) |
+| Pinceau de 512 au plus vite avec `pas` coché | 20 ms de pinceau par image, file qui s'allonge, 0,4 s pour finir | — | même coût qu'avec `cailloux` (pas de surcoût de la trace) |
+
+Le temps de compilation du shader n'a pas été isolé : il est compris dans le démarrage, sans attente visible.
+
+**Corrections faites pendant la mesure :**
+- **Fusion.** La combinaison des détails écrivait dans l'état partagé à chaque texel (7,8 s pour 16 blocs). Elle travaille maintenant sur des tableaux locaux.
+- **Plan de combinaison.** La présence des sortes de détails n'est plus estimée quand le bloc en a 8 ou moins : elle ne sert qu'à choisir lesquelles garder.
+- **Combinaison sur GPU.** Les bandes vides sont sautées : détails 4 à 7 quand le bloc a 4 sortes ou moins, trace quand aucune sorte ne suit le trait.
+- **Lecture des détails et de la trace.** Elle se fait par `texelFetch` sur la texture du résultat. Un second échantillonneur « au plus proche » sur la même texture imposait son filtre aux poids sous Compatibility : les transitions de sol apparaissaient en escalier.
+
+**Écarts avec la décision :**
+- **Trace.** `G` est lu au plus proche, comme `R` et `B`. La position en travers et le long du trait est reconstruite au pixel depuis le centre du texel. C'est exact pour un trait droit, sans mélange entre texels.
+- **Plus proche segment.** Le segment retenu pour un texel est le plus proche en distance, pas celui de plus petite valeur absolue en travers. Au coude d'un trait, le côté extérieur prenait sinon le mauvais segment.
+- **Sans trace peinte.** Un remplissage ou un ancien monde n'a pas de trace. Les pas et les sabots s'y dessinent en courtes pistes dispersées, les ornières en voies est-ouest tous les 64.
+
+**Reste à faire :**
+- Retrouver les 60 i/s en peignant sur 20 calques. Le pinceau, la vue et le shader de sol plus lourd y contribuent chacun.
+- Recombiner toute la carte en moins d'une seconde après avoir caché un calque, avec les tranches de détails deux fois plus grosses.
+
 ## Options considérées
 
 **Stockage des détails**

@@ -197,3 +197,19 @@ func test_mannequin_place_puis_retire_au_meme_endroit():
 	s.new_world("n", "2", WorldSession.Template.VIERGE) # an editing aid: not kept with the world
 	assert_eq(v.mannequins(), [])
 	assert_eq(WorldView.MANNEQUIN_HEIGHT, 22.0) # ~20 units, ADR-0003
+
+
+func test_details_groupes_par_famille():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui._set_tool(EditorUI.Tool.PAINT)
+	var titles := []
+	for n in ui._details_box.find_children("*", "Label", true, false):
+		titles.append(n.text)
+	for t in ["Plantes", "Objets posés", "Traces au sol", "Eau et glace"]:
+		assert_true(titles.has(t), t)
+	assert_true(ui._detail_checks[0].get_parent().get_parent() is ScrollContainer)
+	ui._detail_checks[ui._detail_ids.find("ornieres")].button_pressed = true
+	ui._detail_checks[ui._detail_ids.find("flaques")].button_pressed = true
+	assert_eq(ui.brush_settings().detail_ids, PackedStringArray(["ornieres", "flaques"]))

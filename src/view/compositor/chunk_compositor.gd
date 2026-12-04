@@ -303,6 +303,14 @@ func _set_uniforms(st: ChunkState, slices: Array, detail_dir: PackedInt32Array) 
 	st.mat.set_shader_parameter("trace_index", trace_index)
 	st.mat.set_shader_parameter("det_src", det_src)
 	st.mat.set_shader_parameter("out_dir", detail_dir)
+	var det_count := 0
+	for i in slices.size():
+		var ds: PackedInt32Array = slices[i].get("det_src", PackedInt32Array())
+		for k in ds.size():
+			if ds[k] >= 0:
+				det_count = maxi(det_count, k + 1)
+	st.mat.set_shader_parameter("det_count", det_count)
+	st.mat.set_shader_parameter("any_dir", detail_dir.has(1))
 	st.mat.set_shader_parameter("opacity", opacity)
 	st.mat.set_shader_parameter("remap", remap)
 

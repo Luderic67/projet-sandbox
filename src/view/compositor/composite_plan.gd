@@ -135,6 +135,19 @@ static func _estimate(ch: ChunkData) -> PackedFloat32Array:
 ## density × opacity kept (ADR-0014 §4), in order of first appearance.
 static func _plan_details(p: CompositePlan, visible: Array[LayerData], c: Vector2i, directional: PackedStringArray) -> void:
 	var ids: Array[String] = []
+	for l in visible:
+		var d := l.get_details(c)
+		if d != null:
+			for id in d.palette:
+				if not ids.has(id):
+					ids.append(id)
+	if ids.size() <= DetailChunk.MAX_SLOTS: # all kept: no presence to estimate (the usual case, and cheap)
+		for id in ids:
+			if directional.has(id):
+				p.detail_dir[p.detail_palette.size()] = 1
+			p.detail_palette.append(id)
+		return
+	ids.clear()
 	var presence := {}
 	for l in visible:
 		var d := l.get_details(c)

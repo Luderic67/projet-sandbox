@@ -19,6 +19,7 @@ const MSG_BUSY := "Une opération est en cours."
 const MSG_LAYER_HIDDEN := "Ce calque est caché."
 const MSG_LAYER_LOCKED := "Ce calque est verrouillé."
 const MSG_MERGE_TOO_MANY := "Fusion impossible : un bloc contiendrait plus de 8 types de sol."
+const MSG_MERGE_TOO_MANY_DETAILS := "Fusion impossible : un bloc contiendrait plus de 8 sortes de détails."
 const MSG_MERGE_HIDDEN := "Fusion impossible : un des deux calques est caché."
 
 var registry := GroundTypeRegistry.new()
@@ -319,8 +320,8 @@ func merge_layer_down(id: int) -> bool:
 	var results := {}
 	for i in coord_list.size():
 		var m: Dictionary = outs[i]
-		if m.is_empty():
-			notice.emit(MSG_MERGE_TOO_MANY)
+		if m.is_empty() or m.has("refused_details"):
+			notice.emit(MSG_MERGE_TOO_MANY if m.is_empty() else MSG_MERGE_TOO_MANY_DETAILS)
 			return false
 		results[coord_list[i]] = m
 	var label := "Fusionner « %s » vers le bas" % hi.name

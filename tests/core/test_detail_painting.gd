@@ -219,3 +219,28 @@ func test_gomme_efface_la_trace_sans_pas():
 	assert_eq(_trace_at(s, 100, 128).a8, 0) # no step left here
 	assert_eq(_trace_at(s, 150, 128).a8, 255) # steps remain there
 	assert_eq(_details_at(s, 100, 128, "fleurs") >> 1, 127)
+
+
+func test_trace_du_pinceau_egale_strokemath_sur_un_trait_en_biais():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var o := Vector2(6 * 1024, 6 * 1024)
+	var pts := [o + Vector2(200, 300), o + Vector2(600, 700), o + Vector2(900, 500)]
+	s.begin_stroke(_settings("", ["sabots"], 1.0))
+	var m := StrokeMath.new()
+	for p in pts:
+		s.stroke_to(p)
+		m.add_point(p)
+	s.end_stroke()
+	var checked := 0
+	for ty in range(0, 256, 5):
+		for tx in range(0, 256, 5):
+			var centre := o + Vector2(tx + 0.5, ty + 0.5) * 4.0
+			var r := m.nearest(centre)
+			if r["dist"] > 64.0 * 0.9: # inside the brush radius (128 / 2), away from its edge
+				continue
+			var want := StrokeMath.encode(r["angle"], r["across"], r["along"])
+			var got := _trace_at(s, tx, ty)
+			assert_eq([got.r8, got.g8, got.b8, got.a8], [want.r8, want.g8, want.b8, 255], "texel %d, %d" % [tx, ty])
+			checked += 1
+	assert_true(checked > 50)

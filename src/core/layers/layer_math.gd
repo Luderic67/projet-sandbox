@@ -71,8 +71,8 @@ static func composite_layers(all_layers: Array[LayerData], c: Vector2i, directio
 
 ## lo and hi (hi just above lo) merged into one layer chunk of opacity 1 that looks the same:
 ## {"palette" (transparent first, unless one layer chunk is copied as is), "bytes", "details" (DetailChunk or
-## null)}, or {} when it would need more than 8 ground or detail palette entries. An absent chunk counts as fully
-## transparent.
+## null)}, or {} when it would need more than 8 ground types, {"refused_details": true} more than 8 detail
+## kinds. An absent chunk counts as fully transparent.
 static func merge(lo: LayerData, hi: LayerData, c: Vector2i, directional := PackedStringArray()) -> Dictionary:
 	# Only one layer here, fully opaque: the merge is that chunk as it is.
 	for pair in [[lo, hi], [hi, lo]]:
@@ -97,7 +97,7 @@ static func merge(lo: LayerData, hi: LayerData, c: Vector2i, directional := Pack
 		return {}
 	var det_ids := _detail_ids(layers, c)
 	if det_ids.size() > MAX_DETAILS:
-		return {}
+		return {"refused_details": true}
 	var tcount := ids.size()
 	# Start fully transparent; the same rules as composite, with "transparent" playing the slate.
 	var acc := PackedFloat32Array()
@@ -158,11 +158,13 @@ class _DetailState:
 	## {"palette", "bytes" (DetailChunk.BYTES), "dropped" (least present first)} keeping the `most` most present.
 	func encode(most: int) -> Dictionary:
 		var k := ids.size()
+		var d := det
+		var r := reg
 		var presence := PackedFloat32Array()
 		presence.resize(k)
 		for p in N * N:
 			for j in k:
-				presence[j] += det[p * k + j]
+				presence[j] += d[p * k + j]
 		var order: Array[int] = []
 		for j in k:
 			order.append(j)
@@ -180,12 +182,15 @@ class _DetailState:
 			palette.append(ids[j])
 		var out := PackedByteArray()
 		out.resize(DetailChunk.BYTES)
+		var ooff := PackedInt32Array()
+		for i in kept.size():
+			ooff.append((i & 3) + (i >> 2) * DetailChunk.BAND_BYTES)
 		for p in N * N:
 			for i in kept.size():
 				var j := kept[i]
-				var v := roundi(det[p * k + j] * 127.0)
+				var v := roundi(d[p * k + j] * 127.0)
 				if v > 0:
-					out[DetailMath.index(p, i)] = (v << 1) | reg[p * k + j]
+					out[p * 4 + ooff[i]] = (v << 1) | r[p * k + j]
 		return {"palette": palette, "bytes": out, "dropped": dropped}
 
 
@@ -228,11 +233,26 @@ static func _apply_layer(l: LayerData, c: Vector2i, ids: PackedStringArray, acc:
 		if d.trace != null:
 			tr = d.trace.get_data()
 	var o255 := o / 255.0
+	var soff := PackedInt32Array() # byte offset of each of this layer's detail slots (DetailMath.index(p, s) - p * 4)
+	for s in dslots:
+		soff.append((s & 3) + (s >> 2) * DetailChunk.BAND_BYTES)
+	var nd := dslots.size()
+	# Local references, handed back at the end: writing through st.* on every texel is slow.
+	var det := st.det
+	var reg := st.reg
+	var best := st.best
+	var trace := st.trace
+	st.det = PackedFloat32Array()
+	st.reg = PackedByteArray()
+	st.best = PackedFloat32Array()
+	st.trace = PackedByteArray()
+	var dir_mask := st.dir_mask
+	var has_trace := st.has_trace
 	for p in N * N:
 		var t := 0.0
 		if ts >= 0:
 			t = (b0[p * 4 + ts] if ts < 4 else b1[p * 4 + ts - 4]) / 255.0
-		if t >= 1.0 and dslots.is_empty():
+		if t >= 1.0 and nd == 0:
 			continue # fully transparent texel without details: nothing changes
 		var keep := 1.0 - o * (1.0 - t)
 		var base := p * tcount
@@ -245,27 +265,36 @@ static func _apply_layer(l: LayerData, c: Vector2i, ids: PackedStringArray, acc:
 		if dk == 0:
 			continue
 		var dbase := p * dk
-		for j in dk:
-			st.det[dbase + j] *= keep
-		st.best[p] *= keep
+		if keep < 1.0:
+			for j in dk:
+				det[dbase + j] *= keep
+			best[p] *= keep
 		var ldir := 0.0
-		for i in dslots.size():
-			var byte := dd[DetailMath.index(p, dslots[i])]
+		var p4 := p * 4
+		for i in nd:
+			var byte := dd[p4 + soff[i]]
 			if byte < 2:
 				continue
 			var j := dmap[i]
 			var dens := o * float(byte >> 1) / 127.0
-			if st.dir_mask[j] == 1:
+			if dir_mask[j] == 1:
 				ldir = maxf(ldir, dens)
-			if dens > st.det[dbase + j]:
-				st.det[dbase + j] = dens
-				st.reg[dbase + j] = byte & 1
-		if ldir > 0.0 and ldir >= st.best[p]:
-			st.best[p] = ldir
+			if dens > det[dbase + j]:
+				det[dbase + j] = dens
+				reg[dbase + j] = byte & 1
+		if ldir > 0.0 and ldir >= best[p]:
+			best[p] = ldir
 			if not tr.is_empty():
-				for q in 4:
-					st.trace[p * 4 + q] = tr[p * 4 + q]
-				st.has_trace = true
+				trace[p4] = tr[p4]
+				trace[p4 + 1] = tr[p4 + 1]
+				trace[p4 + 2] = tr[p4 + 2]
+				trace[p4 + 3] = tr[p4 + 3]
+				has_trace = true
+	st.det = det
+	st.reg = reg
+	st.best = best
+	st.trace = trace
+	st.has_trace = has_trace
 
 
 ## Per texel, the kept entries of acc as bytes summing to 255 (largest remainder), in 2 RGBA images.

@@ -252,7 +252,7 @@ func test_fusion_refusee_au_dela_de_8_sortes_de_details():
 	var b := LayerData.new(w, w.new_layer_id(), "b")
 	b.ensure_chunk(Vector2i(6, 6))
 	b.set_details(Vector2i(6, 6), _det(["k5", "k6", "k7", "k8"], [9, 9, 9, 9]))
-	assert_true(LayerMath.merge(a, b, Vector2i(6, 6)).is_empty())
+	assert_eq(LayerMath.merge(a, b, Vector2i(6, 6)), {"refused_details": true})
 	b.set_details(Vector2i(6, 6), _det(["k5", "k6", "k0"], [9, 9, 9]))
 	var m := LayerMath.merge(a, b, Vector2i(6, 6))
 	assert_eq((m.details as DetailChunk).palette.size(), 7)

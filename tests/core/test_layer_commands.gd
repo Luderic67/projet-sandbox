@@ -272,3 +272,19 @@ func test_fusion_de_calques_qui_se_recouvrent_sur_16_blocs_en_moins_d_une_second
 		var i: int = avant.palette.find(id)
 		var j: int = apres.palette.find(id)
 		assert_true(absi(avant.bytes[0][(77 * 256 + 3) * 4 + i] - apres.bytes[0][(77 * 256 + 3) * 4 + j]) <= 2, id)
+
+
+func test_fusion_refusee_au_dela_de_8_sortes_de_details():
+	var s := _s()
+	var notices := []
+	s.notice.connect(func(t): notices.append(t))
+	for kinds in [["petites_herbes", "fleurs", "herbes_seches", "mousse", "racines"], ["cailloux", "galets", "blocs", "feuilles"]]:
+		s.add_layer()
+		var b := BrushSettings.of(GroundBrush.Mode.PAINT, "", 128.0, 1.0, 1.0)
+		b.detail_ids = PackedStringArray(kinds)
+		s.begin_stroke(b)
+		s.stroke_to(Vector2(6600, 6600))
+		s.end_stroke()
+	assert_false(s.merge_layer_down(s.active_layer_id))
+	assert_eq(notices, [WorldSession.MSG_MERGE_TOO_MANY_DETAILS])
+	assert_eq(s.world.layers.size(), 2)

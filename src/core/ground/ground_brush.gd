@@ -191,22 +191,36 @@ func _write_traces() -> void:
 					best.resize(n * n)
 					best.fill(INF)
 				var changed := false
+				# Along each row, u (along the segment) and v (across) grow linearly with x: no vector maths.
+				var du := ts * tdir.x
+				var dv := ts * nrm.x
 				for ty in range(rect.position.y, rect.end.y):
-					for tx in range(rect.position.x, rect.end.x):
-						var p := Vector2((origin.x + tx + 0.5) * ts, (origin.y + ty + 0.5) * ts)
-						var t := clampf((p - a).dot(tdir), 0.0, len)
-						var q := a + tdir * t
-						var d := p.distance_to(q)
-						var k := ty * n + tx
-						if d > r or d >= best[k]:
-							continue
-						best[k] = d
-						var o := k * 4
-						tr[o] = r8
-						tr[o + 1] = 128 + roundi(4.0 * clampf((p - q).dot(nrm), -StrokeMath.ACROSS_MAX, StrokeMath.ACROSS_MAX))
-						tr[o + 2] = roundi(fposmod(along0 + t, StrokeMath.ALONG_PERIOD) * 4.0) & 255
-						tr[o + 3] = 255
-						changed = true
+					var py := (origin.y + ty + 0.5) * ts
+					var xr := _capsule_row(a, tdir, nrm, len, r, py)
+					if xr.x > xr.y:
+						continue
+					var tx0 := maxi(rect.position.x, ceili(xr.x / ts - origin.x - 0.5))
+					var tx1 := mini(rect.end.x, floori(xr.y / ts - origin.x - 0.5) + 1)
+					if tx0 >= tx1:
+						continue
+					var px0 := (origin.x + tx0 + 0.5) * ts
+					var u := (px0 - a.x) * tdir.x + (py - a.y) * tdir.y
+					var v := (px0 - a.x) * nrm.x + (py - a.y) * nrm.y
+					var k := ty * n + tx0
+					for tx in range(tx0, tx1):
+						var t := clampf(u, 0.0, len)
+						var d := absf(v) if t == u else sqrt((u - t) * (u - t) + v * v)
+						if d <= r and d < best[k]:
+							best[k] = d
+							var o := k * 4
+							tr[o] = r8
+							tr[o + 1] = 128 + roundi(4.0 * clampf(v, -StrokeMath.ACROSS_MAX, StrokeMath.ACROSS_MAX))
+							tr[o + 2] = roundi(fposmod(along0 + t, StrokeMath.ALONG_PERIOD) * 4.0) & 255
+							tr[o + 3] = 255
+							changed = true
+						u += du
+						v += dv
+						k += 1
 				_trace_best[c] = best
 				if changed:
 					_canvas.mark_trace_dirty(c, rect, tr)
@@ -386,6 +400,35 @@ func _erase_details(det: PackedByteArray, rect: Rect2i, keep: PackedFloat32Array
 				det[idx] = (d << 1) | (b & 1) if d > 0 else 0
 				changed = true
 	return changed
+
+
+## The x interval (world units) of the row y within distance r of the segment a + tdir × [0, len]: the hull of
+## the two end discs and of the band along the segment. x > y when the row misses it.
+static func _capsule_row(a: Vector2, tdir: Vector2, nrm: Vector2, len: float, r: float, y: float) -> Vector2:
+	var lo := INF
+	var hi := -INF
+	for e in [a, a + tdir * len]:
+		var dy: float = y - e.y
+		if absf(dy) <= r:
+			var h := sqrt(r * r - dy * dy)
+			lo = minf(lo, e.x - h)
+			hi = maxf(hi, e.x + h)
+	# Band: 0 <= (x - a.x) tdir.x + (y - a.y) tdir.y <= len and |(x - a.x) nrm.x + (y - a.y) nrm.y| <= r.
+	var band := Vector2(-INF, INF)
+	for c in [[tdir, 0.0, len], [nrm, -r, r]]:
+		var dir: Vector2 = c[0]
+		var c0 := (y - a.y) * dir.y - a.x * dir.x
+		if absf(dir.x) < 1e-9:
+			if c0 + a.x * dir.x < c[1] or c0 + a.x * dir.x > c[2]:
+				band = Vector2(INF, -INF)
+		else:
+			var x1: float = (c[1] - c0) / dir.x
+			var x2: float = (c[2] - c0) / dir.x
+			band = Vector2(maxf(band.x, minf(x1, x2)), minf(band.y, maxf(x1, x2)))
+	if band.x <= band.y:
+		lo = minf(lo, band.x)
+		hi = maxf(hi, band.y)
+	return Vector2(lo, hi)
 
 
 ## Clears the trace of the touched texels where no kind that follows the stroke has a density left.
