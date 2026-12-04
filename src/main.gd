@@ -6,6 +6,7 @@ extends Node
 ## `-- --bench-layers` (debug builds) measures painting, hiding, display and memory with many layers, then quits;
 ## `-- --check-composite` (debug builds) compares the GPU layer combination with LayerMath, then quits.
 ## `-- --demo-layers` (debug builds) builds the layers mockup scene: grass, a dirt path, details, a regular band.
+## `-- --demo-grounds` (debug builds) paints one patch of each ground type.
 
 var session: WorldSession
 var world_view: WorldView
@@ -21,7 +22,7 @@ func _ready() -> void:
 	camera.make_current()
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
-	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers"]
+	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -138,6 +139,8 @@ func _handle_screenshot_arg() -> void:
 		camera.frame_rect(session.world.world_rect())
 	if OS.is_debug_build() and "--demo-paint" in args:
 		_demo_paint()
+	if OS.is_debug_build() and "--demo-grounds" in args:
+		_demo_grounds()
 	if OS.is_debug_build() and "--demo-layers" in args:
 		_demo_layers()
 	for arg in args:
@@ -247,6 +250,21 @@ func _demo_layers() -> void:
 	session.stroke_to(Vector2(6.2, 7.75) * o)
 	session.stroke_to(Vector2(8.8, 7.75) * o)
 	session.end_stroke()
+
+
+## Debug: one patch of each of the 11 painted grounds of palier 1c (ADR-0014), on one layer.
+func _demo_grounds() -> void:
+	var o := float(WorldData.CHUNK_SIZE)
+	session.add_layer("Sols")
+	var ids := session.registry.ids()
+	ids.remove_at(ids.find(GroundTypeRegistry.DEFAULT_GROUND_ID))
+	for i in ids.size():
+		var c := Vector2(6.25 * o + (i % 4) * 720.0, 6.3 * o + (i / 4) * 820.0)
+		for pass_i in 2:
+			session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, ids[i], 520.0, 0.75, 1.0))
+			session.stroke_to(c - Vector2(0, 230))
+			session.stroke_to(c + Vector2(0, 230))
+			session.end_stroke()
 
 
 func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:

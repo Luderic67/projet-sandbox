@@ -74,35 +74,28 @@ float spot(vec2 p, float cell, float seed, float density) {
 
 const vec2 WIND = vec2(0.55, -0.35);
 
-// Voronoi: distance to the nearest and second nearest cell points, and the nearest cell's id.
-vec3 voro(vec2 x) {
-	vec2 n = floor(x);
-	vec2 f = fract(x);
-	float F1 = 8.0;
-	float F2 = 8.0;
-	float id = 0.0;
-	for (int j = -1; j <= 1; j++) {
-		for (int i = -1; i <= 1; i++) {
-			vec2 g = vec2(float(i), float(j));
-			vec2 c = n + g;
-			vec2 r = g + vec2(hash12(c + 3.1), hash12(c + 9.7)) * 0.8 + 0.1 - f;
-			float d = dot(r, r);
-			if (d < F1) { F2 = F1; F1 = d; id = hash12(c + 5.5); } else if (d < F2) { F2 = d; }
-		}
-	}
-	return vec3(sqrt(F1), sqrt(F2), id);
-}
+#include "res://src/view/shaders/ground_motifs.gdshaderinc"
 
-float seg_dist(vec2 p, vec2 a, vec2 b, out float t) {
-	vec2 pa = p - a;
-	vec2 ba = b - a;
-	t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-	return length(pa - ba * t);
-}
 
 // Grain of one type at this point. B: large shade, F: fine noise, S: tufts/streaks.
 vec3 shade(int slot, vec2 wp, float B, float F, float S, float detail) {
 	vec3 base = palette_colors[slot].rgb;
+	int mm = motifs[slot];
+	if (mm >= 5) { // palier 1c motifs (ADR-0014): the mockup look, scaled by base colour / mockup base
+		vec3 c;
+		vec3 ref;
+		if (mm == 5) { c = terreBattue(wp, B, F, detail); ref = vec3(124.0, 102.0, 74.0) / 255.0; }
+		else if (mm == 6) { c = terreCraquelee(wp, B, F, detail); ref = vec3(138.0, 114.0, 82.0) / 255.0; }
+		else if (mm == 7) { c = rocheDalles(wp, B, F, detail); ref = vec3(128.0, 124.0, 116.0) / 255.0; }
+		else if (mm == 8) { c = sableRides(wp, B, F, detail); ref = vec3(190.0, 170.0, 128.0) / 255.0; }
+		else if (mm == 9) { c = sableFin(wp, B, F, detail); ref = vec3(200.0, 183.0, 144.0) / 255.0; }
+		else if (mm == 10) { c = boueRetournee(wp, B, F, detail); ref = vec3(98.0, 78.0, 56.0) / 255.0; }
+		else if (mm == 11) { c = boueArgile(wp, B, F, detail); ref = vec3(116.0, 104.0, 86.0) / 255.0; }
+		else if (mm == 12) { c = neigePoudreuse(wp, B, F, detail); ref = vec3(0.95, 0.95, 0.93); }
+		else if (mm == 13) { c = neigeSoufflee(wp, B, F, detail); ref = vec3(0.95, 0.95, 0.93); }
+		else { c = neigeTassee(wp, B, F, detail); ref = vec3(0.84, 0.85, 0.85); }
+		return c * base / ref;
+	}
 	vec4 p = tex_params[slot] * 2.0; // 0.5 in the data = the mockup's look
 	float nu = p.x;
 	float gr = p.y * detail;
@@ -176,7 +169,7 @@ vec4 detail_brins(vec2 wp, float d, bool reg, float ts, float aa, inout float sh
 				float L = size * (0.6 + 0.4 * hk);
 				vec2 tip = root + dir * L + WIND * L * 0.45;
 				float t;
-				float dist = seg_dist(wp, root, tip, t);
+				float dist = segDist(wp, root, tip, t);
 				float w = 0.26 * ts * (1.0 - t * 0.7);
 				float m = 1.0 - smoothstep(w - aa, w + aa, dist);
 				if (m > acc.a) {
