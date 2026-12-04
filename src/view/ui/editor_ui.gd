@@ -34,10 +34,19 @@ var _status_message := ""
 var _status_message_until := 0.0
 var _tool_buttons: Array[Button] = []
 var _ground_ids := PackedStringArray()
-var _ground_list: OptionButton
+var _ground_list: OptionButton # item 0 « Aucun sol », then _ground_ids
+var _detail_checks: Array[CheckBox] = []
+var _detail_channels := PackedInt32Array() # channel of each detail check
+var _distribution: OptionButton
+var _erase_ground: CheckBox
+var _erase_checks: Array[CheckBox] = []
+var _layers_panel: LayersPanel
 var _unlock_box: Control
 var _ground_box: Control
 var _size_box: Control
+var _strength_box: Control
+var _details_box: Control
+var _erase_box: Control
 var _threshold_box: Control
 var _size_slider: HSlider
 var _hardness_slider: HSlider
@@ -59,6 +68,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_top_bar()
 	_build_tool_panel()
+	_build_layers_panel()
 	_build_status_bar()
 	_build_dialogs()
 	get_tree().auto_accept_quit = false # closing goes through request_quit()
@@ -139,6 +149,19 @@ func _build_tool_panel() -> void:
 	_update_settings_visibility()
 
 
+## Layers panel, on the right under the top bar.
+func _build_layers_panel() -> void:
+	_layers_panel = LayersPanel.new()
+	_layers_panel.theme = theme
+	_layers_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_layers_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	add_child(_layers_panel)
+	_layers_panel.setup(_session)
+	_layers_panel.offset_top = 56
+	_layers_panel.offset_right = -8
+	_layers_panel.offset_left = -8 - _layers_panel.custom_minimum_size.x
+
+
 ## Tool settings, shown according to the selected tool.
 func _build_settings(col: VBoxContainer) -> void:
 	# Unlock: blank or generated.
@@ -156,25 +179,66 @@ func _build_settings(col: VBoxContainer) -> void:
 		unlock.add_child(b)
 	_unlock_box = unlock
 	col.add_child(unlock)
-	# Ground type, sorted by priority, without the blank play space.
+	# Ground type, sorted by priority, without the blank play space; « Aucun sol » paints details only.
 	var ground := VBoxContainer.new()
 	ground.add_child(_label("Sol"))
 	_ground_list = OptionButton.new()
+	_ground_list.add_item("Aucun sol")
 	for id in _session.registry.ids():
 		if id == GroundTypeRegistry.DEFAULT_GROUND_ID:
 			continue
 		_ground_ids.append(id)
 		_ground_list.add_icon_item(_swatch(_session.registry.color_of(id)), _session.registry.get_def(id).display_name)
+	_ground_list.select(1 if _ground_ids.size() > 0 else 0)
 	ground.add_child(_ground_list)
 	_ground_box = ground
 	col.add_child(ground)
+	# Details to paint (brush and fill).
+	var details := VBoxContainer.new()
+	details.add_child(_label("Détails"))
+	for d in _session.detail_registry.defs():
+		var cb := CheckBox.new()
+		cb.text = d.name
+		details.add_child(cb)
+		_detail_checks.append(cb)
+		_detail_channels.append(d.channel)
+	var dist := HBoxContainer.new()
+	var dist_label := _label("Répartition")
+	dist_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dist.add_child(dist_label)
+	_distribution = OptionButton.new()
+	_distribution.add_item("Naturelle")
+	_distribution.add_item("Uniforme")
+	_distribution.select(0)
+	dist.add_child(_distribution)
+	details.add_child(dist)
+	_details_box = details
+	col.add_child(details)
+	# Eraser: what it removes.
+	var erase := VBoxContainer.new()
+	erase.add_child(_label("Effacer"))
+	_erase_ground = CheckBox.new()
+	_erase_ground.text = "Sol"
+	_erase_ground.button_pressed = true
+	erase.add_child(_erase_ground)
+	for d in _session.detail_registry.defs():
+		var cb := CheckBox.new()
+		cb.text = d.name
+		cb.button_pressed = true
+		erase.add_child(cb)
+		_erase_checks.append(cb)
+	_erase_box = erase
+	col.add_child(erase)
 	# Brush.
 	var brush := VBoxContainer.new()
 	_size_slider = _slider_row(brush, "Taille", GroundBrush.MIN_DIAMETER, GroundBrush.MAX_DIAMETER, 96.0, "")
 	_hardness_slider = _slider_row(brush, "Dureté", 0.0, 100.0, 30.0, " %")
-	_strength_slider = _slider_row(brush, "Force", 5.0, 100.0, 45.0, " %")
 	_size_box = brush
 	col.add_child(brush)
+	var strength := VBoxContainer.new()
+	_strength_slider = _slider_row(strength, "Force", 5.0, 100.0, 45.0, " %")
+	_strength_box = strength
+	col.add_child(strength)
 	# Fill.
 	var fill := VBoxContainer.new()
 	_threshold_slider = _slider_row(fill, "Seuil", 5.0, 95.0, 50.0, " %")
@@ -211,9 +275,17 @@ static func _swatch(color: Color) -> ImageTexture:
 
 func _update_settings_visibility() -> void:
 	_unlock_box.visible = _tool == Tool.UNLOCK
-	_ground_box.visible = _tool == Tool.PAINT or _tool == Tool.FILL
+	var paint_or_fill := _tool == Tool.PAINT or _tool == Tool.FILL
+	_ground_box.visible = paint_or_fill
+	_details_box.visible = paint_or_fill
+	_erase_box.visible = _tool == Tool.ERASE
 	_size_box.visible = _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH
+	_strength_box.visible = _size_box.visible or _tool == Tool.FILL
 	_threshold_box.visible = _tool == Tool.FILL
+	# « Aucun sol » is for the brush only.
+	_ground_list.set_item_disabled(0, _tool == Tool.FILL)
+	if _tool == Tool.FILL and _ground_list.selected == 0 and _ground_list.item_count > 1:
+		_ground_list.select(1)
 
 
 func _tool_names() -> Array:
@@ -370,19 +442,38 @@ func _show_status(text: String, seconds: float) -> void:
 	_status_message_until = Time.get_ticks_msec() / 1000.0 + seconds
 
 
+## Selected ground type, "" for « Aucun sol ».
 func _selected_ground() -> String:
-	var i := _ground_list.selected
-	return _ground_ids[i] if i >= 0 and i < _ground_ids.size() else _ground_ids[0]
+	var i := _ground_list.selected - 1
+	if i < 0:
+		return "" if _tool != Tool.FILL or _ground_ids.is_empty() else _ground_ids[0]
+	return _ground_ids[i] if i < _ground_ids.size() else ""
 
 
-func _begin_stroke(pos: Vector2) -> void:
+## Current brush settings for the selected tool.
+func brush_settings() -> BrushSettings:
 	var mode := GroundBrush.Mode.SMOOTH if _tool == Tool.SMOOTH else GroundBrush.Mode.PAINT
 	var id := ""
-	if _tool == Tool.PAINT:
+	if _tool == Tool.PAINT or _tool == Tool.FILL:
 		id = _selected_ground()
 	elif _tool == Tool.ERASE:
 		id = ChunkData.TRANSPARENT
-	_session.begin_stroke(BrushSettings.of(mode, id, _size_slider.value, _hardness_slider.value / 100.0, _strength_slider.value / 100.0))
+	var b := BrushSettings.of(mode, id, _size_slider.value, _hardness_slider.value / 100.0, _strength_slider.value / 100.0)
+	if _tool == Tool.PAINT or _tool == Tool.FILL:
+		for i in _detail_checks.size():
+			if _detail_checks[i].button_pressed:
+				b.detail_channels.append(_detail_channels[i])
+		b.regular = _distribution.selected == 1
+	elif _tool == Tool.ERASE:
+		b.erase_ground = _erase_ground.button_pressed
+		for i in _erase_checks.size():
+			if _erase_checks[i].button_pressed:
+				b.erase_channels.append(_detail_channels[i])
+	return b
+
+
+func _begin_stroke(pos: Vector2) -> void:
+	_session.begin_stroke(brush_settings())
 	if _session.is_busy():
 		_stroking = true
 		_session.stroke_to(pos)
@@ -396,7 +487,7 @@ func _end_stroke() -> void:
 
 
 func _start_fill(pos: Vector2) -> void:
-	_session.start_fill(pos, BrushSettings.of(GroundBrush.Mode.PAINT, _selected_ground()), _threshold_slider.value / 100.0)
+	_session.start_fill(pos, brush_settings(), _threshold_slider.value / 100.0)
 	if _session.is_busy():
 		_filling = true
 		_fill_started = Time.get_ticks_msec() / 1000.0
