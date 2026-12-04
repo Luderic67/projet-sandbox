@@ -4,6 +4,8 @@ extends RefCounted
 
 signal chunk_unlocked(coord: Vector2i)
 signal chunk_locked(coord: Vector2i)
+## Emitted when the ground weights or palette of an unlocked chunk changed (paint, undo, generation).
+signal chunk_ground_changed(coord: Vector2i)
 
 const CHUNK_SIZE := 1024
 const TEXELS_PER_CHUNK := 256
@@ -44,6 +46,15 @@ static func chunk_coord_at(world_pos: Vector2) -> Vector2i:
 
 func in_bounds(c: Vector2i) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < MAX_CHUNKS and c.y < MAX_CHUNKS
+
+
+## The 4 neighbours inside the world, in order left, right, up, down.
+func neighbors4(c: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if in_bounds(c + d):
+			out.append(c + d)
+	return out
 
 
 func is_unlocked(c: Vector2i) -> bool:

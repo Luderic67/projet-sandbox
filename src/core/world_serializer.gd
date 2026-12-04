@@ -26,7 +26,10 @@ static func save_world(world: WorldData, dir_path: String) -> Error:
 	var expected_files := {}
 	for c in world.unlocked_coords():
 		var chunk := world.get_chunk(c)
-		chunk_entries.append({"x": c.x, "y": c.y, "palette": Array(chunk.palette)})
+		var entry := {"x": c.x, "y": c.y, "palette": Array(chunk.palette)}
+		if chunk.genere_intact:
+			entry["genere_intact"] = true # optional field, absent = false (ADR-0008)
+		chunk_entries.append(entry)
 		for i in 2:
 			var file_name := _chunk_file(c, i)
 			expected_files[file_name] = true
@@ -75,6 +78,8 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 		if typeof(entry) != TYPE_DICTIONARY or not _has_fields(entry, ["x", "y", "palette"]) \
 				or not _is_number(entry["x"]) or not _is_number(entry["y"]) or not _is_string_array(entry["palette"]):
 			return WorldLoadResult.failed(ERR_UNREADABLE)
+		if entry.has("genere_intact") and typeof(entry["genere_intact"]) != TYPE_BOOL:
+			return WorldLoadResult.failed(ERR_UNREADABLE)
 		var c := Vector2i(int(entry["x"]), int(entry["y"]))
 		var palette := PackedStringArray(entry["palette"])
 		var images: Array[Image] = []
@@ -87,7 +92,9 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 			if not registry.has(id) and not warned.has(id):
 				warned[id] = true
 				result.warnings.append(WARN_UNKNOWN_GROUND % id)
-		world.add_chunk(ChunkData.from_images(c, palette, images[0], images[1]))
+		var chunk := ChunkData.from_images(c, palette, images[0], images[1])
+		chunk.genere_intact = entry.get("genere_intact", false)
+		world.add_chunk(chunk)
 	result.world = world
 	return result
 

@@ -1,13 +1,15 @@
 class_name ChunkData
 extends RefCounted
 ## An unlocked chunk: a local palette of at most 8 ground types and their weights (ADR-0003).
-## Channel (i % 4) of image ground[i / 4] holds the weight of palette[i].
+## Channel (i % 4) of image ground[i / 4] holds the weight of palette[i]. Bytes sum to 255 per texel (ADR-0011).
 
 const MAX_PALETTE := 8
 
 var coord: Vector2i
 var palette: PackedStringArray = []
 var ground: Array[Image] = []
+## Freshly generated and never edited by a tool since (ADR-0008).
+var genere_intact := false
 
 
 static func create_blank(c: Vector2i, ground_id: String) -> ChunkData:
@@ -27,6 +29,95 @@ static func from_images(c: Vector2i, p_palette: PackedStringArray, g0: Image, g1
 	return chunk
 
 
+## Byte offset of a texel's slot, inside the array slot / 4.
+static func byte_index(tx: int, ty: int, slot: int) -> int:
+	return (ty * WorldData.TEXELS_PER_CHUNK + tx) * 4 + slot % 4
+
+
+func slot_of(id: String) -> int:
+	return palette.find(id)
+
+
+## Adds id at the end of the palette when there is room. Returns its slot, or -1 when the palette is full.
+func ensure_slot(id: String) -> int:
+	var s := palette.find(id)
+	if s >= 0:
+		return s
+	if palette.size() >= MAX_PALETTE:
+		return -1
+	palette.append(id)
+	return palette.size() - 1
+
+
+## Copies of the 2 weight images' bytes.
+func read_bytes() -> Array[PackedByteArray]:
+	return [ground[0].get_data(), ground[1].get_data()]
+
+
+func write_bytes(b: Array) -> void:
+	var n := WorldData.TEXELS_PER_CHUNK
+	for i in 2:
+		ground[i].set_data(n, n, false, Image.FORMAT_RGBA8, b[i])
+
+
+## Sum of a slot's bytes over the chunk.
+func total_weight(slot: int) -> int:
+	if slot < 0 or slot >= MAX_PALETTE:
+		return 0
+	var data := ground[slot / 4].get_data()
+	var total := 0
+	for i in range(slot % 4, data.size(), 4):
+		total += data[i]
+	return total
+
+
+## True when the chunk is 100 % blank play space.
+func is_blank() -> bool:
+	var s := slot_of(GroundTypeRegistry.DEFAULT_GROUND_ID)
+	if s < 0:
+		return false
+	if palette.size() == 1:
+		return true
+	var n := WorldData.TEXELS_PER_CHUNK
+	return total_weight(s) == 255 * n * n
+
+
+## Removes the slots whose total weight is zero and packs the remaining channels.
+func free_unused_slots() -> void:
+	var used: Array[int] = []
+	for s in palette.size():
+		if _slot_used(s):
+			used.append(s)
+	if used.size() == palette.size():
+		return
+	var src := read_bytes()
+	var n := WorldData.TEXELS_PER_CHUNK
+	var dst: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray()]
+	for i in 2:
+		dst[i].resize(n * n * 4)
+	var new_palette := PackedStringArray()
+	for j in used.size():
+		var s := used[j]
+		new_palette.append(palette[s])
+		_copy_channel(src[s / 4], s % 4, dst[j / 4], j % 4)
+	palette = new_palette
+	write_bytes(dst)
+
+
+func _slot_used(slot: int) -> bool:
+	var data := ground[slot / 4].get_data()
+	for i in range(slot % 4, data.size(), 4):
+		if data[i] != 0:
+			return true
+	return false
+
+
+static func _copy_channel(src: PackedByteArray, src_ch: int, dst: PackedByteArray, dst_ch: int) -> void:
+	var count := src.size() / 4
+	for t in count:
+		dst[t * 4 + dst_ch] = src[t * 4 + src_ch]
+
+
 func weights_at(tx: int, ty: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(MAX_PALETTE)
@@ -40,7 +131,7 @@ func weights_at(tx: int, ty: int) -> PackedFloat32Array:
 
 
 func is_equal(other: ChunkData) -> bool:
-	if other == null or coord != other.coord or palette != other.palette:
+	if other == null or coord != other.coord or palette != other.palette or genere_intact != other.genere_intact:
 		return false
 	for i in 2:
 		if ground[i].get_data() != other.ground[i].get_data():

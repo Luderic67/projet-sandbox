@@ -56,3 +56,9 @@ func test_analyse_de_la_graine():
 	assert_eq(WorldData.parse_seed("9007199254740993"), 9007199254740993)
 	assert_eq(WorldData.parse_seed("Brumeval"), "Brumeval".hash())
 	assert_true(WorldData.parse_seed("") is int)
+
+
+func test_voisins_dans_les_limites():
+	var w := WorldData.create_new("m", 1, "vierge")
+	assert_eq(w.neighbors4(Vector2i(6, 6)), [Vector2i(5, 6), Vector2i(7, 6), Vector2i(6, 5), Vector2i(6, 7)])
+	assert_eq(w.neighbors4(Vector2i(0, 0)), [Vector2i(1, 0), Vector2i(0, 1)])

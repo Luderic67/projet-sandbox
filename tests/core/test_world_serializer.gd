@@ -161,3 +161,28 @@ func test_valeurs_de_mauvais_type_refusees():
 	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
 	r = _load_with_json('{"format_version": 1, "name": "m", "seed": "1", "chunks": [{"x": 6, "y": 6, "palette": [3]}]}')
 	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+
+
+func test_genere_intact_aller_retour_et_absent():
+	var w := WorldData.create_new("m", 1, "vierge")
+	w.get_chunk(Vector2i(6, 6)).genere_intact = true
+	var dir := tmp_dir().path_join("m")
+	WorldSerializer.save_world(w, dir)
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_true(r.world.get_chunk(Vector2i(6, 6)).genere_intact)
+	assert_false(r.world.get_chunk(Vector2i(7, 6)).genere_intact)
+	assert_false(FileAccess.get_file_as_string(dir.path_join("world.json")).contains('"genere_intact": false'))
+
+
+func test_sauvegarde_palier_0_se_charge():
+	var dir := tmp_dir().path_join("old")
+	WorldSerializer.save_world(WorldData.create_new("old", 1, "herbe"), dir)
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_eq(r.error, "")
+	assert_eq(r.warnings.size(), 0)
+	assert_false(r.world.get_chunk(Vector2i(6, 6)).genere_intact)
+
+
+func test_genere_intact_non_booleen_refuse():
+	var r := _load_with_json('{"format_version": 1, "name": "m", "seed": "1", "chunks": [{"x": 6, "y": 6, "palette": ["herbe"], "genere_intact": "oui"}]}')
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
