@@ -18,3 +18,5 @@ Les ADR contiennent **le technique** : chacun enregistre une décision structura
 | [0006](2026-12-03-0006-rendu-et-performance.md) | 2026-12-03 | Moteur de rendu, machine de référence et objectifs de performance | Accepté le 2026-12-03 |
 | [0007](2026-12-03-0007-historique-annulation-par-commandes.md) | 2026-12-03 | Historique d'annulation par commandes | Accepté le 2026-12-03 |
 | [0008](2026-12-03-0008-generation-par-bloc.md) | 2026-12-03 | Génération déterministe, bloc par bloc | Accepté le 2026-12-03 |
+| [0009](2026-12-04-0009-lanceur-de-tests-maison.md) | 2026-12-04 | Lanceur de tests maison, en headless | Accepté le 2026-12-04 |
+| [0010](2026-12-04-0010-fond-verrouille-et-grille.md) | 2026-12-04 | Fond verrouillé animé et grille de l'espace de jeu | Accepté le 2026-12-04 |

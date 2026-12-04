@@ -4,7 +4,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 
 | Phase | Palier | Spec | Statut |
 |---|---|---|---|
-| **A. Le monde** | 0 · Socle (caméra, blocs, nouveau monde, sauvegarde) | [Le monde](../world/README.md) | **À construire** |
+| **A. Le monde** | 0 · Socle (caméra, blocs, nouveau monde, sauvegarde) | [Le monde](../world/README.md) | **Fait (2026-12-04)** ¹ |
 | | 1 · Terrain et terraforming | [Le monde](../world/README.md) | **À construire** |
 | | 2 · Eau et chemins | [Le monde](../world/README.md) | **À construire** |
 | | 3 · Décor | [Le monde](../world/README.md) | **À construire** |
@@ -31,3 +31,5 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Crises (bots, inflation, déséquilibres) | — | Plus tard |
 | | Groupes et guildes | — | Plus tard |
 | Hors phase | Relief sculptable (collines, falaises) | — | Repoussé |
+
+¹ Au déblocage, seul l'espace de jeu vierge (ardoise) est proposé ; le terrain généré arrive au palier 1.
