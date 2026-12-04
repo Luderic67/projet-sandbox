@@ -100,3 +100,66 @@ func test_plus_de_8_types_le_moins_present_est_ecarte():
 	assert_eq(p.palette.size(), 8)
 	assert_eq(p.dropped, PackedStringArray(["lave"]))
 	assert_eq(p.slices[7].remap[layers[7].get_chunk(Vector2i(6, 6)).slot_of("lave")], -2)
+
+
+func test_estimations_reprises_du_cache():
+	var w := _world()
+	var a := _layer(w, "terre", 0.3)
+	var b := _layer(w, "herbe", 1.0)
+	w.set_stack([a, b] as Array[LayerData], [] as Array[LayerFolder])
+	var ids := PackedInt32Array([a.id, b.id])
+	var cache := {}
+	assert_eq(CompositePlan.build(w, Vector2i(6, 6), ids, cache).palette, PackedStringArray(["vierge", "herbe", "terre"]))
+	assert_eq(cache.keys().size(), 2)
+	var est := PackedFloat32Array()
+	est.resize(ChunkData.MAX_PALETTE)
+	est[a.get_chunk(Vector2i(6, 6)).slot_of("terre")] = 1e9 # a stale estimate is used as is
+	cache[a.id] = est
+	assert_eq(CompositePlan.build(w, Vector2i(6, 6), ids, cache).palette, PackedStringArray(["vierge", "terre", "herbe"]))
+
+
+func test_rafraichir_une_tranche_oublie_son_estimation():
+	var w := _world()
+	var a := _layer(w, "terre", 0.3)
+	var b := _layer(w, "herbe", 1.0)
+	w.set_stack([a, b] as Array[LayerData], [] as Array[LayerFolder])
+	var comp := ChunkCompositor.new()
+	comp.bind(w)
+	comp.result_texture(Vector2i(6, 6))
+	comp._render(Vector2i(6, 6), true)
+	var st = comp._chunks[Vector2i(6, 6)]
+	assert_eq(st.estimates.keys().size(), 2)
+	comp.refresh_slice(a.id, Vector2i(6, 6))
+	assert_false(st.estimates.has(a.id))
+	assert_true(st.estimates.has(b.id))
+	comp._render(Vector2i(6, 6), true) # arrays rebuilt: every estimate is computed again
+	assert_eq(st.estimates.keys().size(), 2)
+	comp.free()
+
+
+func test_budget_des_tranches_libere_dabord_les_blocs_hors_ecran():
+	var w := _world()
+	var layers: Array[LayerData] = []
+	for id in ["terre", "herbe"]:
+		var l := _layer(w, id, 1.0)
+		var ch := l.ensure_chunk(Vector2i(7, 6))
+		ch.ensure_slot(id)
+		layers.append(l)
+	w.set_stack(layers, [] as Array[LayerFolder])
+	var comp := ChunkCompositor.new()
+	comp.bind(w)
+	var per_chunk := 2 * ChunkCompositor.SIZE * ChunkCompositor.SIZE * 4 # 2 weight slices, no g1, no details
+	comp.slice_budget_bytes = per_chunk
+	comp.set_view_rect(Rect2(Vector2(6, 6) * 1024.0, Vector2(1024, 1024))) # only (6, 6) on screen
+	for c in [Vector2i(7, 6), Vector2i(6, 6)]:
+		comp.result_texture(c)
+	comp._process(0.0) # both rendered: over budget, nothing released in the frame of the render
+	assert_eq(comp.slice_bytes(), 2 * per_chunk)
+	comp._process(0.0) # next frame: the off-screen chunk gives its arrays back
+	assert_eq(comp.slice_bytes(), per_chunk)
+	assert_true(comp._chunks[Vector2i(6, 6)].built)
+	assert_false(comp._chunks[Vector2i(7, 6)].built)
+	comp.refresh_slice(layers[0].id, Vector2i(7, 6)) # a later change rebuilds them
+	comp._process(0.0)
+	assert_true(comp._chunks[Vector2i(7, 6)].built)
+	comp.free()

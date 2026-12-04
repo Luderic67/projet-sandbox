@@ -3,6 +3,7 @@ extends Node
 ## Debug: `-- --screenshot=<path>` saves a screenshot after startup then quits;
 ## `-- --unlock-all` first unlocks every chunk (like F9) and prints the measured frame rate;
 ## `-- --bench-stroke` (debug builds) times fast strokes with the big brush, then quits;
+## `-- --bench-layers` (debug builds) measures painting, hiding, display and memory with many layers, then quits;
 ## `-- --check-composite` (debug builds) compares the GPU layer combination with LayerMath, then quits.
 ## `-- --demo-layers` (debug builds) builds the layers mockup scene: grass, a dirt path, details, a regular band.
 
@@ -20,7 +21,7 @@ func _ready() -> void:
 	camera.make_current()
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
-	var debug_args := ["--check-composite", "--bench-stroke", "--demo-paint", "--demo-layers"]
+	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -116,6 +117,11 @@ func _handle_screenshot_arg() -> void:
 	var args := OS.get_cmdline_user_args()
 	if OS.is_debug_build() and "--check-composite" in args:
 		await _check_composite()
+		get_tree().quit()
+		return
+	if OS.is_debug_build() and "--bench-layers" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_layers()
 		get_tree().quit()
 		return
 	if OS.is_debug_build() and "--bench-stroke" in args:
@@ -247,3 +253,139 @@ func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:
 	session.start_fill(pos, settings, 0.5)
 	while not session.process_fill(1_000_000):
 		pass
+
+
+# --- Layer measures (ADR-0013, « Mesures ») -------------------------------------
+
+## Debug: the 4 layer scenarios of ADR-0013, one line each, on a blank world each time.
+func _bench_layers() -> void:
+	var o := float(WorldData.CHUNK_SIZE)
+	var grounds := ["herbe", "terre", "roche", "sable", "boue", "neige"]
+	# 4. Memory (first, from a fresh process): 10 full layers on the 16 × 16 chunks, 3 of them with details.
+	session.new_world("banc", "1", WorldSession.Template.VIERGE)
+	session.execute(UnlockAllCommand.new(session.world))
+	var full := session.world.unlocked_coords()
+	for i in 10:
+		await get_tree().process_frame
+	var ram0 := OS.get_static_memory_usage()
+	var vram0 := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
+	var ten: Array[LayerData] = []
+	for i in 10:
+		ten.append(_bench_layer(grounds[i % grounds.size()], full, i < 3))
+	session.world.set_stack(ten, [] as Array[LayerFolder])
+	await _bench_idle()
+	for i in 5: # releases over the slice budget happen in the next frames
+		await RenderingServer.frame_post_draw
+	var ram := OS.get_static_memory_usage()
+	var vram := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
+	print("bench-layers 4 mémoire (10 calques pleins, 3 avec détails) : RAM %.0f Mo (+%.0f), mémoire vidéo %.0f Mo (+%.0f)" % [
+		ram / 1048576.0, (ram - ram0) / 1048576.0, vram / 1048576.0, (vram - vram0) / 1048576.0])
+	var t10 := await _bench_until_composited(func(): session.set_layer_visible(ten[5].id, false), full)
+	print("bench-layers 4b cacher un des 10 calques (tranches libérées à reconstruire) : blocs à l'écran (%d) %.0f ms, toute la carte %.0f ms, tranches %.0f Mo" % [
+		t10[2], t10[0], t10[1], world_view._compositor.slice_bytes() / 1048576.0])
+	# 1. Painting on top of 20 visible layers covering the 4 × 4 starting chunks.
+	session.new_world("banc", "1", WorldSession.Template.VIERGE)
+	var start := session.world.unlocked_coords()
+	var stack: Array[LayerData] = []
+	for i in 20:
+		stack.append(_bench_layer(grounds[i % grounds.size()], start, i % 3 == 0))
+	session.world.set_stack(stack, [] as Array[LayerFolder])
+	session.set_active_layer(stack[-1].id)
+	await _bench_idle()
+	print("bench-layers 1 peinture (20 calques) :")
+	await _bench_stroke(512.0, 8000.0, GroundBrush.Mode.PAINT)
+	# 2. Hiding then showing a layer covering the 16 × 16 chunks.
+	session.new_world("banc", "1", WorldSession.Template.VIERGE)
+	session.execute(UnlockAllCommand.new(session.world))
+	var all := session.world.unlocked_coords()
+	var big := _bench_layer("terre", all, true)
+	session.world.set_stack([_bench_layer("herbe", all, false), big] as Array[LayerData], [] as Array[LayerFolder])
+	camera.frame_rect(_unlocked_rect(session.world).grow(-3.0 * o)) # a usual view: part of the map
+	await _bench_idle()
+	for v in [false, true]:
+		var times := await _bench_until_composited(func(): session.set_layer_visible(big.id, v), all)
+		print("bench-layers 2 %s un calque sur 16 × 16 blocs : blocs à l'écran (%d) %.0f ms, toute la carte (%d) %.0f ms" % [
+			"montrer" if v else "cacher", times[2], times[0], all.size(), times[1]])
+	# 3. Display of the whole map, zoomed out, with 1 then 50 layers (50 on the 4 × 4 centre, 1 everywhere).
+	camera.frame_rect(session.world.world_rect())
+	session.world.set_stack([_bench_layer("herbe", all, false)] as Array[LayerData], [] as Array[LayerFolder])
+	await _bench_idle()
+	var one := await _bench_fps(2.0)
+	var many: Array[LayerData] = [_bench_layer("herbe", all, false)]
+	for i in 49:
+		many.append(_bench_layer(grounds[i % grounds.size()], start, i % 3 == 0))
+	session.world.set_stack(many, [] as Array[LayerFolder])
+	await _bench_idle()
+	var fifty := await _bench_fps(2.0)
+	print("bench-layers 3 affichage carte entière : 1 calque %.0f i/s (pire %.1f ms), 50 calques %.0f i/s (pire %.1f ms)" % [
+		one[0], one[1], fifty[0], fifty[1]])
+
+
+## A layer covering coords with one ground (86 % covering, the rest transparent), with details or not.
+func _bench_layer(ground: String, coords: Array, with_details: bool) -> LayerData:
+	var w := session.world
+	var l := LayerData.new(w, w.new_layer_id(), "Banc %d" % w.layers.size())
+	var det: Image = null
+	if with_details:
+		det = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+		det.fill(Color8(DetailMath.encode(60, false), DetailMath.encode(30, false), DetailMath.encode(20, true), 0))
+	for c in coords:
+		var ch := l.ensure_chunk(c)
+		var s := ch.ensure_slot(ground)
+		var v := [0, 0, 0, 0]
+		v[0] = 35
+		v[s] = 220
+		var img := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+		img.fill(Color8(v[0], v[1], v[2], v[3]))
+		var b := ch.read_bytes()
+		b[0] = img.get_data()
+		ch.write_bytes(b)
+		if det != null:
+			l.set_details(c, det.duplicate())
+	return l
+
+
+## Waits until no chunk waits for its render, GPU work included.
+func _bench_idle() -> void:
+	await RenderingServer.frame_post_draw
+	while not world_view._compositor._pending.is_empty():
+		await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+
+
+## Runs action, then measures until the on-screen chunks, then all coords, have been composited (GPU frame
+## drawn). Returns [on-screen ms, all ms, on-screen chunk count].
+func _bench_until_composited(action: Callable, coords: Array) -> Array:
+	var done := {}
+	var on_done := func(c: Vector2i): done[c] = true
+	world_view._compositor.composited.connect(on_done)
+	var view: Rect2 = world_view._compositor._view_rect
+	var size := float(WorldData.CHUNK_SIZE)
+	var on_screen := coords.filter(func(c: Vector2i): return view.intersects(Rect2(Vector2(c) * size, Vector2(size, size))))
+	var t0 := Time.get_ticks_usec()
+	action.call()
+	var t_screen := -1.0
+	while true:
+		await RenderingServer.frame_post_draw
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		if t_screen < 0.0 and on_screen.all(func(c): return done.has(c)):
+			t_screen = ms
+		if done.size() >= coords.size() or ms > 10000.0:
+			world_view._compositor.composited.disconnect(on_done)
+			return [t_screen, ms, on_screen.size()]
+	return []
+
+
+## Frames per second and worst frame (ms) over a few seconds.
+func _bench_fps(seconds: float) -> Array:
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	var frames := 0
+	var worst := 0.0
+	while Time.get_ticks_usec() - t0 < seconds * 1e6:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		worst = maxf(worst, (now - last) / 1000.0)
+		last = now
+		frames += 1
+	return [frames / ((Time.get_ticks_usec() - t0) / 1e6), worst]

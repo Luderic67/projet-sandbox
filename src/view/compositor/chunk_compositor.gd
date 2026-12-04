@@ -17,6 +17,9 @@ const SIZE := GroundTextureBuilder.SIZE
 const RENDERS_PER_FRAME := 32
 const MAX_SLICES := CompositePlan.MAX_SLICES_PER_PASS
 const MSG_TOO_MANY_TYPES := "Un bloc mêle plus de 8 types de sol à travers ses calques : les moins présents ne sont pas affichés."
+## GPU memory kept for the slices (ADR-0013, « Mesures »): beyond it, the arrays of the chunks used least
+## recently, off-screen ones first, are released after their render; they are rebuilt at their next render.
+const SLICE_BUDGET_BYTES := 768 * 1024 * 1024
 
 static var _warned := false # once per game session
 static var _empty: Texture2DArray
@@ -25,6 +28,9 @@ var _world: WorldData
 var _chunks: Dictionary = {} # Vector2i -> ChunkState
 var _pending: Dictionary = {} # Vector2i -> bool (texture arrays must be rebuilt)
 var _view_rect := Rect2()
+var slice_budget_bytes := SLICE_BUDGET_BYTES
+var _slice_bytes := 0 # held by the texture arrays of all chunks
+var _frame := 0
 
 
 class ChunkState:
@@ -36,6 +42,9 @@ class ChunkState:
 	var built := false
 	var palette := PackedStringArray([CompositePlan.SLATE])
 	var sigs: Dictionary = {} # layer id -> edge signature of its chunk here
+	var estimates: Dictionary = {} # layer id -> presence estimate of its chunk here (CompositePlan.build)
+	var bytes := 0 # held by its texture arrays
+	var used := 0 # frame of its last render
 
 
 func bind(world: WorldData) -> void:
@@ -70,6 +79,7 @@ func release(c: Vector2i) -> void:
 	var st: ChunkState = _chunks.get(c)
 	if st == null:
 		return
+	_slice_bytes -= st.bytes
 	st.vp.queue_free()
 	_chunks.erase(c)
 	_pending.erase(c)
@@ -85,6 +95,7 @@ func refresh_slice(layer_id: int, c: Vector2i) -> bool:
 	var l := _world.layer_by_id(layer_id)
 	var sig := _edge_signature(l, c)
 	var changed: bool = sig != st.sigs.get(layer_id, PackedByteArray())
+	st.estimates.erase(layer_id)
 	if sig.is_empty():
 		st.sigs.erase(layer_id)
 	else:
@@ -98,7 +109,11 @@ func refresh_slice(layer_id: int, c: Vector2i) -> bool:
 
 
 func _process(_delta: float) -> void:
-	if _pending.is_empty() or _world == null:
+	_frame += 1
+	if _world == null:
+		return
+	_evict()
+	if _pending.is_empty():
 		return
 	var todo: Array = _pending.keys()
 	if _view_rect.has_area():
@@ -143,7 +158,8 @@ func _render(c: Vector2i, dirty: bool) -> void:
 		return
 	if dirty or not st.built or not _same_structure(st, c):
 		_rebuild_arrays(st, c)
-	var plan := CompositePlan.build(_world, c, st.ids)
+	st.used = _frame
+	var plan := CompositePlan.build(_world, c, st.ids, st.estimates)
 	if plan.prebaked_below > 0:
 		_set_prebaked(st, c, plan)
 	else:
@@ -182,6 +198,7 @@ func _rebuild_arrays(st: ChunkState, c: Vector2i) -> void:
 	for l in _world.layers:
 		if l.has_chunk(c) and not ids.has(l.id):
 			ids.append(l.id)
+	st.estimates.clear()
 	st.ids = ids
 	st.g1_ids = PackedInt32Array()
 	st.det_ids = PackedInt32Array()
@@ -198,9 +215,7 @@ func _rebuild_arrays(st: ChunkState, c: Vector2i) -> void:
 		if l.get_details(c) != null:
 			st.det_ids.append(id)
 			det.append(GroundTextureBuilder.build_details(l, c))
-	st.mat.set_shader_parameter("g0_layers", _array_of(g0))
-	st.mat.set_shader_parameter("g1_layers", _array_of(g1))
-	st.mat.set_shader_parameter("det_layers", _array_of(det))
+	_set_arrays(st, g0, g1, det)
 	st.built = true
 
 
@@ -283,11 +298,53 @@ func _set_prebaked(st: ChunkState, c: Vector2i, plan: CompositePlan) -> void:
 		s["details_index"] = det.size()
 		det.append(GroundTextureBuilder.build_details(l, c))
 		slices.append(s)
+	_set_arrays(st, g0, g1, det)
+	st.built = false # the normal arrays are rebuilt at the next render
+	_set_uniforms(st, slices)
+
+
+func slice_bytes() -> int:
+	return _slice_bytes
+
+
+func _set_arrays(st: ChunkState, g0: Array[Image], g1: Array[Image], det: Array[Image]) -> void:
+	var bytes := 0
+	for imgs in [g0, g1, det]:
+		for img: Image in imgs:
+			bytes += img.get_width() * img.get_height() * 4
+	_slice_bytes += bytes - st.bytes
+	st.bytes = bytes
 	st.mat.set_shader_parameter("g0_layers", _array_of(g0))
 	st.mat.set_shader_parameter("g1_layers", _array_of(g1))
 	st.mat.set_shader_parameter("det_layers", _array_of(det))
-	st.built = false # the normal arrays are rebuilt at the next render
-	_set_uniforms(st, slices)
+
+
+## Over budget: releases the arrays of chunks drawn in an earlier frame and not waiting for a render,
+## off-screen first, then the least recently rendered.
+func _evict() -> void:
+	if _slice_bytes <= slice_budget_bytes:
+		return
+	var size := float(WorldData.CHUNK_SIZE)
+	var on_screen := func(c: Vector2i) -> bool:
+		return _view_rect.has_area() and _view_rect.intersects(Rect2(Vector2(c) * size, Vector2(size, size)))
+	var cands: Array[Vector2i] = []
+	for c: Vector2i in _chunks:
+		var st: ChunkState = _chunks[c]
+		if st.bytes > 0 and st.used < _frame and not _pending.has(c):
+			cands.append(c)
+	cands.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var sa: bool = on_screen.call(a)
+		var sb: bool = on_screen.call(b)
+		if sa != sb:
+			return not sa
+		return _chunks[a].used < _chunks[b].used)
+	var none: Array[Image] = []
+	for c in cands:
+		if _slice_bytes <= slice_budget_bytes:
+			break
+		var st: ChunkState = _chunks[c]
+		_set_arrays(st, none, none, none)
+		st.built = false
 
 
 static func _array_of(images: Array[Image]) -> Texture2DArray:

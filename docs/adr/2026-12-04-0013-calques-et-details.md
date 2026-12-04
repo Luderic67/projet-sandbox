@@ -1,6 +1,6 @@
 # ADR-0013 (2026-12-04) — Calques de paysage et détails, combinés par bloc
 
-- **Statut :** Proposé le 2026-12-04
+- **Statut :** Accepté le 2026-12-04
 - **Décidé le :** 2026-12-04
 - **Spec liée :** [Le monde — Calques et détails](../specs/world/README.md#calques-et-détails-palier-1b)
 
@@ -140,6 +140,33 @@ Les temps sont des médianes sur 7 essais, mesurés jusqu'à la relecture d'une 
 - Les tranches sont donc bien un cache avec budget, comme décidé plus haut : on libère celles des blocs les plus anciennement utilisés. Elles ne servent qu'à recombiner un bloc ; son résultat (0,8 Mo) reste.
 - Un bloc dont les tranches ont été libérées les renvoie au GPU à sa prochaine recombinaison.
 - Ce budget est réglé et mesuré à la tâche 13 du plan.
+
+## Mesures du palier (2026-12-04, tâche 13)
+
+Commande `--bench-layers` (build de débogage), sur la machine de l'auteur (RTX 3070, Compatibility). Chaque scénario part d'un monde vierge. Le scénario mémoire passe en premier, dans un processus neuf.
+
+| Scénario | Mesure | Objectif | Tenu |
+|---|---|---|---|
+| 1. Peinture : trait de 512 sur le calque du dessus, 20 calques visibles sur 4 × 4 blocs | moyenne 13,5 ms par image (74 i/s), pire 32 ms, file max 0 | 60 i/s | oui (moyenne) |
+| 2. Cacher un calque qui couvre 16 × 16 blocs | 160 blocs à l'écran en 31 ms, toute la carte en 50 ms | 50 ms à l'écran, 1 s en tout | oui |
+| 2. Le montrer de nouveau | 30 ms à l'écran, 49 ms en tout | idem | oui |
+| 3. Affichage de toute la carte dézoomée | 1 calque : 241 i/s ; 50 calques : 240 i/s | identique | oui |
+| 4. Mémoire : 10 calques pleins sur 16 × 16 blocs, dont 3 avec des détails | RAM 1 340 Mo ; mémoire vidéo 1 471 Mo | 2 Go et 1,5 Go | oui |
+| 4b. Puis cacher l'un des 10 calques (tranches libérées à reconstruire) | 15 ms à l'écran, 416 ms pour toute la carte | 50 ms et 1 s | oui |
+
+Pour comparer, le même trait sur un seul calque (`--bench-stroke`) donne 9,2 ms en moyenne et 23 ms au pire.
+
+**Corrections faites pour tenir les objectifs :**
+- **Estimation de la présence des types.** Avant la correction, la peinture avec 20 calques tombait à 23 i/s (43,7 ms par image). Chaque recombinaison ré-estimait la présence de chaque type sur chaque calque, soit 3,6 ms par bloc avec 20 calques.
+  - L'estimation est maintenant gardée par calque et par bloc (`ChunkState.estimates`).
+  - Elle est oubliée quand la tranche du calque est renvoyée ou que les tableaux sont reconstruits, donc exactement quand le contenu du calque change.
+- **Budget des tranches : 768 Mo** (`ChunkCompositor.SLICE_BUDGET_BYTES`).
+  - Au-delà, on libère les tableaux des blocs, ceux hors écran d'abord, puis les plus anciennement recombinés. Un bloc n'est libéré qu'une image après son rendu.
+  - Ses tableaux sont reconstruits à sa prochaine recombinaison.
+  - Sans ce budget, la mémoire vidéo atteignait 1 595 Mo.
+- **Compression des blocs de calques inactifs : pas nécessaire.** La RAM reste sous 2 Go sans elle.
+
+Non mesuré : la GTX 1060 de référence. Le budget de 32 rendus par image garde la marge prévue par le prototype.
 
 ## Options considérées
 

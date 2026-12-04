@@ -23,7 +23,10 @@ var prebaked_below := 0
 
 ## all_layer_ids: the order of the slices in the chunk's GPU arrays (every layer with a chunk at c, hidden
 ## ones included). g1 and details arrays hold, in that same order, only the layers that need them.
-static func build(world: WorldData, c: Vector2i, all_layer_ids: PackedInt32Array) -> CompositePlan:
+## estimates: layer id -> presence estimate of its chunk at c, filled when missing and used as is otherwise
+## (the caller forgets an entry when that layer chunk changes): with many layers, estimating every render
+## cost more than the render itself (ADR-0013, « Mesures »).
+static func build(world: WorldData, c: Vector2i, all_layer_ids: PackedInt32Array, estimates := {}) -> CompositePlan:
 	var p := CompositePlan.new()
 	var g1_of := {}
 	var det_of := {}
@@ -44,7 +47,9 @@ static func build(world: WorldData, c: Vector2i, all_layer_ids: PackedInt32Array
 	var presence := {}
 	for l in visible:
 		var ch := l.get_chunk(c)
-		var est := _estimate(ch)
+		if not estimates.has(l.id):
+			estimates[l.id] = _estimate(ch)
+		var est: PackedFloat32Array = estimates[l.id]
 		for s in ch.palette.size():
 			var id := ch.palette[s]
 			if id == ChunkData.TRANSPARENT or id == SLATE:
