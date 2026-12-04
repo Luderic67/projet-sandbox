@@ -110,6 +110,36 @@ L'auteur a choisi l'approche « chaque calque stocke ses données, combinées un
   - le délai pour mettre à jour toute la carte est le premier à céder (mise à jour progressive, à l'écran d'abord).
 - **Après le prototype,** le chantier continue sur la voie que les mesures valident (GPU, ou repli processeur), et les mesures sont notées ici. On ne s'arrête pour décider avec l'auteur que si aucune voie ne tient les deux objectifs non négociables.
 
+## Mesures du prototype (2026-12-04)
+
+Prototype jetable dans `prototypes/layer_composite/`, sur la machine de l'auteur (RTX 3070, OpenGL 3.3, moteur Compatibility, synchronisation verticale coupée). Il porte sur 64 blocs, avec 20 calques par bloc (puis 10), et des détails sur un calque sur trois.
+
+Chaque bloc a :
+- un `SubViewport` de 258 × 774 en 3 bandes, avec `transparent_bg` et `UPDATE_ONCE` ;
+- un `ColorRect` dont le shader utilise `blend_disabled` ;
+- trois `Texture2DArray` (poids 0-3, poids 4-7, détails).
+
+Les temps sont des médianes sur 7 essais, mesurés jusqu'à la relecture d'une image, qui force le GPU à finir.
+
+| Mesure | 20 calques | 10 calques |
+|---|---|---|
+| 1. Exactitude contre le calcul GDScript (écart max par octet) | poids 1, alpha 1, détails 2 | poids 1, alpha 1, détails 2 |
+| 2. Recombiner 1 bloc / 64 blocs dans la même image | +0,3 ms / +9,0 ms (0,14 ms par bloc) | +0,6 ms / +6,0 ms (0,09 ms par bloc) |
+| 3. Cacher un calque (uniformes seulement) sur 64 blocs | +9,0 ms | +6,3 ms |
+| 4. `update_layer` d'une tranche | 0,07 ms (processeur) ; envoi + recombinaison +0,2 ms | 0,09 ms ; +0,9 ms |
+| 5. 32 tranches dans une passe | compile et rend, même exactitude | — |
+| 6. Mémoire vidéo par bloc (tranches + résultat) | 17,5 Mo | 9,6 Mo |
+
+**Conclusion : la voie GPU est retenue.** L'exactitude est tenue (≤ 2), et 64 blocs se recombinent en 9 ms, loin sous les 50 ms. Le canal alpha passe intact.
+- `MAX_SLICES_PER_PASS = 32`.
+- `RENDERS_PER_FRAME = 32`. La mesure permet environ 56 blocs en 8 ms sur la machine de l'auteur. On en garde 32 par prudence pour la GTX 1060 de référence, environ 3 fois moins rapide : toute la carte (256 blocs) est alors refaite en 8 images.
+
+**Conséquence sur la mémoire vidéo :**
+- Les tranches coûtent environ 0,9 Mo par calque et par bloc. 10 calques sur les 256 blocs feraient environ 2,4 Go, au-delà des 1,5 Go visés.
+- Les tranches sont donc bien un cache avec budget, comme décidé plus haut : on libère celles des blocs les plus anciennement utilisés. Elles ne servent qu'à recombiner un bloc ; son résultat (0,8 Mo) reste.
+- Un bloc dont les tranches ont été libérées les renvoie au GPU à sa prochaine recombinaison.
+- Ce budget est réglé et mesuré à la tâche 13 du plan.
+
 ## Options considérées
 
 - **Données par calque, combinées une fois par bloc (retenue) :** l'affichage garde un coût constant, et la peinture, l'annulation et la sauvegarde du palier 1 se réutilisent. Combiner sur le GPU évite des boucles par texel en GDScript, trop lentes pour cacher un calque qui couvre toute la carte.
