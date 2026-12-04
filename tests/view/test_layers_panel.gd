@@ -122,3 +122,26 @@ func test_dupliquer_pendant_un_remplissage_garde_le_calque_actif():
 	p.press("Dupliquer")
 	assert_eq(s.active_layer_id, a)
 	s.cancel_fill()
+
+
+func test_oeil_et_cadenas_sont_des_boutons_avec_icones():
+	var sp := _panel()
+	var s: WorldSession = sp[0]
+	var p: LayersPanel = sp[1]
+	var a := s.add_layer()
+	var it := p.item_for_layer(a)
+	assert_eq(it.get_button_count(0), 1)
+	assert_eq(it.get_button_count(1), 1)
+	assert_eq(it.get_button(0, 0), LayersPanel.ICON_EYE)
+	assert_eq(it.get_button(1, 0), LayersPanel.ICON_LOCK_OPEN)
+	assert_eq(it.get_button_tooltip_text(0, 0), "Cacher le calque")
+	p._on_tree_button(it, 0, 0, MOUSE_BUTTON_LEFT) # handled after the click, never while the tree handles it
+	assert_true(s.world.layer_by_id(a).visible)
+	p._apply_pending_clicks()
+	assert_false(s.world.layer_by_id(a).visible)
+	it = p.item_for_layer(a)
+	assert_eq(it.get_button(0, 0), LayersPanel.ICON_EYE_OFF)
+	assert_eq(it.get_button_tooltip_text(0, 0), "Afficher le calque")
+	p._on_tree_button(it, 1, 0, MOUSE_BUTTON_LEFT)
+	p._apply_pending_clicks()
+	assert_eq(p.item_for_layer(a).get_button(1, 0), LayersPanel.ICON_LOCK)

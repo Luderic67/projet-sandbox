@@ -48,6 +48,23 @@ static func build() -> Theme:
 	t.set_stylebox("selected", "ItemList", _box(BG_PRESSED, ACCENT, 4))
 	t.set_stylebox("selected_focus", "ItemList", _box(BG_PRESSED, ACCENT, 4))
 	t.set_color("font_color", "Label", TEXT)
+
+	# Tree (layers panel): hovered row, selected row, and eye / lock buttons with hover and pressed states.
+	t.set_stylebox("panel", "Tree", _box(Color("#121110"), BORDER, 4))
+	t.set_stylebox("focus", "Tree", StyleBoxEmpty.new())
+	t.set_stylebox("selected", "Tree", _box(BG_PRESSED, ACCENT, 2))
+	t.set_stylebox("selected_focus", "Tree", _box(BG_PRESSED, ACCENT, 2))
+	t.set_stylebox("hovered", "Tree", _box(BG_HOVER, BG_HOVER, 2))
+	t.set_stylebox("hovered_dimmed", "Tree", _box(BG_HOVER, BG_HOVER, 2))
+	t.set_stylebox("cursor", "Tree", StyleBoxEmpty.new())
+	t.set_stylebox("cursor_unfocused", "Tree", StyleBoxEmpty.new())
+	t.set_stylebox("button_hover", "Tree", _box(BORDER, MUTED, 3))
+	t.set_stylebox("button_pressed", "Tree", _box(BG_PRESSED, ACCENT, 3))
+	t.set_color("font_color", "Tree", TEXT)
+	t.set_color("font_hovered_color", "Tree", TITLE)
+	t.set_color("font_selected_color", "Tree", TITLE)
+	t.set_constant("button_margin", "Tree", 2)
+	t.set_constant("v_separation", "Tree", 6)
 	return t
 
 

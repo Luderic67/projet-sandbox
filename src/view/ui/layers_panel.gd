@@ -8,6 +8,11 @@ const COL_EYE := 0
 const COL_LOCK := 1
 const COL_NAME := 2
 const BUTTONS := ["+ Calque", "+ Dossier", "Dupliquer", "Fusionner vers le bas", "Supprimer"]
+const ICON_EYE := preload("res://assets/icons/ui/eye.svg")
+const ICON_EYE_OFF := preload("res://assets/icons/ui/eye_off.svg")
+const ICON_LOCK := preload("res://assets/icons/ui/lock.svg")
+const ICON_LOCK_OPEN := preload("res://assets/icons/ui/lock_open.svg")
+const ICON_COLUMN_WIDTH := 30
 
 var _session: WorldSession
 var _world: WorldData
@@ -21,6 +26,7 @@ var _selected_folder := -1 # last folder row clicked (« Supprimer » then delet
 var _refreshing := false
 var _dragging_opacity := false
 var _opacity_start := 1.0
+var _pending_clicks: Array = [] # [row metadata, column]: clicks handled after the tree is done with the event
 
 
 func setup(session: WorldSession) -> void:
@@ -177,11 +183,12 @@ func _build() -> void:
 	_tree.custom_minimum_size = Vector2(0, 260)
 	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tree.set_column_expand(COL_EYE, false)
-	_tree.set_column_custom_minimum_width(COL_EYE, 28)
+	_tree.set_column_custom_minimum_width(COL_EYE, ICON_COLUMN_WIDTH)
 	_tree.set_column_expand(COL_LOCK, false)
-	_tree.set_column_custom_minimum_width(COL_LOCK, 28)
+	_tree.set_column_custom_minimum_width(COL_LOCK, ICON_COLUMN_WIDTH)
 	_tree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN | Tree.DROP_MODE_ON_ITEM
 	_tree.item_mouse_selected.connect(_on_mouse_selected)
+	_tree.button_clicked.connect(_on_tree_button)
 	_tree.item_activated.connect(_on_activated)
 	_tree.item_edited.connect(_on_edited)
 	_tree.item_collapsed.connect(_on_collapsed)
@@ -230,7 +237,7 @@ func _bind_world() -> void:
 func _layer_row(parent: TreeItem, l: LayerData) -> TreeItem:
 	var it := _tree.create_item(parent)
 	it.set_metadata(COL_NAME, {"layer": l.id})
-	_set_icons(it, l.visible, l.locked)
+	_set_icons(it, l.visible, l.locked, "le calque")
 	it.set_text(COL_NAME, l.name)
 	if l.opacity < 1.0:
 		it.set_suffix(COL_NAME, "%d %%" % roundi(l.opacity * 100.0))
@@ -240,50 +247,22 @@ func _layer_row(parent: TreeItem, l: LayerData) -> TreeItem:
 func _folder_row(parent: TreeItem, f: LayerFolder) -> TreeItem:
 	var it := _tree.create_item(parent)
 	it.set_metadata(COL_NAME, {"folder": f.id})
-	_set_icons(it, f.visible, f.locked)
+	_set_icons(it, f.visible, f.locked, "le dossier")
 	it.set_text(COL_NAME, "▸ " + f.name if f.collapsed else f.name)
 	it.set_custom_color(COL_NAME, EditorTheme.TITLE)
 	it.collapsed = f.collapsed
 	return it
 
 
-## The eye is greyed when hidden, the lock greyed when unlocked. Drawn icons: the emoji characters 👁 and
-## 🔒 are missing or always in colour in the default font, so they could not be greyed.
-func _set_icons(it: TreeItem, is_visible: bool, is_locked: bool) -> void:
-	var off := EditorTheme.MUTED.darkened(0.55)
-	it.set_icon(COL_EYE, _icon(true))
-	it.set_icon_modulate(COL_EYE, EditorTheme.TEXT if is_visible else off)
-	it.set_tooltip_text(COL_EYE, "Afficher ou cacher")
-	it.set_icon(COL_LOCK, _icon(false))
-	it.set_icon_modulate(COL_LOCK, EditorTheme.ACCENT if is_locked else off)
-	it.set_tooltip_text(COL_LOCK, "Verrouiller ou déverrouiller")
-
-
-static var _icons := {}
-
-
-## White 14×14 icon: an eye (eye = true) or a padlock.
-static func _icon(eye: bool) -> Texture2D:
-	if _icons.has(eye):
-		return _icons[eye]
-	var img := Image.create_empty(14, 14, false, Image.FORMAT_RGBA8)
-	for y in 14:
-		for x in 14:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var a := 0.0
-			if eye:
-				var e := Vector2((p.x - 7.0) / 6.5, (p.y - 7.0) / 3.8).length()
-				var pupil := p.distance_to(Vector2(7, 7))
-				a = 1.0 if (e <= 1.0 and e >= 0.72) or pupil <= 1.9 else 0.0
-			else:
-				var body := p.x >= 2.5 and p.x <= 11.5 and p.y >= 6.5 and p.y <= 12.5
-				var r := p.distance_to(Vector2(7, 6.5))
-				var shackle := p.y <= 6.5 and r >= 2.4 and r <= 3.9
-				var hole := absf(p.x - 7.0) <= 0.8 and p.y >= 8.5 and p.y <= 10.5
-				a = 1.0 if (body and not hole) or shackle else 0.0
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	_icons[eye] = ImageTexture.create_from_image(img)
-	return _icons[eye]
+## Eye and lock are buttons of the tree (hover and pressed states): open or closed eye, closed (gold) or
+## open padlock. White SVG icons, tinted here.
+func _set_icons(it: TreeItem, is_visible: bool, is_locked: bool, what: String) -> void:
+	it.add_button(COL_EYE, ICON_EYE if is_visible else ICON_EYE_OFF, 0, false,
+			("Cacher " if is_visible else "Afficher ") + what)
+	it.set_button_color(COL_EYE, 0, EditorTheme.TEXT if is_visible else EditorTheme.MUTED)
+	it.add_button(COL_LOCK, ICON_LOCK if is_locked else ICON_LOCK_OPEN, 0, false,
+			("Déverrouiller " if is_locked else "Verrouiller ") + what)
+	it.set_button_color(COL_LOCK, 0, EditorTheme.ACCENT if is_locked else EditorTheme.MUTED.darkened(0.25))
 
 
 # --- Events -------------------------------------------------------------------
@@ -308,16 +287,38 @@ func _on_button(text: String) -> void:
 	refresh()
 
 
+## A click on a row name makes the layer active (or selects the folder). Eye and lock are buttons.
 func _on_mouse_selected(pos: Vector2, button: int) -> void:
-	if button != MOUSE_BUTTON_LEFT:
-		return
-	click_cell(_tree.get_item_at_position(pos), _tree.get_column_at_position(pos))
+	var it := _tree.get_item_at_position(pos)
+	if button == MOUSE_BUTTON_LEFT and it != null and _tree.get_column_at_position(pos) == COL_NAME:
+		_queue_click(it, COL_NAME)
 
 
-## Double-click on a row: its name becomes editable.
+func _on_tree_button(item: TreeItem, column: int, _id: int, mouse_button: int) -> void:
+	if mouse_button == MOUSE_BUTTON_LEFT:
+		_queue_click(item, column)
+
+
+## The tree is rebuilt by a change: doing it while the tree is still handling the click loses clicks, so
+## clicks are applied right after.
+func _queue_click(item: TreeItem, column: int) -> void:
+	if _pending_clicks.is_empty():
+		_apply_pending_clicks.call_deferred()
+	_pending_clicks.append([(item.get_metadata(COL_NAME) as Dictionary).duplicate(), column])
+
+
+func _apply_pending_clicks() -> void:
+	var clicks := _pending_clicks
+	_pending_clicks = []
+	for click in clicks:
+		var meta: Dictionary = click[0]
+		click_cell(item_for_layer(meta["layer"]) if meta.has("layer") else item_for_folder(meta["folder"]), click[1])
+
+
+## Double-click on a row name: it becomes editable.
 func _on_activated() -> void:
 	var it := _tree.get_selected()
-	if it == null:
+	if it == null or _tree.get_column_at_position(_tree.get_local_mouse_position()) != COL_NAME:
 		return
 	var meta: Dictionary = it.get_metadata(COL_NAME)
 	if meta.has("folder"):

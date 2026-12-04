@@ -2,13 +2,14 @@ class_name EditorUI
 extends Control
 ## Editing interface: menu, tools and their settings, status bar, dialogs. Delegates every change to WorldSession.
 
-enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE }
+enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, MANNEQUIN }
 
 const SAVED_MESSAGE_SECONDS := 3.0
 const NOTICE_SECONDS := 4.0
 const FILL_PROGRESS_DELAY := 0.3
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
-		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"]]
+		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
+		[Tool.MANNEQUIN, "Mannequin"]]
 
 var _session: WorldSession
 var _world_view: WorldView
@@ -75,7 +76,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	get_tree().auto_accept_quit = false # closing goes through request_quit()
 	_session.history.changed.connect(_refresh)
 	_session.dirty_changed.connect(func(_d): _refresh())
-	_session.world_replaced.connect(func(_w): _refresh())
+	_session.world_replaced.connect(func(_w): _world_view.clear_mannequins(); _refresh())
 	_session.notice.connect(func(text): _show_status(text, NOTICE_SECONDS))
 	_world_view.notice.connect(func(text): _show_status(text, NOTICE_SECONDS))
 	_refresh()
@@ -440,6 +441,7 @@ func _set_tool(t: int) -> void:
 	_tool = t
 	_world_view.set_hover_chunk(Vector2i.ZERO, false)
 	_world_view.set_brush_cursor(Vector2.ZERO, 0.0, false)
+	_world_view.set_mannequin_ghost(Vector2.ZERO, false)
 	if _tool_buttons.size() > t:
 		_tool_buttons[t].set_pressed_no_signal(true)
 	_update_settings_visibility()
@@ -546,6 +548,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Tool.PAINT, Tool.ERASE, Tool.SMOOTH: _begin_stroke(pos)
 			Tool.FILL: _start_fill(pos)
 			Tool.GENERATE: _session.generate_at(pos)
+			Tool.MANNEQUIN: _world_view.toggle_mannequin_at(pos)
 			_: return
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_G \
@@ -579,6 +582,7 @@ func _process(_delta: float) -> void:
 		_world_view.set_hover_chunk(c, true)
 	var brush_tool := _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH
 	_world_view.set_brush_cursor(mouse, _size_slider.value, brush_tool)
+	_world_view.set_mannequin_ghost(mouse, _tool == Tool.MANNEQUIN)
 	var now := Time.get_ticks_msec() / 1000.0
 	if _stroking:
 		_session.process_stroke()

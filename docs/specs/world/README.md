@@ -78,6 +78,7 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible sur
 - **Remplissage :** un clic remplace le sol dominant d'une zone continue par le sol choisi. Un **seuil** règle ce qui compte comme « la même zone ». Les bords de la zone gardent leurs transitions douces. Un grand remplissage affiche une **barre de progression** et peut être **annulé** en cours de route ; on ne peut pas éditer pendant ce temps.
 - **Adoucissement :** il lisse les transitions sous le pinceau, avec les mêmes réglages de taille et de force.
 - **Générer un bloc :** un clic sur un bloc débloqué remplace tout son sol par un terrain généré.
+- **Mannequin :** un clic pose un personnage à la taille d'un aventurier moyen, pour juger l'échelle du monde ; un clic sur un mannequin le retire. Un mannequin fantôme suit le curseur. Les mannequins sont une aide d'édition : ils ne sont pas sauvegardés et disparaissent quand on change de monde.
 - **Annuler et rétablir** : trait par trait, sur au moins 50 étapes. Un remplissage ou une génération compte pour une étape.
 
 ### Le terrain généré

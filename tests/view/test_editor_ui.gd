@@ -86,7 +86,7 @@ func test_outils_et_reglages():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
-	assert_eq(ui._tool_names(), ["Navigation", "Débloquer un bloc", "Pinceau", "Gomme", "Remplissage", "Adoucir", "Générer un bloc"])
+	assert_eq(ui._tool_names(), ["Navigation", "Débloquer un bloc", "Pinceau", "Gomme", "Remplissage", "Adoucir", "Générer un bloc", "Mannequin"])
 	assert_eq(ui._ground_ids, PackedStringArray(["herbe", "terre", "roche", "sable", "boue", "neige"]))
 	assert_eq(ui._size_slider.value, 96.0)
 	assert_eq(ui._hardness_slider.value, 30.0)
@@ -174,3 +174,19 @@ func test_choix_du_modele_dans_nouveau_monde():
 	ui._new_dialog.confirmed.emit()
 	assert_eq(s.world.layers.size(), 0)
 	ui._new_dialog.hide()
+
+
+func test_mannequin_place_puis_retire_au_meme_endroit():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui._set_tool(EditorUI.Tool.MANNEQUIN)
+	var v: WorldView = ui._world_view
+	assert_true(v.toggle_mannequin_at(Vector2(7000, 7000))) # placed
+	assert_true(v.toggle_mannequin_at(Vector2(7300, 7000))) # a second one
+	assert_eq(v.mannequins(), [Vector2(7000, 7000), Vector2(7300, 7000)])
+	assert_false(v.toggle_mannequin_at(Vector2(7004, 6994))) # click on it: removed
+	assert_eq(v.mannequins(), [Vector2(7300, 7000)])
+	s.new_world("n", "2", WorldSession.Template.VIERGE) # an editing aid: not kept with the world
+	assert_eq(v.mannequins(), [])
+	assert_eq(WorldView.MANNEQUIN_HEIGHT, 22.0) # ~20 units, ADR-0003

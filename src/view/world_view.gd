@@ -11,6 +11,10 @@ const LOCKED_SHADER := preload("res://src/view/shaders/locked_grid.gdshader")
 const GRID_CELLS_PER_CHUNK := 8
 const HOVER_COLOR := Color(0.85, 0.82, 0.75, 0.6)
 const BRUSH_COLOR := Color("#c8a86a")
+## Height of a mannequin, head to feet (an average adventurer, ADR-0003).
+const MANNEQUIN_HEIGHT := 22.0
+## A click this close to a mannequin (world units, or 10 pixels on screen when zoomed out) removes it.
+const MANNEQUIN_PICK_RADIUS := 14.0
 
 var grid_everywhere := false
 var refresh_count := 0 ## number of layer slices re-sent (tests, debugging)
@@ -25,6 +29,7 @@ var _hover := Vector2i.ZERO
 var _hover_visible := false
 var _background: LockedBackground
 var _cursor: BrushCursor
+var _mannequins: Mannequins
 
 
 func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailTypeRegistry = null) -> void:
@@ -51,6 +56,7 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	_world.layers_changed.connect(_on_layers_changed)
 	for c in _world.unlocked_coords():
 		_add_view(c)
+	clear_mannequins()
 	_hover_visible = false
 	queue_redraw()
 
@@ -84,6 +90,46 @@ func set_brush_cursor(world_pos: Vector2, diameter: float, visible_flag: bool) -
 		_cursor.radius = diameter * 0.5
 		_cursor.queue_redraw()
 
+
+## Places a mannequin at world_pos, or removes the one under it. True when one was placed.
+func toggle_mannequin_at(world_pos: Vector2) -> bool:
+	_ensure_mannequins()
+	var zoom := get_viewport().get_canvas_transform().get_scale().x if is_inside_tree() else 1.0
+	var pick := maxf(MANNEQUIN_PICK_RADIUS, 10.0 / maxf(zoom, 0.001))
+	for i in _mannequins.points.size():
+		if _mannequins.points[i].distance_to(world_pos) <= pick:
+			_mannequins.points.remove_at(i)
+			_mannequins.queue_redraw()
+			return false
+	_mannequins.points.append(world_pos)
+	_mannequins.queue_redraw()
+	return true
+
+
+func mannequins() -> Array[Vector2]:
+	return _mannequins.points.duplicate() if _mannequins != null else [] as Array[Vector2]
+
+
+func clear_mannequins() -> void:
+	if _mannequins != null:
+		_mannequins.points.clear()
+		_mannequins.queue_redraw()
+
+
+## Translucent mannequin under the cursor while the mannequin tool is selected.
+func set_mannequin_ghost(world_pos: Vector2, visible_flag: bool) -> void:
+	_ensure_mannequins()
+	if _mannequins.ghost_visible != visible_flag or (visible_flag and _mannequins.ghost != world_pos):
+		_mannequins.ghost = world_pos
+		_mannequins.ghost_visible = visible_flag
+		_mannequins.queue_redraw()
+
+
+func _ensure_mannequins() -> void:
+	if _mannequins == null:
+		_mannequins = Mannequins.new()
+		_mannequins.z_index = 9 # above the ground, under the brush cursor
+		add_child(_mannequins)
 
 func _process(_delta: float) -> void:
 	if _compositor != null and get_viewport() != null:
