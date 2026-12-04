@@ -74,3 +74,9 @@ La peinture doit rester fluide (60 i/s pendant l'édition, [ADR-0006](2026-12-03
 - Le format de sauvegarde ne change pas.
 - Les boucles sur les texels sont le point chaud de performance, à mesurer sur la machine de l'auteur et à noter.
 - Les outils d'eau du palier 2 (masque peint par bloc) pourront reprendre le même mécanisme : touches, découpage par bloc, commandes à rectangles modifiés.
+
+## Mise à jour du 2026-12-04 (relecture du palier 1)
+
+- **Types partagés au bord :** quand un outil écrit un type sur la rangée de bord d'un bloc (ou sur un coin), ce type entre aussi dans la palette du voisin débloqué qui fait face, avec un poids nul. Sans cela, la bordure d'affichage du voisin ne pourrait pas le porter, et une couture apparaîtrait même entre deux blocs qui ne sont pas pleins.
+- **Nettoyage :** un emplacement de poids nul est gardé tant qu'un voisin porte ce type sur son bord qui fait face. La couture d'un texel reste possible seulement si le voisin est plein.
+- **Recalcul des bandes ([ADR-0008](2026-12-03-0008-generation-par-bloc.md)) :** une écriture d'outil ne recalcule les bandes des voisins intacts que si le bloc perd son statut « intact », ou du côté où elle touche la rangée de bord. Un trait au milieu d'un bloc retouché ne régénère donc rien.

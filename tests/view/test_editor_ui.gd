@@ -100,3 +100,12 @@ func test_notice_saffiche_dans_la_barre_detat():
 	s.notice.emit("Bonjour")
 	ui._process(0.0)
 	assert_true(ui._status.text.begins_with("Bonjour"))
+
+
+func test_avertissements_des_types_de_sol_affiches():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	s.registry.warnings = PackedStringArray(["Type de sol « a » : motif inconnu « spirales », affiché en aplat."])
+	var ui := _make_ui(s)
+	assert_true(ui._message_dialog.visible)
+	assert_true(ui._message_dialog.dialog_text.contains("spirales"))

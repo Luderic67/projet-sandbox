@@ -83,10 +83,11 @@ func is_blank() -> bool:
 
 
 ## Removes the slots whose total weight is zero and packs the remaining channels.
-func free_unused_slots() -> void:
+## Ids in keep stay even with zero weight (types on a neighbour's facing edge, ADR-0012).
+func free_unused_slots(keep := PackedStringArray()) -> void:
 	var used: Array[int] = []
 	for s in palette.size():
-		if _slot_used(s):
+		if keep.has(palette[s]) or _slot_used(s):
 			used.append(s)
 	if used.size() == palette.size():
 		return
@@ -102,6 +103,26 @@ func free_unused_slots() -> void:
 		_copy_channel(src[s / 4], s % 4, dst[j / 4], j % 4)
 	palette = new_palette
 	write_bytes(dst)
+
+
+## Ids with a non-zero weight on the edge facing direction d: a row or column for a side, a texel for a corner.
+func edge_types(d: Vector2i) -> PackedStringArray:
+	var n := WorldData.TEXELS_PER_CHUNK
+	var x0 := n - 1 if d.x > 0 else 0
+	var y0 := n - 1 if d.y > 0 else 0
+	var r := Rect2i(x0, y0, n if d.x == 0 else 1, n if d.y == 0 else 1)
+	var out := PackedStringArray()
+	for i in 2:
+		var data := ground[i].get_region(r).get_data()
+		for ch in 4:
+			var s := i * 4 + ch
+			if s >= palette.size():
+				break
+			for k in range(ch, data.size(), 4):
+				if data[k] != 0:
+					out.append(palette[s])
+					break
+	return out
 
 
 func _slot_used(slot: int) -> bool:

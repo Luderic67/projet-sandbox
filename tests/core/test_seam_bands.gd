@@ -100,3 +100,55 @@ func test_composite_applique_et_defait_dans_lordre():
 	cmd.revert()
 	assert_false(w.is_unlocked(Vector2i(0, 0)) or w.is_unlocked(Vector2i(1, 0)))
 	assert_eq(cmd.label(), "Deux")
+
+
+func _paint_rect(w: WorldData, c: Vector2i, id: String, rect: Rect2i, g: TerrainGenerator = null) -> GroundCanvas:
+	var cv := GroundCanvas.new(w, "Peindre")
+	if g != null:
+		cv.set_generator(g)
+	var slot := cv.ensure_slot(c, id)
+	var b: Array = cv.bytes_for(c)
+	var g0: PackedByteArray = b[0]
+	var g1: PackedByteArray = b[1]
+	for ty in range(rect.position.y, rect.end.y):
+		for tx in range(rect.position.x, rect.end.x):
+			for s in 8:
+				if s < 4:
+					g0[ChunkData.byte_index(tx, ty, s)] = 0
+				else:
+					g1[ChunkData.byte_index(tx, ty, s)] = 0
+			if slot < 4:
+				g0[ChunkData.byte_index(tx, ty, slot)] = 255
+			else:
+				g1[ChunkData.byte_index(tx, ty, slot)] = 255
+	b[0] = g0
+	b[1] = g1
+	cv.mark_dirty(c, rect)
+	return cv
+
+
+func test_trait_au_centre_dun_bloc_retouche_ne_regenere_pas_les_voisins_intacts():
+	var s := _setup()
+	var w: WorldData = s[0]
+	_paint_rect(w, Vector2i(6, 6), "herbe", Rect2i(100, 100, 10, 10), s[1]).finish() # (6,6) retouched
+	_generate(w, s[1], Vector2i(7, 6))
+	var cv := _paint_rect(w, Vector2i(6, 6), "terre", Rect2i(120, 120, 10, 10), s[1])
+	cv.finish()
+	assert_false(cv.touched.has(Vector2i(7, 6)))
+	var cv2 := _paint_rect(w, Vector2i(6, 6), "terre", Rect2i(250, 120, 6, 10), s[1]) # reaches the right edge
+	cv2.finish()
+	assert_true(cv2.touched.has(Vector2i(7, 6)))
+
+
+func test_le_voisin_recoit_les_types_du_bord_pour_eviter_une_couture():
+	var w := WorldData.create_new("m", 1, "vierge")
+	_paint_rect(w, Vector2i(6, 6), "sable", Rect2i(255, 10, 1, 10)).finish() # only (6,6)'s last column
+	var right := w.get_chunk(Vector2i(7, 6))
+	var slot := right.slot_of("sable")
+	assert_true(slot >= 0)
+	assert_true(right.is_blank())
+	var imgs := GroundTextureBuilder.build(w, Vector2i(7, 6))
+	assert_eq(imgs[slot / 4].get_pixel(0, 11)[slot % 4], 1.0)
+	# Editing the neighbour later keeps that slot while (6,6)'s edge holds sable.
+	_paint_rect(w, Vector2i(7, 6), "herbe", Rect2i(100, 100, 5, 5)).finish()
+	assert_true(right.slot_of("sable") >= 0)

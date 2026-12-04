@@ -67,8 +67,13 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_session.world_replaced.connect(func(_w): _refresh())
 	_session.notice.connect(func(text): _show_status(text, NOTICE_SECONDS))
 	_refresh()
+	var problems := PackedStringArray()
 	if not _session.registry_errors.is_empty():
-		_show_message("Définitions des types de sol invalides :\n" + "\n".join(_session.registry_errors))
+		problems.append("Définitions des types de sol invalides :\n" + "\n".join(_session.registry_errors))
+	if not _session.registry.warnings.is_empty():
+		problems.append("Avertissements sur les types de sol :\n" + "\n".join(_session.registry.warnings))
+	if not problems.is_empty():
+		_show_message("\n\n".join(problems))
 
 
 # --- Building -----------------------------------------------------------------

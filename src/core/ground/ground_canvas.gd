@@ -15,10 +15,15 @@ var _bytes: Dictionary = {} # Vector2i -> Array (2 PackedByteArray being edited)
 var _before: Dictionary = {} # Vector2i -> {"bytes", "palette", "genere_intact"}
 var _dirty_frame: Dictionary = {} # Vector2i -> true
 var _dirty_rect: Dictionary = {} # Vector2i -> Rect2i (cumulated)
+const ALL_SIDES := 15
+const SIDE_DIRS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+const NEIGHBOR_DIRS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0),
+		Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]
+
 var _palette_full_sent := false
 var _generator: TerrainGenerator
 var _generated: Dictionary = {} # Vector2i -> true: written by write_generated or a band refresh (stays intact)
-var _state_changed: Dictionary = {} # Vector2i -> true
+var _state_changed: Dictionary = {} # Vector2i -> sides mask (see _edge_mask)
 
 
 func _init(world: WorldData, p_label: String) -> void:
@@ -79,7 +84,7 @@ func set_generator(g: TerrainGenerator) -> void:
 
 ## The state of c changed (unlocked, locked, generated): its intact neighbours refresh their bands at finish().
 func note_state_changed(c: Vector2i) -> void:
-	_state_changed[c] = true
+	_state_changed[c] = ALL_SIDES
 
 
 ## Replaces the chunk's ground with the generated terrain and its seam bands; the chunk becomes intact.
@@ -117,19 +122,26 @@ func flush() -> void:
 ## Ends the operation: returns an already applied command, or null when nothing changed.
 func finish() -> GroundEditCommand:
 	flush()
-	# Tool writes end the "intact" status; generation and band refreshes do not.
+	# Tool writes end the "intact" status; generation and band refreshes do not. Intact neighbours refresh
+	# their bands only when this chunk stops being intact or its edge rows changed (ADR-0008).
 	for c in touched:
 		if _dirty_rect.has(c) and not _generated.has(c):
-			_world.get_chunk(c).genere_intact = false
-			_state_changed[c] = true
+			var chunk := _world.get_chunk(c)
+			var mask := _edge_mask(_dirty_rect[c])
+			if chunk.genere_intact:
+				mask = ALL_SIDES
+			chunk.genere_intact = false
+			if mask != 0:
+				_state_changed[c] = _state_changed.get(c, 0) | mask
 	_refresh_intact_neighbors()
+	_share_edge_types()
 	var before: Array[ChunkSnapshot] = []
 	var after: Array[ChunkSnapshot] = []
 	for c in touched:
 		var chunk := _world.get_chunk(c)
 		var b: Dictionary = _before[c]
 		var palette_before_cleanup := chunk.palette.duplicate()
-		chunk.free_unused_slots()
+		chunk.free_unused_slots(_neighbor_edge_types(c))
 		var rect: Rect2i = _dirty_rect.get(c, Rect2i())
 		if not _is_prefix(chunk.palette, palette_before_cleanup):
 			rect = _full_rect() # channels were packed: the whole chunk changed
@@ -139,7 +151,7 @@ func finish() -> GroundEditCommand:
 		old.genere_intact = b["genere_intact"]
 		before.append(ChunkSnapshot.capture(old, rect))
 		after.append(ChunkSnapshot.capture(chunk, rect))
-		if palette_before_cleanup != chunk.palette:
+		if chunk.palette != palette_before_cleanup or chunk.palette != b["palette"]:
 			_world.chunk_ground_changed.emit(c)
 	if after.is_empty():
 		return null
@@ -151,7 +163,11 @@ func _refresh_intact_neighbors() -> void:
 		return
 	var todo: Array[Vector2i] = []
 	for c in _state_changed:
-		for nc in _world.neighbors4(c):
+		var mask: int = _state_changed[c]
+		for side in 4:
+			if not (mask & (1 << side)):
+				continue
+			var nc: Vector2i = c + SIDE_DIRS[side]
 			var chunk := _world.get_chunk(nc)
 			if chunk == null or not chunk.genere_intact or _generated.has(nc) or todo.has(nc):
 				continue
@@ -160,6 +176,48 @@ func _refresh_intact_neighbors() -> void:
 			todo.append(nc)
 	for nc in todo:
 		_write_banded(nc)
+
+
+## A type written on a chunk's edge must be in the neighbour's palette, or the neighbour's display border
+## cannot carry it and a seam appears (ADR-0012). The neighbour gets a slot (zero weight); if its palette
+## is full, the 1-texel seam is the accepted fallback (ADR-0011).
+func _share_edge_types() -> void:
+	for c in touched.duplicate():
+		if not _dirty_rect.has(c) or _edge_mask(_dirty_rect[c]) == 0:
+			continue
+		var chunk := _world.get_chunk(c)
+		for d in NEIGHBOR_DIRS:
+			var nchunk := _world.get_chunk(c + d)
+			if nchunk == null:
+				continue
+			for id in chunk.edge_types(d):
+				if nchunk.slot_of(id) < 0 and nchunk.palette.size() < ChunkData.MAX_PALETTE:
+					bytes_for(c + d) # keeps its previous state for undo
+					nchunk.ensure_slot(id)
+
+
+## Types on the edges of c's 8 neighbours that face c: their slots must stay in c's palette.
+func _neighbor_edge_types(c: Vector2i) -> PackedStringArray:
+	var out := PackedStringArray()
+	for d in NEIGHBOR_DIRS:
+		var nchunk := _world.get_chunk(c + d)
+		if nchunk == null:
+			continue
+		for id in nchunk.edge_types(-d):
+			if not out.has(id):
+				out.append(id)
+	return out
+
+
+## Sides (bit 0 left, 1 right, 2 up, 3 down) whose edge row the texel rect touches.
+static func _edge_mask(r: Rect2i) -> int:
+	var n := WorldData.TEXELS_PER_CHUNK
+	var m := 0
+	if r.position.x <= 0: m |= 1
+	if r.end.x >= n: m |= 2
+	if r.position.y <= 0: m |= 4
+	if r.end.y >= n: m |= 8
+	return m
 
 
 ## Cancels the operation: every touched chunk gets back its exact previous state.
