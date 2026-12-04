@@ -67,6 +67,8 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible sur
 
 ### Les outils
 
+*Au palier 1b, ces outils travaillent sur le calque actif, et la gomme rend transparent au lieu de repeindre l'ardoise : voir [Calques et détails](#calques-et-détails-palier-1b).*
+
 - **Pinceau de sol :**
   - réglages : **type de sol**, **taille**, **dureté** (bord net ou flou) et **force** (de l'effleurement à la couverture totale) ;
   - un cercle suit le curseur et montre la taille du pinceau ;
@@ -100,6 +102,75 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible sur
 - annuler et rétablir restaurent exactement l'état précédent ;
 - la même graine redonne le même terrain ;
 - un monde sauvegardé puis rechargé garde sa peinture à l'identique.
+
+## Calques et détails (palier 1b)
+
+Le paysage se construit en **calques empilés**, comme dans un logiciel de dessin. Sur chaque calque, on peint des sols et des **détails** : petites herbes, fleurs, cailloux. Les décors (arbres, buissons, hautes herbes) viendront au palier 3 et s'empileront de la même façon.
+
+### Les calques
+
+- **Un calque couvre tout le monde.** Il est transparent partout où l'on n'a rien peint. On voit chaque calque par-dessus ceux du dessous ; l'ardoise apparaît là où aucun calque visible ne couvre le sol.
+- **Contenu libre :** un calque peut porter n'importe quel mélange de sols et de détails.
+- **Nombre libre :** le joueur en crée autant qu'il veut.
+- **Panneau des calques :** une liste, du calque du dessus à celui du dessous. Pour chaque calque :
+  - un **nom**, modifiable ;
+  - un œil pour le **cacher** ou le montrer ;
+  - un cadenas pour le **verrouiller** ;
+  - une **opacité**, de 0 à 100 %.
+- **Actions :** créer, dupliquer, supprimer, réordonner par glisser-déposer, **fusionner avec le calque du dessous**, et ranger des calques dans des **dossiers**. Un dossier se cache, se verrouille et se replie d'un coup.
+- **Calque actif :** il est toujours mis en évidence dans le panneau. Tous les outils travaillent sur lui seul.
+- **Calque caché ou verrouillé :** on ne peut pas y peindre. Le jeu le dit une fois : « Ce calque est caché » ou « Ce calque est verrouillé ». Un calque verrouillé ne peut pas non plus être supprimé ni fusionné ; on peut le cacher et le déplacer dans la liste.
+- **Aucun calque :** si le joueur peint alors qu'il n'existe aucun calque, un « Calque 1 » est créé automatiquement.
+- **Annuler et rétablir** couvrent aussi toutes les actions sur les calques (création, suppression, ordre, fusion, nom, visibilité, verrou, opacité).
+- **Fluidité :** peindre reste fluide quel que soit le nombre de calques, et l'affichage du monde ne ralentit pas quand il y en a beaucoup.
+
+### Les outils sur les calques
+
+- **Pinceau de sol :** il peint le sol choisi sur le calque actif. L'ardoise n'est plus un sol qu'on peint : c'est le fond.
+- **Gomme :** elle rend le calque actif **transparent** sous le pinceau. On retrouve ce qu'il y a dessous, ou l'ardoise si rien ne couvre. Elle efface ce qui est coché : le sol, chaque sorte de détail, ou tout.
+- **Remplissage, adoucissement :** ils ne lisent et ne modifient que le calque actif. Pour le remplissage, « transparent » compte comme une couleur de plus : remplir dans le vide d'un calque le peint là où il était transparent.
+- **Générer :** au déblocage en mode « Généré », ou avec l'outil « Générer un bloc », le terrain naturel est posé **sur le calque actif**. Ses bandes de raccord s'estompent vers la **transparence** du calque (et non plus vers l'ardoise) quand le bloc voisin n'y porte rien. On peut ainsi relancer ou retoucher un terrain généré sans toucher aux autres calques.
+- **La grille de repère** se voit là où l'ardoise est visible, et partout avec G, comme avant.
+
+### Les détails
+
+- **Sortes de détails au départ :** petites herbes, fleurs, petits cailloux. D'autres pourront s'ajouter sans toucher au jeu.
+- **Aspect :** celui validé sur maquette.
+  - **Petites herbes :** minuscules pousses de quelques brins, penchées par le vent.
+  - **Fleurs :** cinq pétales et un cœur jaune ; chaque îlot a surtout une espèce (blanche, jaune, mauve ou bleue).
+  - **Cailloux :** galets gris-beige de tailles variées, éclairés en haut à gauche, avec une ombre.
+- **Fixes et non modifiables un par un :** on règle où ils poussent et en quelle quantité, pas leur position exacte. Ils ne bougent pas. Ils s'effacent doucement quand on dézoome, pour ne pas faire de bruit à l'écran.
+- **Peindre des détails :** dans les réglages du pinceau, on coche les détails voulus.
+  - Avec un sol choisi, le pinceau peint le sol **et** les détails cochés en même temps (par exemple de l'herbe avec fleurs et cailloux).
+  - Avec « aucun sol », il ne peint que les détails cochés, par-dessus ce qui est déjà là.
+  - La **force** règle la quantité de détails visée : repasser à 30 % monte jusqu'à 30 %, pas au-delà, et ne réduit jamais une zone plus fournie (c'est le rôle de la gomme).
+  - Le remplissage applique aussi les détails cochés. Générer remplace tout le contenu du calque actif dans le bloc, détails compris.
+  - **Repeindre un sol sans détail coché** sur un calque ne touche pas les détails déjà posés sur ce même calque : seuls le pinceau avec détails cochés et la gomme les modifient.
+- **Les îlots sont fixés sur la carte :** ils ne dépendent que de l'endroit, comme le grain des sols. Repeindre au même endroit redonne les mêmes îlots ; pour remplir un trou entre deux îlots, on passe en répartition uniforme.
+- **Répartition**, au choix sur le pinceau :
+  - **Naturelle** (par défaut) : dans la zone peinte, les détails poussent en **îlots** irréguliers, avec de grands espaces nus, comme sur la maquette ;
+  - **Uniforme** : ils remplissent régulièrement toute la zone peinte, pour les joueurs qui veulent dessiner eux-mêmes leurs motifs.
+- **Les détails appartiennent à la surface :** un sol peint sur un calque du dessus recouvre aussi les détails des calques du dessous, dans la même mesure qu'il recouvre leur sol.
+- **Un calque de détails seuls** (sans sol) montre ses détails par-dessus les calques du dessous. Si deux calques portent la même sorte de détail au même endroit, c'est le plus fourni qui se voit.
+- **L'herbe elle-même évolue** vers la base de la maquette validée : touffes irrégulières, zones plus sèches ou plus drues, fines irrégularités.
+
+### Les modèles de départ
+
+- En ouvrant l'édition d'un nouveau monde, le joueur choisit :
+  - **un modèle d'exemple** : une petite carte déjà peinte sur quelques calques nommés (par exemple « Terrain », « Chemins », « Fleurs »), pour comprendre le système ;
+  - **un modèle vierge** : aucun calque, rien que l'ardoise.
+
+### Les mondes du palier 1
+
+- Un monde sauvegardé au palier 1 s'ouvre avec **un seul calque**, « Terrain », qui contient toute sa peinture. L'ardoise peinte y devient de la transparence : à l'écran, rien ne change.
+
+**Le palier est atteint quand :**
+- on peut recréer la prairie de la maquette des détails (herbe, îlots d'herbes, de fleurs et de cailloux) en peignant sur plusieurs calques ;
+- gommer un calque fait réapparaître exactement ce qu'il y a dessous ;
+- cacher, verrouiller, réordonner, fusionner et supprimer des calques fonctionnent, et tout s'annule ;
+- la peinture reste fluide avec 20 calques superposés au même endroit, et l'affichage ne ralentit pas avec le nombre de calques ;
+- un monde sauvegardé puis rechargé garde ses calques et ses détails à l'identique ;
+- un monde du palier 1 s'ouvre sans changement visible.
 
 ## Eau et chemins (palier 2)
 

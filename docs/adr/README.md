@@ -22,3 +22,4 @@ Les ADR contiennent **le technique** : chacun enregistre une décision structura
 | [0010](2026-12-04-0010-fond-verrouille-et-grille.md) | 2026-12-04 | Fond verrouillé animé et grille de l'espace de jeu | Accepté le 2026-12-04 |
 | [0011](2026-12-04-0011-peinture-des-sols-par-bloc.md) | 2026-12-04 | Peinture des sols dans les données des blocs | Accepté le 2026-12-04 |
 | [0012](2026-12-04-0012-rendu-procedural-des-sols.md) | 2026-12-04 | Rendu procédural des sols (« texturé peint » calculé) | Accepté le 2026-12-04 |
+| [0013](2026-12-04-0013-calques-et-details.md) | 2026-12-04 | Calques de paysage et détails, combinés par bloc | Proposé le 2026-12-04 |
