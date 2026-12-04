@@ -31,6 +31,8 @@ var _view_rect := Rect2()
 var slice_budget_bytes := SLICE_BUDGET_BYTES
 var _slice_bytes := 0 # held by the texture arrays of all chunks
 var _frame := 0
+## Pre-combinations computed (diagnostics and tests).
+var prebake_count := 0
 
 
 class ChunkState:
@@ -45,6 +47,9 @@ class ChunkState:
 	var estimates: Dictionary = {} # layer id -> presence estimate of its chunk here (CompositePlan.build)
 	var bytes := 0 # held by its texture arrays
 	var used := 0 # frame of its last render
+	var prebake_key := "" # bottom layers (ids, opacities) of the kept pre-combined slice
+	var prebake_ids := PackedInt32Array()
+	var prebake: Dictionary = {}
 
 
 func bind(world: WorldData) -> void:
@@ -96,10 +101,16 @@ func refresh_slice(layer_id: int, c: Vector2i) -> bool:
 	var sig := _edge_signature(l, c)
 	var changed: bool = sig != st.sigs.get(layer_id, PackedByteArray())
 	st.estimates.erase(layer_id)
+	if st.prebake_ids.has(layer_id):
+		st.prebake_key = ""
 	if sig.is_empty():
 		st.sigs.erase(layer_id)
 	else:
 		st.sigs[layer_id] = sig
+	if l == null or not l.has_chunk(c):
+		if st.ids.has(layer_id):
+			request(c, true) # its chunk here was removed
+		return changed # absent before and after: nothing to render
 	if st.built and l != null and l.has_chunk(c) and _same_structure(st, c):
 		_upload_slice(st, l, c)
 		request(c)
@@ -260,19 +271,21 @@ func _set_uniforms(st: ChunkState, slices: Array) -> void:
 
 
 ## More than MAX_SLICES visible slices: the bottom ones are combined beforehand on the CPU (LayerMath) into
-## one opaque slice, and the arrays are rebuilt for this render only (rare: kept simple, not fast).
+## one opaque slice, and the arrays are rebuilt for this render only. The pre-combined slice is kept while
+## the bottom layers, their order and opacities do not change (painting on top stays cheap).
 func _set_prebaked(st: ChunkState, c: Vector2i, plan: CompositePlan) -> void:
 	var below: Array[LayerData] = []
+	var key := ""
 	for i in plan.prebaked_below:
-		below.append(_world.layer_by_id(plan.slices[i]["layer_id"]))
-	var base := LayerMath.composite_layers(below, c)
-	var palette: PackedStringArray = base["palette"]
-	var chunk := ChunkData.from_images(c, palette,
-		Image.create_from_data(WorldData.TEXELS_PER_CHUNK, WorldData.TEXELS_PER_CHUNK, false, Image.FORMAT_RGBA8, base["bytes"][0]),
-		Image.create_from_data(WorldData.TEXELS_PER_CHUNK, WorldData.TEXELS_PER_CHUNK, false, Image.FORMAT_RGBA8, base["bytes"][1]))
-	var tmp := LayerData.new(_world, -1, "")
-	tmp.set_chunk(chunk)
-	tmp.set_details(c, Image.create_from_data(WorldData.TEXELS_PER_CHUNK, WorldData.TEXELS_PER_CHUNK, false, Image.FORMAT_RGBA8, base["details"]))
+		var bl := _world.layer_by_id(plan.slices[i]["layer_id"])
+		below.append(bl)
+		key += "%d:%s," % [bl.id, var_to_str(bl.opacity)]
+	if key != st.prebake_key:
+		st.prebake = _prebake(below, c)
+		st.prebake_key = key
+		st.prebake_ids = PackedInt32Array(below.map(func(l: LayerData): return l.id))
+		prebake_count += 1
+	var palette: PackedStringArray = st.prebake["palette"]
 	var remap := PackedInt32Array()
 	remap.resize(ChunkData.MAX_PALETTE)
 	remap.fill(CompositePlan.DROPPED_SLOT)
@@ -283,10 +296,9 @@ func _set_prebaked(st: ChunkState, c: Vector2i, plan: CompositePlan) -> void:
 	var g0: Array[Image] = []
 	var g1: Array[Image] = []
 	var det: Array[Image] = []
-	var imgs := GroundTextureBuilder.build(tmp, c) # absent neighbours on tmp: its own edge is repeated
-	g0.append(imgs[0])
-	g1.append(imgs[1])
-	det.append(GroundTextureBuilder.build_details(tmp, c))
+	g0.append(st.prebake["g0"])
+	g1.append(st.prebake["g1"])
+	det.append(st.prebake["det"])
 	for i in range(plan.prebaked_below, plan.slices.size()):
 		var s: Dictionary = plan.slices[i].duplicate()
 		var l := _world.layer_by_id(s["layer_id"])
@@ -301,6 +313,21 @@ func _set_prebaked(st: ChunkState, c: Vector2i, plan: CompositePlan) -> void:
 	_set_arrays(st, g0, g1, det)
 	st.built = false # the normal arrays are rebuilt at the next render
 	_set_uniforms(st, slices)
+
+
+## The bottom layers combined on the CPU (LayerMath) into one opaque slice: its palette and slice images.
+func _prebake(below: Array[LayerData], c: Vector2i) -> Dictionary:
+	var n := WorldData.TEXELS_PER_CHUNK
+	var base := LayerMath.composite_layers(below, c)
+	var palette: PackedStringArray = base["palette"]
+	var chunk := ChunkData.from_images(c, palette,
+		Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, base["bytes"][0]),
+		Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, base["bytes"][1]))
+	var tmp := LayerData.new(_world, -1, "")
+	tmp.set_chunk(chunk)
+	tmp.set_details(c, Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, base["details"]))
+	var imgs := GroundTextureBuilder.build(tmp, c) # absent neighbours on tmp: its own edge is repeated
+	return {"palette": palette, "g0": imgs[0], "g1": imgs[1], "det": GroundTextureBuilder.build_details(tmp, c)}
 
 
 func slice_bytes() -> int:

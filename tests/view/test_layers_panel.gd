@@ -110,3 +110,15 @@ func test_supprimer_un_calque_verrouille_affiche_le_message():
 	assert_true(s.world.layer_by_id(id) != null)
 	ui._process(0.0)
 	assert_true(ui._status.text.begins_with("Ce calque est verrouillé."))
+
+
+func test_dupliquer_pendant_un_remplissage_garde_le_calque_actif():
+	var sp := _panel()
+	var s: WorldSession = sp[0]
+	var p: LayersPanel = sp[1]
+	var a := s.add_layer()
+	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "herbe"), 0.5)
+	assert_true(s.is_busy())
+	p.press("Dupliquer")
+	assert_eq(s.active_layer_id, a)
+	s.cancel_fill()

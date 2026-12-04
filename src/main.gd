@@ -70,9 +70,9 @@ func _demo_stroke(id: String, diameter: float, hardness: float, strength: float,
 
 
 ## Debug: a fast stroke across the start area at a fixed speed; prints where each frame's time went.
-func _bench_stroke(diameter: float, speed: float, mode: int) -> void:
+func _bench_stroke(diameter: float, speed: float, mode: int, pts: Array = [Vector2(6.1, 6.1), Vector2(9.9, 6.4),
+		Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)]) -> void:
 	var o := float(WorldData.CHUNK_SIZE)
-	var pts := [Vector2(6.1, 6.1), Vector2(9.9, 6.4), Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)]
 	session.begin_stroke(BrushSettings.of(mode, "terre", diameter, 0.3, 0.5))
 	var seg := 0
 	var pos: Vector2 = pts[0] * o
@@ -294,6 +294,13 @@ func _bench_layers() -> void:
 	await _bench_idle()
 	print("bench-layers 1 peinture (20 calques) :")
 	await _bench_stroke(512.0, 8000.0, GroundBrush.Mode.PAINT)
+	print("bench-layers 1b peinture le long d'un bord de bloc, sur un calque neuf au-dessus des 20 :")
+	session.set_active_layer(session.add_layer("Neuf"))
+	await _bench_idle()
+	await _bench_stroke(96.0, 4000.0, GroundBrush.Mode.PAINT, [Vector2(6.2, 7.0), Vector2(8.8, 7.0)])
+	var tm := Time.get_ticks_msec()
+	session.merge_layer_down(stack[-1].id)
+	print("bench-layers 5 fusionner vers le bas 2 calques qui se recouvrent sur 16 blocs : %d ms" % (Time.get_ticks_msec() - tm))
 	# 2. Hiding then showing a layer covering the 16 × 16 chunks.
 	session.new_world("banc", "1", WorldSession.Template.VIERGE)
 	session.execute(UnlockAllCommand.new(session.world))

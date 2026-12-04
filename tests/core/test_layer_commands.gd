@@ -198,3 +198,77 @@ func test_fusion_refusee_au_dela_de_8_types():
 	assert_eq(notices, [WorldSession.MSG_MERGE_TOO_MANY])
 	assert_eq(s.history._undo.size(), steps)
 	assert_eq(s.world.layers.size(), 2)
+
+
+func test_fusion_refusee_si_un_calque_est_cache():
+	var s := _s()
+	var bas := s.add_layer()
+	_paint(s, "herbe", 6600)
+	var haut := s.add_layer()
+	_paint(s, "terre", 6650)
+	var notices: Array[String] = []
+	s.notice.connect(func(t): notices.append(t))
+	s.set_layer_visible(haut, false)
+	assert_false(s.merge_layer_down(haut)) # its hidden paint would appear
+	s.set_layer_visible(haut, true)
+	s.set_layer_visible(bas, false)
+	assert_false(s.merge_layer_down(haut)) # its visible paint would disappear
+	assert_eq(s.world.layers.size(), 2)
+	assert_eq(notices, [WorldSession.MSG_MERGE_HIDDEN, WorldSession.MSG_MERGE_HIDDEN])
+
+
+func test_fusion_dun_calque_seul_present_rapide_et_exacte():
+	var s := _s()
+	var bas := s.add_layer()
+	var haut := s.add_layer()
+	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "herbe"), 0.5)
+	while not s.process_fill(1_000_000):
+		pass
+	_paint(s, "terre", 6650)
+	var avant := s.world.layer_by_id(haut).get_chunk(Vector2i(6, 6))
+	var poids: Array = [avant.weights_at(10, 10), avant.weights_at(150, 150)]
+	var t0 := Time.get_ticks_msec()
+	assert_true(s.merge_layer_down(haut))
+	assert_true(Time.get_ticks_msec() - t0 < 600) # 16 chunks present on the upper layer only
+	var ch := s.world.layer_by_id(bas).get_chunk(Vector2i(6, 6))
+	assert_eq(ch.weights_at(10, 10)[ch.slot_of("herbe")], poids[0][avant.slot_of("herbe")])
+	assert_eq(ch.weights_at(150, 150)[ch.slot_of("terre")], poids[1][avant.slot_of("terre")])
+
+
+func test_fusion_garde_les_types_des_bords_voisins():
+	var s := _s()
+	var bas := s.add_layer()
+	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "herbe"), 0.5)
+	while not s.process_fill(1_000_000):
+		pass
+	var haut := s.add_layer()
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "terre", 96.0, 1.0, 1.0))
+	s.stroke_to(Vector2(7 * 1024 - 48, 6600)) # reaches the right edge of (6, 6), not (7, 6)
+	s.end_stroke()
+	assert_true(s.world.layer_by_id(haut).get_chunk(Vector2i(7, 6)).slot_of("terre") >= 0) # shared slot
+	assert_true(s.merge_layer_down(haut))
+	var voisin := s.world.layer_by_id(bas).get_chunk(Vector2i(7, 6))
+	assert_true(voisin.slot_of("terre") >= 0) # the merged neighbour still carries the edge type (ADR-0012)
+
+
+func test_fusion_de_calques_qui_se_recouvrent_sur_16_blocs_en_moins_d_une_seconde():
+	var s := _s()
+	var bas := s.add_layer()
+	var settings := BrushSettings.of(GroundBrush.Mode.PAINT, "herbe")
+	s.start_fill(Vector2(6600, 6600), settings, 0.5)
+	while not s.process_fill(1_000_000):
+		pass
+	var haut := s.add_layer()
+	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
+	while not s.process_fill(1_000_000):
+		pass
+	s.preview_layer_opacity(haut, 0.6) # every texel of both layers takes part
+	var avant := LayerMath.composite(s.world, Vector2i(8, 8))
+	var t0 := Time.get_ticks_msec()
+	assert_true(s.merge_layer_down(haut))
+	assert_true(Time.get_ticks_msec() - t0 < 1000)
+	var apres := LayerMath.composite(s.world, Vector2i(8, 8))
+	for id in ["herbe", "terre"]:
+		var i: int = avant.palette.find(id)
+		var j: int = apres.palette.find(id)
+		assert_true(absi(avant.bytes[0][(77 * 256 + 3) * 4 + i] - apres.bytes[0][(77 * 256 + 3) * 4 + j]) <= 2, id)

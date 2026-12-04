@@ -295,7 +295,7 @@ func _on_button(text: String) -> void:
 		"+ Dossier": _session.add_folder()
 		"Dupliquer":
 			if active != null:
-				_session.set_active_layer(_session.duplicate_layer(active.id))
+				_session.duplicate_layer(active.id) # the copy becomes active (nothing happens while busy)
 		"Fusionner vers le bas":
 			if active != null:
 				_session.merge_layer_down(active.id)

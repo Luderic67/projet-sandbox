@@ -60,7 +60,7 @@ L'auteur a choisi l'approche « chaque calque stocke ses données, combinées un
   - en tranches budgétées pour les grandes recombinaisons, à l'écran d'abord.
 
 **Mémoire**
-- Les blocs de calque non actifs sont gardés **compressés** en mémoire (PNG, comme les instantanés d'annulation). Un bloc de calque n'est décompressé qu'au moment d'être édité.
+- Les blocs de calque restent **décompressés** en mémoire. La compression des calques non actifs (PNG, comme les instantanés d'annulation) était prévue en réserve ; les mesures du palier (plus bas) ont montré qu'elle n'était pas nécessaire.
 - Les textures GPU des blocs de calque sont un **cache avec budget**. Celles des blocs hors écran peuvent être libérées et renvoyées à la demande.
 
 **Outils**
@@ -75,7 +75,7 @@ L'auteur a choisi l'approche « chaque calque stocke ses données, combinées un
 
 **Annulation ([ADR-0007](2026-12-03-0007-historique-annulation-par-commandes.md))**
 - Chaque action de calque est une commande : créer, supprimer, dupliquer, réordonner, fusionner, renommer, visibilité, verrou, opacité, dossiers.
-- Supprimer et fusionner gardent dans la commande les blocs de calque concernés, compressés.
+- Supprimer garde dans la commande le calque lui-même (non compressé). Fusionner garde les blocs du calque du dessous avant et après, en instantanés compressés, et rend le calque du dessus à l'annulation.
 
 **Sauvegarde ([ADR-0004](2026-12-03-0004-format-de-sauvegarde-lisible.md)) : `format_version` 2**
 - `world.json` contient :
@@ -167,6 +167,22 @@ Pour comparer, le même trait sur un seul calque (`--bench-stroke`) donne 9,2 ms
 - **Compression des blocs de calques inactifs : pas nécessaire.** La RAM reste sous 2 Go sans elle.
 
 Non mesuré : la GTX 1060 de référence. Le budget de 32 rendus par image garde la marge prévue par le prototype.
+
+**Après la relecture finale (2026-12-04) :**
+
+| Scénario | Avant | Après |
+|---|---|---|
+| 1b. Trait de 96 le long d'un bord de bloc, sur un calque neuf au-dessus des 20 | environ 150 ms par image (mesure du relecteur, processeur seul) | moyenne 8,8 ms, pire 67 ms (premières images, création des blocs du calque) |
+| 5. Fusionner vers le bas 2 calques qui se recouvrent sur 16 blocs | 2 885 ms | 658 ms |
+
+Causes et corrections :
+- **Bord de bloc.** Une tranche renvoyée pour un calque absent du bloc voisin reconstruisait tous les tableaux de ce voisin. Désormais, elle ne fait rien.
+- **Pré-combinaison au-delà de 32 calques.** Elle est gardée tant que les calques du bas, leur ordre et leurs opacités ne changent pas. Avant, elle était refaite à chaque rendu.
+- **Fusion.**
+  - Les blocs sont fusionnés en parallèle (`WorkerThreadPool`).
+  - Un bloc présent sur un seul des deux calques, à l'opacité 1, est recopié tel quel.
+  - Un texel entièrement transparent et sans détails est sauté.
+  - La fusion reste bloquante : environ 10 s pour deux calques qui se recouvrent sur les 16 × 16 blocs. Une fusion par tranches, avec progression et annulation, reste à faire.
 
 ## Options considérées
 

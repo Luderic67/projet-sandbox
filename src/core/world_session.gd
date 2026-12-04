@@ -18,6 +18,7 @@ const MSG_BUSY := "Une opération est en cours."
 const MSG_LAYER_HIDDEN := "Ce calque est caché."
 const MSG_LAYER_LOCKED := "Ce calque est verrouillé."
 const MSG_MERGE_TOO_MANY := "Fusion impossible : un bloc contiendrait plus de 8 types de sol."
+const MSG_MERGE_HIDDEN := "Fusion impossible : un des deux calques est caché."
 
 var registry := GroundTypeRegistry.new()
 var detail_registry := DetailTypeRegistry.new()
@@ -284,7 +285,8 @@ func set_layer_opacity(id: int, o: float, o_start: float) -> bool:
 
 
 ## Merges layer id into the one just below: the result keeps the lower layer's id, name and folder, with
-## opacity 1, and looks the same. Refused (nothing changes) when one of them is locked or a chunk would
+## opacity 1, and looks the same. Refused (nothing changes) when one of them is locked, when one of them is
+## hidden (its paint would appear or disappear), or a chunk would
 ## need more than 8 palette entries.
 func merge_layer_down(id: int) -> bool:
 	var hi := world.layer_by_id(id)
@@ -297,31 +299,59 @@ func merge_layer_down(id: int) -> bool:
 	if world.layer_locked(hi) or world.layer_locked(lo):
 		notice.emit(MSG_LAYER_LOCKED)
 		return false
+	if not world.layer_visible(hi) or not world.layer_visible(lo):
+		notice.emit(MSG_MERGE_HIDDEN)
+		return false
 	var coords := {}
 	for c in lo.chunk_coords():
 		coords[c] = true
 	for c in hi.chunk_coords():
 		coords[c] = true
+	# Chunks are merged in parallel (pure computation on data nobody changes meanwhile).
+	var coord_list: Array = coords.keys()
+	var outs := []
+	outs.resize(coord_list.size())
+	var task := WorkerThreadPool.add_group_task(func(i: int): outs[i] = LayerMath.merge(lo, hi, coord_list[i]),
+			coord_list.size(), -1, true, "Fusionner des calques")
+	WorkerThreadPool.wait_for_group_task_completion(task)
 	var results := {}
-	for c in coords:
-		var m := LayerMath.merge(lo, hi, c)
+	for i in coord_list.size():
+		var m: Dictionary = outs[i]
 		if m.is_empty():
 			notice.emit(MSG_MERGE_TOO_MANY)
 			return false
-		results[c] = m
+		results[coord_list[i]] = m
 	var label := "Fusionner « %s » vers le bas" % hi.name
 	var before_snaps: Array[ChunkSnapshot] = []
 	var after_snaps: Array[ChunkSnapshot] = []
 	var full := Rect2i(0, 0, WorldData.TEXELS_PER_CHUNK, WorldData.TEXELS_PER_CHUNK)
+	var n := WorldData.TEXELS_PER_CHUNK
+	var merged := {}
+	for c in results:
+		var m: Dictionary = results[c]
+		merged[c] = ChunkData.from_images(c, m["palette"],
+			Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, m["bytes"][0]),
+			Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, m["bytes"][1]))
+	# Types on the facing edges of the neighbours keep a slot (zero weight), or a seam appears (ADR-0012).
+	for c in merged:
+		var keep := PackedStringArray()
+		for d in GroundCanvas.NEIGHBOR_DIRS:
+			var nchunk: ChunkData = merged[c + d] if merged.has(c + d) else lo.get_chunk(c + d)
+			if nchunk == null:
+				continue
+			for tid in nchunk.edge_types(-d):
+				if not keep.has(tid):
+					keep.append(tid)
+		var ch: ChunkData = merged[c]
+		ch.free_unused_slots(keep)
+		for tid in keep:
+			if ch.slot_of(tid) < 0 and ch.palette.size() < ChunkData.MAX_PALETTE:
+				ch.ensure_slot(tid)
 	for c in results:
 		var old := lo.get_chunk(c)
 		before_snaps.append(ChunkSnapshot.capture(old, full, lo.get_details(c)) if old != null else ChunkSnapshot.capture_absent(c))
 		var m: Dictionary = results[c]
-		var n := WorldData.TEXELS_PER_CHUNK
-		var chunk := ChunkData.from_images(c, m["palette"],
-			Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, m["bytes"][0]),
-			Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, m["bytes"][1]))
-		chunk.free_unused_slots()
+		var chunk: ChunkData = merged[c]
 		var details: PackedByteArray = m["details"]
 		var details_img: Image = null
 		if not details.is_empty() and details.count(0) != details.size():

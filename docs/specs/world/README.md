@@ -119,7 +119,7 @@ Le paysage se construit en **calques empilés**, comme dans un logiciel de dessi
   - une **opacité**, de 0 à 100 %.
 - **Actions :** créer, dupliquer, supprimer, réordonner par glisser-déposer, **fusionner avec le calque du dessous**, et ranger des calques dans des **dossiers**. Un dossier se cache, se verrouille et se replie d'un coup.
 - **Calque actif :** il est toujours mis en évidence dans le panneau. Tous les outils travaillent sur lui seul.
-- **Calque caché ou verrouillé :** on ne peut pas y peindre. Le jeu le dit une fois : « Ce calque est caché » ou « Ce calque est verrouillé ». Un calque verrouillé ne peut pas non plus être supprimé ni fusionné ; on peut le cacher et le déplacer dans la liste.
+- **Calque caché ou verrouillé :** on ne peut pas y peindre. Le jeu le dit une fois : « Ce calque est caché » ou « Ce calque est verrouillé ». Un calque verrouillé ne peut pas non plus être supprimé ni fusionné ; on peut le cacher et le déplacer dans la liste. La fusion est aussi refusée quand l'un des deux calques est caché, car l'apparence changerait : « Fusion impossible : un des deux calques est caché. »
 - **Aucun calque :** si le joueur peint alors qu'il n'existe aucun calque, un « Calque 1 » est créé automatiquement.
 - **Annuler et rétablir** couvrent aussi toutes les actions sur les calques (création, suppression, ordre, fusion, nom, visibilité, verrou, opacité).
 - **Fluidité :** peindre reste fluide quel que soit le nombre de calques, et l'affichage du monde ne ralentit pas quand il y en a beaucoup.

@@ -163,3 +163,42 @@ func test_budget_des_tranches_libere_dabord_les_blocs_hors_ecran():
 	comp._process(0.0)
 	assert_true(comp._chunks[Vector2i(7, 6)].built)
 	comp.free()
+
+
+func test_tranche_dun_calque_absent_du_bloc_ne_reconstruit_rien():
+	var w := _world()
+	var a := _layer(w, "terre", 1.0)
+	var vide := LayerData.new(w, w.new_layer_id(), "vide") # no chunk at (6, 6)
+	w.set_stack([a, vide] as Array[LayerData], [] as Array[LayerFolder])
+	var comp := ChunkCompositor.new()
+	comp.bind(w)
+	comp.result_texture(Vector2i(6, 6))
+	comp._process(0.0)
+	assert_false(comp._pending.has(Vector2i(6, 6)))
+	comp.refresh_slice(vide.id, Vector2i(6, 6)) # painting the empty layer next door changed its edges
+	assert_false(comp._pending.has(Vector2i(6, 6)))
+	comp.free()
+
+
+func test_pre_combinaison_reprise_tant_que_le_bas_ne_change_pas():
+	var w := _world()
+	var layers: Array[LayerData] = []
+	for i in 34:
+		layers.append(_layer(w, "terre" if i % 2 == 0 else "herbe", 0.5))
+	w.set_stack(layers, [] as Array[LayerFolder])
+	var comp := ChunkCompositor.new()
+	comp.bind(w)
+	comp.result_texture(Vector2i(6, 6))
+	comp._process(0.0)
+	assert_eq(comp.prebake_count, 1)
+	comp.refresh_slice(layers[-1].id, Vector2i(6, 6)) # top layer painted
+	comp._process(0.0)
+	assert_eq(comp.prebake_count, 1)
+	comp.refresh_slice(layers[0].id, Vector2i(6, 6)) # a pre-combined layer painted
+	comp._process(0.0)
+	assert_eq(comp.prebake_count, 2)
+	layers[1].opacity = 0.5
+	comp.request(Vector2i(6, 6))
+	comp._process(0.0)
+	assert_eq(comp.prebake_count, 3)
+	comp.free()

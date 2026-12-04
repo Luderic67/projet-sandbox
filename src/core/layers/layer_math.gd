@@ -68,9 +68,17 @@ static func composite_layers(all_layers: Array[LayerData], c: Vector2i) -> Dicti
 
 
 ## lo and hi (hi just above lo) merged into one layer chunk of opacity 1 that looks the same:
-## {"palette" (transparent first), "bytes", "details" (empty when neither has details)}, or {} when it
-## would need more than 8 palette entries. An absent chunk counts as fully transparent.
+## {"palette" (transparent first, unless one layer chunk is copied as is), "bytes", "details" (empty when
+## neither has details)}, or {} when it would need more than 8 palette entries. An absent chunk counts as fully transparent.
 static func merge(lo: LayerData, hi: LayerData, c: Vector2i) -> Dictionary:
+	# Only one layer here, fully opaque: the merge is that chunk as it is.
+	for pair in [[lo, hi], [hi, lo]]:
+		var one: LayerData = pair[0]
+		if one.has_chunk(c) and not (pair[1] as LayerData).has_chunk(c) and one.opacity >= 1.0:
+			var ch := one.get_chunk(c)
+			var d := one.get_details(c)
+			return {"palette": ch.palette.duplicate(), "bytes": ch.read_bytes(),
+				"details": d.get_data() if d != null else PackedByteArray()}
 	var ids := PackedStringArray([ChunkData.TRANSPARENT])
 	for l in [lo, hi]:
 		var ch: ChunkData = l.get_chunk(c)
@@ -78,7 +86,7 @@ static func merge(lo: LayerData, hi: LayerData, c: Vector2i) -> Dictionary:
 			continue
 		for s in ch.palette.size():
 			var id := ch.palette[s]
-			if id != ChunkData.TRANSPARENT and not ids.has(id) and ch.total_weight(s) > 0:
+			if id != ChunkData.TRANSPARENT and not ids.has(id) and _present(ch, s):
 				ids.append(id)
 	if ids.size() > MAX_TYPES:
 		return {}
@@ -122,7 +130,7 @@ static func _apply_layer(l: LayerData, c: Vector2i, ids: PackedStringArray, acc:
 	map.fill(-1)
 	for s in k:
 		var j := ids.find(ch.palette[s])
-		if ch.palette[s] != ChunkData.TRANSPARENT and j >= 0 and ch.total_weight(s) > 0:
+		if ch.palette[s] != ChunkData.TRANSPARENT and j >= 0 and _present(ch, s):
 			map[s] = j
 	var used: Array[int] = []
 	for s in k:
@@ -135,6 +143,8 @@ static func _apply_layer(l: LayerData, c: Vector2i, ids: PackedStringArray, acc:
 		var t := 0.0
 		if ts >= 0:
 			t = (b0[p * 4 + ts] if ts < 4 else b1[p * 4 + ts - 4]) / 255.0
+		if t >= 1.0 and dd.is_empty():
+			continue # fully transparent texel without details: nothing changes
 		var keep := 1.0 - o * (1.0 - t)
 		var base := p * tcount
 		for j in tcount:
@@ -178,3 +188,14 @@ static func _encode_details(det: PackedFloat32Array, reg: PackedByteArray) -> Pa
 	for i in det.size():
 		out[i] = (roundi(det[i] * 127.0) << 1) | reg[i]
 	return out
+
+
+## The slot has weight somewhere in the chunk (stops at the first texel found).
+static func _present(ch: ChunkData, s: int) -> bool:
+	if s < 0 or s >= ChunkData.MAX_PALETTE:
+		return false
+	var data := ch.ground[s / 4].get_data()
+	for i in range(s % 4, data.size(), 4):
+		if data[i] != 0:
+			return true
+	return false
