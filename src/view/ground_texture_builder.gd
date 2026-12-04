@@ -1,0 +1,85 @@
+class_name GroundTextureBuilder
+extends RefCounted
+## Builds the 258 × 258 weight images sent to the GPU for a chunk (ADR-0012): the chunk's 256 × 256
+## texels plus a 1-texel border copied from the unlocked neighbours (diagonals included), remapped to
+## the chunk's palette. A border texel holding a type absent from the palette, or facing a locked
+## chunk, repeats the chunk's own edge texel.
+
+const N := WorldData.TEXELS_PER_CHUNK
+const SIZE := N + 2
+
+
+static func build(world: WorldData, c: Vector2i) -> Array[Image]:
+	var chunk := world.get_chunk(c)
+	var imgs: Array[Image] = []
+	for i in 2:
+		var img := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+		img.blit_rect(chunk.ground[i], Rect2i(0, 0, N, N), Vector2i(1, 1))
+		imgs.append(img)
+	var g0 := imgs[0].get_data()
+	var g1 := imgs[1].get_data()
+	var neighbors := {}
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if dx == 0 and dy == 0:
+				continue
+			var nc := c + Vector2i(dx, dy)
+			var nchunk := world.get_chunk(nc) if world.in_bounds(nc) else null
+			if nchunk == null:
+				continue
+			var remap := PackedInt32Array()
+			for id in nchunk.palette:
+				remap.append(chunk.palette.find(id))
+			neighbors[Vector2i(dx, dy)] = {"b0": nchunk.ground[0].get_data(), "b1": nchunk.ground[1].get_data(), "remap": remap}
+	var acc := PackedInt32Array()
+	acc.resize(ChunkData.MAX_PALETTE)
+	for i in SIZE * 4 - 4:
+		# Walk the border: top row, bottom row, then the side columns.
+		var bx: int
+		var by: int
+		if i < SIZE:
+			bx = i
+			by = 0
+		elif i < 2 * SIZE:
+			bx = i - SIZE
+			by = SIZE - 1
+		elif i < 3 * SIZE - 2:
+			bx = 0
+			by = i - 2 * SIZE + 1
+		else:
+			bx = SIZE - 1
+			by = i - (3 * SIZE - 2) + 1
+		var lx := bx - 1
+		var ly := by - 1
+		var dst := (by * SIZE + bx) * 4
+		var d := Vector2i(-1 if lx < 0 else (1 if lx >= N else 0), -1 if ly < 0 else (1 if ly >= N else 0))
+		var copied := false
+		if neighbors.has(d):
+			var info: Dictionary = neighbors[d]
+			var nb0: PackedByteArray = info["b0"]
+			var nb1: PackedByteArray = info["b1"]
+			var remap: PackedInt32Array = info["remap"]
+			var nt := (posmod(ly, N) * N + posmod(lx, N)) * 4
+			acc.fill(0)
+			var ok := true
+			for k in remap.size():
+				var v: int = nb0[nt + k] if k < 4 else nb1[nt + k - 4]
+				if v == 0:
+					continue
+				if remap[k] < 0:
+					ok = false
+					break
+				acc[remap[k]] += v
+			if ok:
+				for k in 4:
+					g0[dst + k] = acc[k]
+					g1[dst + k] = acc[k + 4]
+				copied = true
+		if not copied:
+			var own := ((clampi(ly, 0, N - 1) + 1) * SIZE + clampi(lx, 0, N - 1) + 1) * 4
+			for k in 4:
+				g0[dst + k] = g0[own + k]
+				g1[dst + k] = g1[own + k]
+	imgs[0].set_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, g0)
+	imgs[1].set_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, g1)
+	return imgs
