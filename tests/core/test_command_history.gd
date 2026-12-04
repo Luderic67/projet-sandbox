@@ -74,3 +74,16 @@ func test_clear_vide_les_deux_piles():
 	h.clear()
 	assert_false(h.can_undo())
 	assert_false(h.can_redo())
+
+
+func test_tout_debloquer_sannule_dun_coup():
+	var w := WorldData.create_new("m", 1, "herbe")
+	var h := CommandHistory.new()
+	h.execute(UnlockAllCommand.new(w, "herbe"))
+	assert_eq(w.unlocked_coords().size(), 256)
+	assert_eq(UnlockAllCommand.new(w, "herbe").label(), "Débloquer tous les blocs")
+	assert_true(h.undo())
+	assert_eq(w.unlocked_coords().size(), 16)
+	assert_false(h.can_undo())
+	assert_true(h.redo())
+	assert_eq(w.unlocked_coords().size(), 256)

@@ -1,6 +1,7 @@
 extends Node
 ## Assembles the session, the world view, the camera and the UI.
-## Debug: `-- --screenshot=<path>` saves a screenshot after startup then quits.
+## Debug: `-- --screenshot=<path>` saves a screenshot after startup then quits;
+## `-- --unlock-all` first unlocks every chunk (like F9) and prints the measured frame rate.
 
 var session: WorldSession
 var world_view: WorldView
@@ -16,6 +17,11 @@ func _ready() -> void:
 	camera.make_current()
 	session.world_replaced.connect(_on_world_replaced)
 	session.new_world("Nouveau monde", "")
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var ui := EditorUI.new()
+	layer.add_child(ui)
+	ui.setup(session, world_view, camera)
 	_handle_screenshot_arg()
 
 
@@ -36,10 +42,15 @@ static func _unlocked_rect(world: WorldData) -> Rect2:
 
 
 func _handle_screenshot_arg() -> void:
+	var args := OS.get_cmdline_user_args()
+	if "--unlock-all" in args:
+		session.execute(UnlockAllCommand.new(session.world, GroundTypeRegistry.DEFAULT_GROUND_ID))
+		camera.frame_rect(session.world.world_rect())
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshot="):
 			var path := arg.trim_prefix("--screenshot=")
-			await get_tree().create_timer(1.0).timeout
+			await get_tree().create_timer(3.0).timeout
+			print("i/s : %d" % Engine.get_frames_per_second())
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(path)
 			get_tree().quit()
