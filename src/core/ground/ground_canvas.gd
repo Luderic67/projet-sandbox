@@ -162,10 +162,10 @@ func finish() -> GroundEditCommand:
 		if existed:
 			var old := ChunkData.from_images(c, b["palette"], _image_from(b["bytes"][0]), _image_from(b["bytes"][1]))
 			old.genere_intact = b["genere_intact"]
-			before.append(ChunkSnapshot.capture(old, rect))
+			before.append(ChunkSnapshot.capture(old, rect, _layer.get_details(c)))
 		else:
 			before.append(ChunkSnapshot.capture_absent(c))
-		after.append(ChunkSnapshot.capture(chunk, rect) if remains else ChunkSnapshot.capture_absent(c))
+		after.append(ChunkSnapshot.capture(chunk, rect, _layer.get_details(c)) if remains else ChunkSnapshot.capture_absent(c))
 		if not remains or chunk.palette != palette_before_cleanup or chunk.palette != b["palette"]:
 			_layer.chunk_ground_changed.emit(c)
 	if after.is_empty():

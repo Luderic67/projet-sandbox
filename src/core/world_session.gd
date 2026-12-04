@@ -16,6 +16,7 @@ const MSG_PALETTE_FULL := "Ce bloc contient déjà 8 types de sol. Retirez-en un
 const MSG_BUSY := "Une opération est en cours."
 const MSG_LAYER_HIDDEN := "Ce calque est caché."
 const MSG_LAYER_LOCKED := "Ce calque est verrouillé."
+const MSG_MERGE_TOO_MANY := "Fusion impossible : un bloc contiendrait plus de 8 types de sol."
 
 var registry := GroundTypeRegistry.new()
 var world: WorldData
@@ -159,6 +160,297 @@ func _on_layers_changed() -> void:
 		return
 	var below := mini(_active_index_hint - 1, world.layers.size() - 1)
 	set_active_layer(world.layers[maxi(below, 0)].id)
+
+
+# --- Layer stack (ADR-0013): every call that returns true (or an id) is one undo step ------------------
+
+## New layer above the active one (on top without one), in its folder; it becomes active. -1 when busy.
+func add_layer(layer_name := "") -> int:
+	if is_busy():
+		return -1
+	var before := LayerStackCommand.capture(world)
+	var l := LayerData.new(world, world.new_layer_id(), layer_name if not layer_name.is_empty() else world.default_layer_name())
+	var active := active_layer()
+	var stack := world.layers.duplicate()
+	if active != null:
+		l.folder_id = active.folder_id
+		stack.insert(world.layer_index(active.id) + 1, l)
+	else:
+		stack.append(l)
+	_set_stack(stack, world.folders)
+	_push_stack("Nouveau calque", before)
+	set_active_layer(l.id)
+	return l.id
+
+
+func delete_layer(id: int) -> bool:
+	var l := _editable_layer(id)
+	if l == null:
+		return false
+	var before := LayerStackCommand.capture(world)
+	var stack := world.layers.duplicate()
+	stack.erase(l)
+	_set_stack(stack, world.folders)
+	_push_stack("Supprimer « %s »" % l.name, before)
+	return true
+
+
+## Copy placed just above, in the same folder; it becomes active. -1 when it cannot.
+func duplicate_layer(id: int) -> int:
+	var l := world.layer_by_id(id)
+	if l == null or is_busy():
+		return -1
+	var before := LayerStackCommand.capture(world)
+	var copy := l.duplicate_as(world.new_layer_id(), "%s (copie)" % l.name)
+	var stack := world.layers.duplicate()
+	stack.insert(world.layer_index(id) + 1, copy)
+	_set_stack(stack, world.folders)
+	_push_stack("Dupliquer « %s »" % l.name, before)
+	set_active_layer(copy.id)
+	return copy.id
+
+
+## folder_id: -2 keeps the layer's folder, -1 takes it out. The layers of a folder stay contiguous:
+## entering a folder puts the layer above the folder's layers. Locked layers can be moved.
+func move_layer(id: int, new_index: int, folder_id := -2) -> bool:
+	var l := world.layer_by_id(id)
+	if l == null or is_busy() or (folder_id >= 0 and world.folder_by_id(folder_id) == null):
+		return false
+	var before := LayerStackCommand.capture(world)
+	var stack := world.layers.duplicate()
+	stack.erase(l)
+	var index := clampi(new_index, 0, stack.size())
+	if folder_id != -2 and folder_id != l.folder_id:
+		l.folder_id = folder_id
+		if folder_id >= 0:
+			var top := -1
+			for i in stack.size():
+				if stack[i].folder_id == folder_id:
+					top = i
+			if top >= 0:
+				index = top + 1
+	stack.insert(index, l)
+	_set_stack(_grouped(stack), world.folders)
+	_push_stack("Déplacer « %s »" % l.name, before)
+	return true
+
+
+func rename_layer(id: int, layer_name: String) -> bool:
+	var l := world.layer_by_id(id)
+	if l == null or is_busy() or layer_name.strip_edges().is_empty() or layer_name == l.name:
+		return false
+	var label := "Renommer « %s »" % l.name
+	return _change_layer(l, label, func(): l.name = layer_name.strip_edges())
+
+
+func set_layer_visible(id: int, v: bool) -> bool:
+	var l := world.layer_by_id(id)
+	if l == null or is_busy() or l.visible == v:
+		return false
+	return _change_layer(l, ("Afficher « %s »" if v else "Cacher « %s »") % l.name, func(): l.visible = v)
+
+
+func set_layer_locked(id: int, v: bool) -> bool:
+	var l := world.layer_by_id(id)
+	if l == null or is_busy() or l.locked == v:
+		return false
+	return _change_layer(l, ("Verrouiller « %s »" if v else "Déverrouiller « %s »") % l.name, func(): l.locked = v)
+
+
+## While dragging the opacity slider: applied at once, not recorded.
+func preview_layer_opacity(id: int, o: float) -> void:
+	var l := world.layer_by_id(id)
+	if l == null:
+		return
+	l.opacity = clampf(o, 0.0, 1.0)
+	world.layers_changed.emit()
+
+
+## On release: one step from o_start to o.
+func set_layer_opacity(id: int, o: float, o_start: float) -> bool:
+	var l := world.layer_by_id(id)
+	if l == null or is_busy() or is_equal_approx(o, o_start):
+		return false
+	l.opacity = clampf(o_start, 0.0, 1.0)
+	return _change_layer(l, "Opacité de « %s »" % l.name, func(): l.opacity = clampf(o, 0.0, 1.0))
+
+
+## Merges layer id into the one just below: the result keeps the lower layer's id, name and folder, with
+## opacity 1, and looks the same. Refused (nothing changes) when one of them is locked or a chunk would
+## need more than 8 palette entries.
+func merge_layer_down(id: int) -> bool:
+	var hi := world.layer_by_id(id)
+	if hi == null or is_busy():
+		return false
+	var index := world.layer_index(id)
+	if index == 0:
+		return false
+	var lo := world.layers[index - 1]
+	if world.layer_locked(hi) or world.layer_locked(lo):
+		notice.emit(MSG_LAYER_LOCKED)
+		return false
+	var coords := {}
+	for c in lo.chunk_coords():
+		coords[c] = true
+	for c in hi.chunk_coords():
+		coords[c] = true
+	var results := {}
+	for c in coords:
+		var m := LayerMath.merge(lo, hi, c)
+		if m.is_empty():
+			notice.emit(MSG_MERGE_TOO_MANY)
+			return false
+		results[c] = m
+	var label := "Fusionner « %s » vers le bas" % hi.name
+	var before_snaps: Array[ChunkSnapshot] = []
+	var after_snaps: Array[ChunkSnapshot] = []
+	var full := Rect2i(0, 0, WorldData.TEXELS_PER_CHUNK, WorldData.TEXELS_PER_CHUNK)
+	for c in results:
+		var old := lo.get_chunk(c)
+		before_snaps.append(ChunkSnapshot.capture(old, full, lo.get_details(c)) if old != null else ChunkSnapshot.capture_absent(c))
+		var m: Dictionary = results[c]
+		var n := WorldData.TEXELS_PER_CHUNK
+		var chunk := ChunkData.from_images(c, m["palette"],
+			Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, m["bytes"][0]),
+			Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, m["bytes"][1]))
+		chunk.free_unused_slots()
+		var details: PackedByteArray = m["details"]
+		var details_img: Image = null
+		if not details.is_empty() and details.count(0) != details.size():
+			details_img = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, details)
+		if chunk.palette == PackedStringArray([ChunkData.TRANSPARENT]) and details_img == null:
+			lo.remove_chunk(c)
+			after_snaps.append(ChunkSnapshot.capture_absent(c))
+		else:
+			lo.set_chunk(chunk)
+			lo.set_details(c, details_img)
+			after_snaps.append(ChunkSnapshot.capture(chunk, full, details_img))
+		lo.chunk_ground_changed.emit(c)
+	var ground := GroundEditCommand.new(lo, label, before_snaps, after_snaps)
+	var before := LayerStackCommand.capture(world)
+	var stack := world.layers.duplicate()
+	stack.erase(hi)
+	lo.opacity = 1.0
+	_set_stack(stack, world.folders)
+	var stack_cmd := LayerStackCommand.new(world, label, before, LayerStackCommand.capture(world))
+	_push(CompositeCommand.new([ground, stack_cmd] as Array[EditCommand], label))
+	set_active_layer(lo.id)
+	return true
+
+
+## New empty folder on top of the stack. -1 when busy.
+func add_folder(folder_name := "") -> int:
+	if is_busy():
+		return -1
+	var before := LayerStackCommand.capture(world)
+	var f := LayerFolder.new()
+	f.id = world.new_folder_id()
+	f.name = folder_name if not folder_name.is_empty() else world.default_folder_name()
+	var folders := world.folders.duplicate()
+	folders.append(f)
+	_set_stack(world.layers, folders)
+	_push_stack("Nouveau dossier", before)
+	return f.id
+
+
+## Its layers leave it and stay in place.
+func delete_folder(id: int) -> bool:
+	var f := world.folder_by_id(id)
+	if f == null or is_busy():
+		return false
+	var before := LayerStackCommand.capture(world)
+	for l in world.layers:
+		if l.folder_id == id:
+			l.folder_id = -1
+	var folders := world.folders.duplicate()
+	folders.erase(f)
+	_set_stack(world.layers, folders)
+	_push_stack("Supprimer le dossier « %s »" % f.name, before)
+	return true
+
+
+func rename_folder(id: int, folder_name: String) -> bool:
+	var f := world.folder_by_id(id)
+	if f == null or is_busy() or folder_name.strip_edges().is_empty() or folder_name == f.name:
+		return false
+	return _change_folder(f, "Renommer le dossier « %s »" % f.name, func(): f.name = folder_name.strip_edges())
+
+
+func set_folder_visible(id: int, v: bool) -> bool:
+	var f := world.folder_by_id(id)
+	if f == null or is_busy() or f.visible == v:
+		return false
+	return _change_folder(f, ("Afficher le dossier « %s »" if v else "Cacher le dossier « %s »") % f.name, func(): f.visible = v)
+
+
+func set_folder_locked(id: int, v: bool) -> bool:
+	var f := world.folder_by_id(id)
+	if f == null or is_busy() or f.locked == v:
+		return false
+	return _change_folder(f, ("Verrouiller le dossier « %s »" if v else "Déverrouiller le dossier « %s »") % f.name, func(): f.locked = v)
+
+
+## Display state of the layers panel: saved, not undoable.
+func set_folder_collapsed(id: int, v: bool) -> void:
+	var f := world.folder_by_id(id)
+	if f == null or f.collapsed == v:
+		return
+	f.collapsed = v
+	_set_dirty(true)
+	world.layers_changed.emit()
+
+
+func _editable_layer(id: int) -> LayerData:
+	var l := world.layer_by_id(id)
+	if l == null or is_busy():
+		return null
+	if world.layer_locked(l):
+		notice.emit(MSG_LAYER_LOCKED)
+		return null
+	return l
+
+
+func _change_layer(_l: LayerData, label: String, change: Callable) -> bool:
+	var before := LayerStackCommand.capture(world)
+	change.call()
+	_set_stack(world.layers, world.folders)
+	_push_stack(label, before)
+	return true
+
+
+func _change_folder(f: LayerFolder, label: String, change: Callable) -> bool:
+	var before := LayerStackCommand.capture(world)
+	change.call()
+	_set_stack(world.layers, world.folders)
+	_push_stack(label, before)
+	return true
+
+
+func _set_stack(layers: Array, folders: Array) -> void:
+	var l: Array[LayerData] = []
+	l.assign(layers)
+	var f: Array[LayerFolder] = []
+	f.assign(folders)
+	world.set_stack(l, f)
+
+
+func _push_stack(label: String, before: Dictionary) -> void:
+	_push(LayerStackCommand.new(world, label, before, LayerStackCommand.capture(world)))
+
+
+## The layers of each folder made contiguous, the block at the place of its lowest layer.
+static func _grouped(stack: Array) -> Array:
+	var out := []
+	var done := {}
+	for l in stack:
+		if l.folder_id < 0:
+			out.append(l)
+		elif not done.has(l.folder_id):
+			done[l.folder_id] = true
+			for m in stack:
+				if m.folder_id == l.folder_id:
+					out.append(m)
+	return out
 
 
 # --- Edits ---------------------------------------------------------------------------------------------
