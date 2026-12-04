@@ -85,6 +85,34 @@ static func build(layer: LayerData, c: Vector2i) -> Array[Image]:
 	return imgs
 
 
+## The 258 × 258 details image of a layer chunk (ADR-0013): its details plus a 1-texel border from the same
+## layer's unlocked neighbours (no remapping: the channels are the same everywhere). An absent chunk or
+## details image counts as no details; a locked or out-of-bounds neighbour repeats the chunk's own edge.
+static func build_details(layer: LayerData, c: Vector2i) -> Image:
+	var img := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var own := layer.get_details(c)
+	if own != null:
+		img.blit_rect(own, Rect2i(0, 0, N, N), Vector2i(1, 1))
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if dx == 0 and dy == 0:
+				continue
+			var nc := c + Vector2i(dx, dy)
+			# the strip of the border facing this neighbour, in border coordinates, and its source in the neighbour
+			var dst := Rect2i(1 if dx == 0 else (0 if dx < 0 else SIZE - 1), 1 if dy == 0 else (0 if dy < 0 else SIZE - 1),
+				N if dx == 0 else 1, N if dy == 0 else 1)
+			if layer.in_bounds(nc) and layer.is_unlocked(nc):
+				var nd := layer.get_details(nc)
+				if nd != null:
+					var src := Rect2i(0 if dx == 0 else (N - 1 if dx < 0 else 0), 0 if dy == 0 else (N - 1 if dy < 0 else 0),
+						dst.size.x, dst.size.y)
+					img.blit_rect(nd, src, dst.position)
+			else:
+				var src := Rect2i(clampi(dst.position.x, 1, N), clampi(dst.position.y, 1, N), dst.size.x, dst.size.y)
+				img.blit_rect(img.get_region(src), Rect2i(Vector2i.ZERO, src.size), dst.position)
+	return img
+
+
 ## A chunk absent from the layer counts as 100 % transparent (ADR-0013).
 static func _chunk_or_blank(layer: LayerData, c: Vector2i) -> ChunkData:
 	var chunk := layer.get_chunk(c)

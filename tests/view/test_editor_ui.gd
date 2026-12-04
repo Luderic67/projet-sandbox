@@ -45,9 +45,16 @@ func test_vue_rafraichit_le_bloc_peint_et_ses_voisins():
 	s.stroke_to(Vector2(7 * 1024, 6 * 1024 + 512)) # on the border of (6,6) and (7,6)
 	s.end_stroke()
 	view._process(0.0)
+	view._compositor._process(0.0)
+	# the layer slice of (6, 6), then (7, 6) and the other neighbours on this layer whose edge changed
 	assert_true(view.refresh_count - before >= 2)
+	var l := s.active_layer()
+	assert_true(view._compositor._chunks[Vector2i(6, 6)].ids.has(l.id))
+	assert_true(view._compositor._chunks[Vector2i(7, 6)].ids.has(l.id))
 	var v: ChunkView = view._views[Vector2i(6, 6)]
 	assert_eq(v.material.get_shader_parameter("vierge_slot"), 0)
+	assert_true(view._compositor.result_palette(Vector2i(6, 6)).has("herbe"))
+	assert_true(v.material.get_shader_parameter("result") is Texture2D)
 	view.set_grid_everywhere(true)
 	assert_true(v.material.get_shader_parameter("grid_everywhere"))
 

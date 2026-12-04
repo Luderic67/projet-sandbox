@@ -66,6 +66,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_session.dirty_changed.connect(func(_d): _refresh())
 	_session.world_replaced.connect(func(_w): _refresh())
 	_session.notice.connect(func(text): _show_status(text, NOTICE_SECONDS))
+	_world_view.notice.connect(func(text): _show_status(text, NOTICE_SECONDS))
 	_refresh()
 	var problems := PackedStringArray()
 	if not _session.registry_errors.is_empty():

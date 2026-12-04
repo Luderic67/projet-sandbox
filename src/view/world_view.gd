@@ -1,7 +1,11 @@
 class_name WorldView
 extends Node2D
 ## Draws the locked background (animated grey grid, ADR-0010) and one ChunkView per unlocked chunk.
-## Chunks whose ground changed are rebuilt once per frame; their neighbours too when their edges changed.
+## A layer chunk that changed has its GPU slice re-sent once per frame, then the same layer's neighbours when its
+## edges changed; the ChunkCompositor then re-renders the combined chunks (ADR-0013).
+
+## A short message for the player (relayed by EditorUI to the status bar).
+signal notice(text: String)
 
 const LOCKED_SHADER := preload("res://src/view/shaders/locked_grid.gdshader")
 const GRID_CELLS_PER_CHUNK := 8
@@ -9,12 +13,13 @@ const HOVER_COLOR := Color(0.85, 0.82, 0.75, 0.6)
 const BRUSH_COLOR := Color("#c8a86a")
 
 var grid_everywhere := false
-var refresh_count := 0 ## number of chunk rebuilds (tests, debugging)
+var refresh_count := 0 ## number of layer slices re-sent (tests, debugging)
 
 var _world: WorldData
 var _registry: GroundTypeRegistry
 var _views: Dictionary = {} # Vector2i -> ChunkView
-var _queue: Dictionary = {} # Vector2i -> true
+var _queue: Dictionary = {} # Vector3i(layer id, x, y) -> true: layer slices to re-send
+var _compositor: ChunkCompositor
 var _hover := Vector2i.ZERO
 var _hover_visible := false
 var _background: LockedBackground
@@ -33,6 +38,8 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry) -> void:
 	_queue.clear()
 	_world = world
 	_registry = registry
+	_ensure_compositor()
+	_compositor.bind(world)
 	_ensure_background()
 	_background.rect = _world.world_rect()
 	_background.queue_redraw()
@@ -77,21 +84,26 @@ func set_brush_cursor(world_pos: Vector2, diameter: float, visible_flag: bool) -
 
 
 func _process(_delta: float) -> void:
+	if _compositor != null and get_viewport() != null:
+		var r := get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
+		_compositor.set_view_rect(r)
 	if _queue.is_empty():
 		return
 	var todo := _queue.keys()
 	_queue.clear()
 	var done := {}
 	while not todo.is_empty():
-		var c: Vector2i = todo.pop_back()
-		if done.has(c) or not _views.has(c):
+		var k: Vector3i = todo.pop_back()
+		var c := Vector2i(k.y, k.z)
+		if done.has(k) or not _views.has(c):
 			continue
-		done[c] = true
+		done[k] = true
 		refresh_count += 1
-		if _views[c].refresh(_world, _registry):
+		if _compositor.refresh_slice(k.x, c):
 			for nc in _neighbors8(c):
-				if not done.has(nc):
-					todo.append(nc)
+				var nk := Vector3i(k.x, nc.x, nc.y)
+				if _views.has(nc) and not done.has(nk):
+					todo.append(nk)
 
 
 func _draw() -> void:
@@ -104,14 +116,14 @@ func _draw() -> void:
 
 func _add_view(c: Vector2i) -> void:
 	var view := ChunkView.new()
-	view.setup(_world, c, _registry, grid_everywhere)
+	view.setup(_world, c, _compositor, _registry, grid_everywhere)
 	add_child(view)
 	_views[c] = view
 
 
 func _on_chunk_unlocked(c: Vector2i) -> void:
 	_add_view(c)
-	_queue_neighbors(c)
+	_request_neighbors(c)
 	if c == _hover:
 		_hover_visible = false
 		queue_redraw()
@@ -122,25 +134,40 @@ func _on_chunk_locked(c: Vector2i) -> void:
 	if view != null:
 		view.queue_free()
 		_views.erase(c)
-	_queue_neighbors(c)
+	_compositor.release(c)
+	_request_neighbors(c)
 
 
-func _on_ground_changed(c: Vector2i) -> void:
-	_queue[c] = true
+func _on_layer_chunk_changed(layer_id: int, c: Vector2i) -> void:
+	_queue[Vector3i(layer_id, c.x, c.y)] = true
 
 
-func _on_layer_chunk_changed(_layer_id: int, c: Vector2i) -> void:
-	_on_ground_changed(c)
-
-
+## Visibility, order, opacity: uniforms only; the compositor rebuilds the arrays of a chunk whose set of
+## layers changed (creation, deletion, merge).
 func _on_layers_changed() -> void:
 	for c in _views:
-		_queue[c] = true
+		_compositor.request(c)
 
 
-func _queue_neighbors(c: Vector2i) -> void:
+## A neighbour was unlocked or locked: the borders of the chunks around it change.
+func _request_neighbors(c: Vector2i) -> void:
 	for nc in _neighbors8(c):
-		_queue[nc] = true
+		_compositor.request(nc, true)
+
+
+func _on_composited(c: Vector2i) -> void:
+	var view: ChunkView = _views.get(c)
+	if view != null:
+		view.refresh(_registry)
+
+
+func _ensure_compositor() -> void:
+	if _compositor != null:
+		return
+	_compositor = ChunkCompositor.new()
+	_compositor.composited.connect(_on_composited)
+	_compositor.notice.connect(func(text: String): notice.emit(text))
+	add_child(_compositor)
 
 
 static func _neighbors8(c: Vector2i) -> Array[Vector2i]:

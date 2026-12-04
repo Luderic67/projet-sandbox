@@ -1,10 +1,11 @@
-// Procedural ground (ADR-0012): blend of the chunk palette's types, each with its own computed grain
+// Procedural ground (ADR-0012): blend of the combined palette's types, each with its own computed grain
 // (motif + parameters, from data/ground_types.json), irregular transitions, and the reference grid
 // on blank play space only (or everywhere with G). All noise is in world coordinates: no seams.
 shader_type canvas_item;
 
-uniform sampler2D ground0 : filter_linear, repeat_disable; // 258 x 258, 1-texel border from neighbours
-uniform sampler2D ground1 : filter_linear, repeat_disable;
+// Combined result of the chunk's layers (ADR-0013), 258 x 774: band 0 = weights 0-3, band 1 = weights 4-7,
+// band 2 = details. Each band is 258 x 258 with a 1-texel border from the neighbours.
+uniform sampler2D result : filter_linear, repeat_disable;
 uniform vec4 palette_colors[8];
 uniform int motifs[8];          // 0 prairie, 1 cailloux, 2 fissures, 3 grain, 4 aplat
 uniform vec4 tex_params[8];     // nuance, grain, densite, contraste
@@ -103,8 +104,9 @@ vec3 shade(int slot, vec2 wp, float B, float F, float S, float detail) {
 
 void fragment() {
 	vec2 wuv = (1.0 + UV * 256.0) / 258.0;
-	vec4 w0 = texture(ground0, wuv);
-	vec4 w1 = texture(ground1, wuv);
+	wuv.y = clamp(wuv.y, 0.5 / 258.0, 257.5 / 258.0); // never sample outside the band
+	vec4 w0 = texture(result, vec2(wuv.x, wuv.y / 3.0));
+	vec4 w1 = texture(result, vec2(wuv.x, (1.0 + wuv.y) / 3.0));
 	float w[8] = float[8](w0.r, w0.g, w0.b, w0.a, w1.r, w1.g, w1.b, w1.a);
 
 	vec2 wp = world_pos;

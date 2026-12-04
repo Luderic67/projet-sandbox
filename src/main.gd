@@ -2,7 +2,8 @@ extends Node
 ## Assembles the session, the world view, the camera and the UI.
 ## Debug: `-- --screenshot=<path>` saves a screenshot after startup then quits;
 ## `-- --unlock-all` first unlocks every chunk (like F9) and prints the measured frame rate;
-## `-- --bench-stroke` (debug builds) times fast strokes with the big brush, then quits.
+## `-- --bench-stroke` (debug builds) times fast strokes with the big brush, then quits;
+## `-- --check-composite` (debug builds) compares the GPU layer combination with LayerMath, then quits.
 
 var session: WorldSession
 var world_view: WorldView
@@ -107,6 +108,10 @@ func _bench_stroke(diameter: float, speed: float, mode: int) -> void:
 
 func _handle_screenshot_arg() -> void:
 	var args := OS.get_cmdline_user_args()
+	if OS.is_debug_build() and "--check-composite" in args:
+		await _check_composite()
+		get_tree().quit()
+		return
 	if OS.is_debug_build() and "--bench-stroke" in args:
 		await get_tree().create_timer(1.0).timeout
 		for d in [96.0, 512.0]:
@@ -135,3 +140,71 @@ func _handle_screenshot_arg() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(path)
 			get_tree().quit()
+
+
+## Debug: 3 layers on 4 chunks (grounds, opacities, a hidden layer, details), combined on the GPU, read back
+## and compared with LayerMath.composite (ADR-0013).
+func _check_composite() -> void:
+	var w := session.world
+	var coords: Array[Vector2i] = [Vector2i(6, 6), Vector2i(7, 6), Vector2i(6, 7), Vector2i(7, 7)]
+	var specs := [["terre", 1.0, true], ["herbe", 0.7, true], ["roche", 0.8, false]]
+	var layers: Array[LayerData] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for spec in specs:
+		var l := LayerData.new(w, w.new_layer_id(), spec[0])
+		l.opacity = spec[1]
+		l.visible = spec[2]
+		for c in coords:
+			var ch := l.ensure_chunk(c)
+			var s := ch.ensure_slot(spec[0])
+			var s2 := ch.ensure_slot("sable")
+			var b := ch.read_bytes()
+			var det := PackedByteArray()
+			det.resize(256 * 256 * 4)
+			for t in 256 * 256:
+				var x := t % 256
+				var y := t / 256
+				var v := clampi(int(127.5 + 127.5 * sin((x + c.x * 256) * 0.031 + spec[1] * 5.0) * cos((y + c.y * 256) * 0.027)), 0, 255)
+				var v2 := mini(rng.randi_range(0, 40), 255 - v)
+				b[0][t * 4] = 255 - v - v2
+				b[s / 4][t * 4 + s % 4] = v
+				b[s2 / 4][t * 4 + s2 % 4] = v2
+				det[t * 4 + 1] = DetailMath.encode(rng.randi_range(0, 127), rng.randf() < 0.5)
+			ch.write_bytes(b)
+			if spec[0] == "herbe":
+				l.set_details(c, Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, det))
+		layers.append(l)
+	w.set_stack(layers, [] as Array[LayerFolder])
+	for i in 10:
+		await RenderingServer.frame_post_draw
+	var worst := 0
+	var worst_at := Vector2i.ZERO
+	for c in coords:
+		var got := world_view._compositor.result_texture(c).get_image()
+		got.convert(Image.FORMAT_RGBA8)
+		var data := got.get_data()
+		var gpu_palette := world_view._compositor.result_palette(c)
+		var ref := LayerMath.composite(w, c)
+		var ref_palette: PackedStringArray = ref["palette"]
+		var ref_bytes: Array = ref["bytes"]
+		var ref_det: PackedByteArray = ref["details"]
+		for t in range(0, 256 * 256, 7):
+			var x := t % 256 + 1
+			var y := t / 256 + 1
+			for j in ref_palette.size():
+				var g := gpu_palette.find(ref_palette[j])
+				var expected: int = ref_bytes[j / 4][t * 4 + j % 4]
+				var v := 0 if g < 0 else data[((g / 4 * 258 + y) * 258 + x) * 4 + g % 4]
+				if absi(v - expected) > worst:
+					worst = absi(v - expected)
+					worst_at = c
+			for q in 4:
+				var d := absi(data[((2 * 258 + y) * 258 + x) * 4 + q] - ref_det[t * 4 + q])
+				if d > worst:
+					worst = d
+					worst_at = c
+	if worst <= 2:
+		print("composite OK (écart max %d)" % worst)
+	else:
+		print("composite KO (écart max %d au bloc (%d, %d))" % [worst, worst_at.x, worst_at.y])

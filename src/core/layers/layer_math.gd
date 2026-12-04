@@ -13,9 +13,18 @@ const MAX_TYPES := ChunkData.MAX_PALETTE
 ## "bytes": Array[PackedByteArray] (2), "details": PackedByteArray (256² × 4), "dropped": the types left out,
 ## least present first}.
 static func composite(world: WorldData, c: Vector2i) -> Dictionary:
-	var layers: Array[LayerData] = []
+	var visible: Array[LayerData] = []
 	for l in world.layers:
-		if l.has_chunk(c) and world.layer_visible(l):
+		if world.layer_visible(l):
+			visible.append(l)
+	return composite_layers(visible, c)
+
+
+## Same as composite, over the given layers only (bottom to top; visibility is not checked).
+static func composite_layers(all_layers: Array[LayerData], c: Vector2i) -> Dictionary:
+	var layers: Array[LayerData] = []
+	for l in all_layers:
+		if l.has_chunk(c):
 			layers.append(l)
 	var ids := PackedStringArray([SLATE])
 	for l in layers:
