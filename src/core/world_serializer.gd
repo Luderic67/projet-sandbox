@@ -17,7 +17,7 @@ const RESERVED_NAMES := ["CON", "PRN", "AUX", "NUL",
 	"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"]
 
 
-static func save_world(world: WorldData, dir_path: String) -> Error:
+static func save_world(world: WorldData, dir_path: String, _active_layer_id := -1) -> Error:
 	var chunks_path := dir_path.path_join(CHUNKS_DIR)
 	var err := DirAccess.make_dir_recursive_absolute(chunks_path)
 	if err != OK:
@@ -25,8 +25,9 @@ static func save_world(world: WorldData, dir_path: String) -> Error:
 	var chunk_entries := []
 	var expected_files := {}
 	for c in world.unlocked_coords():
-		var chunk := world.get_chunk(c)
-		var entry := {"x": c.x, "y": c.y, "palette": Array(chunk.palette)}
+		# Interim (palier 1b, tasks 2-7): only the bottom layer is saved, in format 1. Format 2 comes with task 8.
+		var chunk := _v1_chunk(world, c)
+		var entry := {"x": c.x, "y": c.y, "palette": Array(_rename(chunk.palette, ChunkData.TRANSPARENT, GroundTypeRegistry.DEFAULT_GROUND_ID))}
 		if chunk.genere_intact:
 			entry["genere_intact"] = true # optional field, absent = false (ADR-0008)
 		chunk_entries.append(entry)
@@ -74,6 +75,7 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 	world.world_name = str(data["name"])
 	world.world_seed = str(data["seed"]).to_int() if typeof(data["seed"]) == TYPE_STRING else int(data["seed"])
 	var warned := {}
+	var terrain := LayerData.new(world, world.new_layer_id(), "Terrain")
 	for entry in data["chunks"]:
 		if typeof(entry) != TYPE_DICTIONARY or not _has_fields(entry, ["x", "y", "palette"]) \
 				or not _is_number(entry["x"]) or not _is_number(entry["y"]) or not _is_string_array(entry["palette"]):
@@ -92,9 +94,13 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 			if not registry.has(id) and not warned.has(id):
 				warned[id] = true
 				result.warnings.append(WARN_UNKNOWN_GROUND % id)
-		var chunk := ChunkData.from_images(c, palette, images[0], images[1])
+		world.add_unlocked(c)
+		var chunk := ChunkData.from_images(c, _rename(palette, GroundTypeRegistry.DEFAULT_GROUND_ID, ChunkData.TRANSPARENT), images[0], images[1])
 		chunk.genere_intact = entry.get("genere_intact", false)
-		world.add_chunk(chunk)
+		if not chunk.is_blank():
+			terrain.set_chunk(chunk)
+	world.set_stack([terrain] as Array[LayerData], [] as Array[LayerFolder])
+	result.active_layer_id = terrain.id
 	result.world = world
 	return result
 
@@ -181,3 +187,19 @@ static func _is_string_array(v: Variant) -> bool:
 		if typeof(item) != TYPE_STRING:
 			return false
 	return true
+
+
+static func _rename(palette: PackedStringArray, from: String, to: String) -> PackedStringArray:
+	var out := palette.duplicate()
+	var i := out.find(from)
+	if i >= 0:
+		out[i] = to
+	return out
+
+
+## Interim format-1 chunk: the bottom layer's chunk, or a fully transparent one.
+static func _v1_chunk(world: WorldData, c: Vector2i) -> ChunkData:
+	var chunk: ChunkData = null
+	if not world.layers.is_empty():
+		chunk = world.layers[0].get_chunk(c)
+	return chunk if chunk != null else ChunkData.create_blank(c, ChunkData.TRANSPARENT)

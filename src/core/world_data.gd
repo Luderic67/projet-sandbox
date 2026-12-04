@@ -1,11 +1,14 @@
 class_name WorldData
 extends RefCounted
-## The world: its chunks and constants (ADR-0003). Locked chunks hold no data (ADR-0008).
+## The world (ADR-0003, ADR-0013): its unlocked chunks, and its landscape layers from bottom to top,
+## grouped in optional folders. Locked chunks hold no data (ADR-0008).
 
 signal chunk_unlocked(coord: Vector2i)
 signal chunk_locked(coord: Vector2i)
-## Emitted when the ground weights or palette of an unlocked chunk changed (paint, undo, generation).
-signal chunk_ground_changed(coord: Vector2i)
+## The stack changed: layers or folders added, removed, moved, or their settings changed.
+signal layers_changed
+## A layer chunk's weights, palette or details changed (relay of LayerData.chunk_ground_changed).
+signal layer_chunk_changed(layer_id: int, coord: Vector2i)
 
 const CHUNK_SIZE := 1024
 const TEXELS_PER_CHUNK := 256
@@ -15,17 +18,25 @@ const START_UNLOCKED := 4
 
 var world_name := ""
 var world_seed := 0
-var _chunks: Dictionary = {} # Vector2i -> ChunkData
+## Bottom to top.
+var layers: Array[LayerData] = []
+var folders: Array[LayerFolder] = []
+
+var _unlocked: Dictionary = {} # Vector2i -> true
+var _next_layer_id := 1
+var _next_folder_id := 1
+var _relays: Dictionary = {} # LayerData -> Callable
 
 
-static func create_new(p_name: String, p_seed: int, ground_id: String) -> WorldData:
+## Unlocks the 4 × 4 chunks at the centre; no layer.
+static func create_new(p_name: String, p_seed: int) -> WorldData:
 	var w := WorldData.new()
 	w.world_name = p_name
 	w.world_seed = p_seed
 	var start := (MAX_CHUNKS - START_UNLOCKED) / 2
 	for y in range(start, start + START_UNLOCKED):
 		for x in range(start, start + START_UNLOCKED):
-			w.add_chunk(ChunkData.create_blank(Vector2i(x, y), ground_id))
+			w._unlocked[Vector2i(x, y)] = true
 	return w
 
 
@@ -58,41 +69,36 @@ func neighbors4(c: Vector2i) -> Array[Vector2i]:
 
 
 func is_unlocked(c: Vector2i) -> bool:
-	return _chunks.has(c)
+	return _unlocked.has(c)
 
 
 func can_unlock(c: Vector2i) -> bool:
 	return in_bounds(c) and not is_unlocked(c)
 
 
-## Unlocks a blank chunk. Returns null and does nothing when the chunk cannot be unlocked.
-func unlock_chunk(c: Vector2i, ground_id: String) -> ChunkData:
+## Returns false and does nothing when the chunk cannot be unlocked.
+func unlock_chunk(c: Vector2i) -> bool:
 	if not can_unlock(c):
-		return null
-	var chunk := ChunkData.create_blank(c, ground_id)
-	_chunks[c] = chunk
+		return false
+	_unlocked[c] = true
 	chunk_unlocked.emit(c)
-	return chunk
+	return true
 
 
 func lock_chunk(c: Vector2i) -> void:
-	if _chunks.erase(c):
+	if _unlocked.erase(c):
 		chunk_locked.emit(c)
 
 
-## Used by the loader: adds a chunk without emitting signals.
-func add_chunk(chunk: ChunkData) -> void:
-	_chunks[chunk.coord] = chunk
-
-
-func get_chunk(c: Vector2i) -> ChunkData:
-	return _chunks.get(c)
+## Used by the loader: no signal.
+func add_unlocked(c: Vector2i) -> void:
+	_unlocked[c] = true
 
 
 ## Sorted by y, then x.
 func unlocked_coords() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	out.assign(_chunks.keys())
+	out.assign(_unlocked.keys())
 	out.sort_custom(func(a: Vector2i, b: Vector2i): return a.y < b.y or (a.y == b.y and a.x < b.x))
 	return out
 
@@ -100,3 +106,101 @@ func unlocked_coords() -> Array[Vector2i]:
 func world_rect() -> Rect2:
 	var size := float(MAX_CHUNKS * CHUNK_SIZE)
 	return Rect2(0, 0, size, size)
+
+
+# --- Layers -----------------------------------------------------------------------------------------
+
+## Growing counter, never reused (also past the ids of a loaded world).
+func new_layer_id() -> int:
+	_next_layer_id += 1
+	return _next_layer_id - 1
+
+
+func new_folder_id() -> int:
+	_next_folder_id += 1
+	return _next_folder_id - 1
+
+
+## The loader keeps the counters above the ids it read.
+func reserve_ids(max_layer_id: int, max_folder_id: int) -> void:
+	_next_layer_id = maxi(_next_layer_id, max_layer_id + 1)
+	_next_folder_id = maxi(_next_folder_id, max_folder_id + 1)
+
+
+func layer_by_id(id: int) -> LayerData:
+	for l in layers:
+		if l.id == id:
+			return l
+	return null
+
+
+## -1 when absent.
+func layer_index(id: int) -> int:
+	for i in layers.size():
+		if layers[i].id == id:
+			return i
+	return -1
+
+
+func folder_by_id(id: int) -> LayerFolder:
+	for f in folders:
+		if f.id == id:
+			return f
+	return null
+
+
+## The layer and its folder are visible.
+func layer_visible(l: LayerData) -> bool:
+	if not l.visible:
+		return false
+	var f := folder_by_id(l.folder_id)
+	return f == null or f.visible
+
+
+## The layer or its folder is locked.
+func layer_locked(l: LayerData) -> bool:
+	if l.locked:
+		return true
+	var f := folder_by_id(l.folder_id)
+	return f != null and f.locked
+
+
+## Replaces the stack (layers bottom to top, folders), reconnects the chunk relays and emits layers_changed.
+func set_stack(p_layers: Array[LayerData], p_folders: Array[LayerFolder]) -> void:
+	for l in _relays:
+		if is_instance_valid(l) and l.chunk_ground_changed.is_connected(_relays[l]):
+			l.chunk_ground_changed.disconnect(_relays[l])
+	_relays.clear()
+	layers = p_layers.duplicate()
+	folders = p_folders.duplicate()
+	for l in layers:
+		var relay := _relay.bind(l.id)
+		l.chunk_ground_changed.connect(relay)
+		_relays[l] = relay
+	layers_changed.emit()
+
+
+## "Calque N" with the smallest free N >= 1.
+func default_layer_name() -> String:
+	var names := {}
+	for l in layers:
+		names[l.name] = true
+	return _first_free("Calque %d", names)
+
+
+func default_folder_name() -> String:
+	var names := {}
+	for f in folders:
+		names[f.name] = true
+	return _first_free("Dossier %d", names)
+
+
+static func _first_free(pattern: String, taken: Dictionary) -> String:
+	var n := 1
+	while taken.has(pattern % n):
+		n += 1
+	return pattern % n
+
+
+func _relay(c: Vector2i, layer_id: int) -> void:
+	layer_chunk_changed.emit(layer_id, c)

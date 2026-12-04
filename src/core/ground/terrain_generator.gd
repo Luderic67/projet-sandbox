@@ -99,7 +99,7 @@ var _band_noise: FastNoiseLite
 ## Base of the chunk with its seam bands, according to its 4 neighbours as they are now (ADR-0008):
 ## locked or blank neighbour → fade to vierge; intact generated neighbour → nothing;
 ## other neighbour → fade to its real edge row. Returns {"palette": PackedStringArray, "bytes": Array[PackedByteArray]}.
-func banded_bytes(world: WorldData, c: Vector2i) -> Dictionary:
+func banded_bytes(layer: LayerData, c: Vector2i) -> Dictionary:
 	var n := WorldData.TEXELS_PER_CHUNK
 	var base := base_chunk(c)
 	var palette := base.palette.duplicate()
@@ -110,7 +110,7 @@ func banded_bytes(world: WorldData, c: Vector2i) -> Dictionary:
 	var side_info := []
 	for s in 4:
 		var nc: Vector2i = c + dirs[s]
-		var nchunk := world.get_chunk(nc) if world.in_bounds(nc) else null
+		var nchunk := layer.get_chunk(nc) if layer.in_bounds(nc) else null
 		if nchunk == null or nchunk.is_blank():
 			_add_id(palette, VIERGE)
 			side_info.append({"side": s, "chunk": null})

@@ -2,6 +2,7 @@ class_name TestCase
 extends RefCounted
 ## Base class for headless tests. Methods named `test_*` are run by tests/run_tests.gd.
 
+var _worlds: Array[WorldData] = []
 var failures: PackedStringArray = []
 var _tmp_dir := ""
 
@@ -35,6 +36,15 @@ func assert_not_null(v, msg := "") -> void:
 
 func fail(msg: String) -> void:
 	_fail(msg, "")
+
+
+## A new world (4 × 4 chunks unlocked at the centre) with one empty layer "A" on its stack (ADR-0013).
+func layer_world() -> LayerData:
+	var w := WorldData.create_new("m", 1)
+	var l := LayerData.new(w, w.new_layer_id(), "A")
+	w.set_stack([l] as Array[LayerData], [] as Array[LayerFolder])
+	_worlds.append(w) # a layer only holds a weak reference to its world
+	return l
 
 
 ## A unique temporary directory under user://test_tmp, created on demand and removed after the test.

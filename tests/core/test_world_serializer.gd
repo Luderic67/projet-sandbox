@@ -15,9 +15,10 @@ func _write(path: String, text: String) -> void:
 
 
 func test_aller_retour_identique():
-	var w := WorldData.create_new("Brumeval", 9007199254740993, "herbe")
-	w.unlock_chunk(Vector2i(0, 0), "terre")
-	w.get_chunk(Vector2i(6, 6)).ground[0].set_pixel(17, 33, Color(0.25, 0.75, 0, 0))
+	var w := _filled("Brumeval", 9007199254740993, "herbe")
+	w.unlock_chunk(Vector2i(0, 0))
+	w.layers[0].set_chunk(ChunkData.create_blank(Vector2i(0, 0), "terre"))
+	w.layers[0].get_chunk(Vector2i(6, 6)).ground[0].set_pixel(17, 33, Color(0.25, 0.75, 0, 0))
 	var dir := tmp_dir().path_join("brumeval")
 	assert_eq(WorldSerializer.save_world(w, dir), OK)
 	var r := WorldSerializer.load_world(dir, reg)
@@ -26,11 +27,11 @@ func test_aller_retour_identique():
 	assert_eq(r.world.world_seed, 9007199254740993)
 	assert_eq(r.world.unlocked_coords(), w.unlocked_coords())
 	for c in w.unlocked_coords():
-		assert_true(r.world.get_chunk(c).is_equal(w.get_chunk(c)), "bloc %s" % c)
+		assert_true(r.world.layers[0].get_chunk(c).is_equal(w.layers[0].get_chunk(c)), "bloc %s" % c)
 
 
 func test_le_json_est_lisible_et_contient_la_version():
-	var w := WorldData.create_new("Brumeval", 12345, "herbe")
+	var w := _filled("Brumeval", 12345, "herbe")
 	var dir := tmp_dir().path_join("lisible")
 	WorldSerializer.save_world(w, dir)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
@@ -43,8 +44,8 @@ func test_le_json_est_lisible_et_contient_la_version():
 
 
 func test_resauvegarde_apres_verrouillage_supprime_le_bloc():
-	var w := WorldData.create_new("m", 1, "herbe")
-	w.unlock_chunk(Vector2i(0, 0), "herbe")
+	var w := _filled("m", 1, "herbe")
+	w.unlock_chunk(Vector2i(0, 0))
 	var dir := tmp_dir().path_join("m")
 	WorldSerializer.save_world(w, dir)
 	w.lock_chunk(Vector2i(0, 0))
@@ -71,7 +72,7 @@ func test_dossier_sans_world_json():
 
 
 func test_version_future_refusee():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := _filled("m", 1, "herbe")
 	var dir := tmp_dir().path_join("futur")
 	WorldSerializer.save_world(w, dir)
 	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"format_version": 1', '"format_version": 99')
@@ -82,7 +83,7 @@ func test_version_future_refusee():
 
 
 func test_png_manquant():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := _filled("m", 1, "herbe")
 	var dir := tmp_dir().path_join("trou")
 	WorldSerializer.save_world(w, dir)
 	DirAccess.remove_absolute(dir.path_join("chunks/6_6_ground1.png"))
@@ -92,7 +93,7 @@ func test_png_manquant():
 
 
 func test_png_de_mauvaise_taille():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := _filled("m", 1, "herbe")
 	var dir := tmp_dir().path_join("taille")
 	WorldSerializer.save_world(w, dir)
 	Image.create_empty(16, 16, false, Image.FORMAT_RGBA8).save_png(dir.path_join("chunks/7_6_ground0.png"))
@@ -102,13 +103,13 @@ func test_png_de_mauvaise_taille():
 
 
 func test_type_de_sol_inconnu_conserve_avec_avertissement():
-	var w := WorldData.create_new("m", 1, "lave")
+	var w := _filled("m", 1, "lave")
 	var dir := tmp_dir().path_join("lave")
 	WorldSerializer.save_world(w, dir)
 	var r := WorldSerializer.load_world(dir, reg)
 	assert_eq(r.error, "")
 	assert_eq(r.warnings, PackedStringArray(["Type de sol inconnu : lave"]))
-	assert_eq(r.world.get_chunk(Vector2i(6, 6)).palette, PackedStringArray(["lave"]))
+	assert_eq(r.world.layers[0].get_chunk(Vector2i(6, 6)).palette, PackedStringArray(["lave"]))
 
 
 func test_noms_de_dossier():
@@ -121,8 +122,8 @@ func test_noms_de_dossier():
 
 func test_liste_des_mondes():
 	var root := tmp_dir()
-	WorldSerializer.save_world(WorldData.create_new("b", 1, "herbe"), root.path_join("b"))
-	WorldSerializer.save_world(WorldData.create_new("a", 1, "herbe"), root.path_join("a"))
+	WorldSerializer.save_world(_filled("b", 1, "herbe"), root.path_join("b"))
+	WorldSerializer.save_world(_filled("a", 1, "herbe"), root.path_join("a"))
 	DirAccess.make_dir_recursive_absolute(root.path_join("vide"))
 	assert_eq(WorldSerializer.list_worlds(root), PackedStringArray(["a", "b"]))
 	assert_eq(WorldSerializer.list_worlds(root.path_join("absent")), PackedStringArray())
@@ -140,12 +141,12 @@ func test_noms_reserves_et_trop_longs():
 	assert_eq(WorldSerializer.sanitize_dir_name("Console"), "Console")
 	assert_eq(WorldSerializer.sanitize_dir_name("a".repeat(300)).length(), WorldSerializer.MAX_DIR_NAME_LENGTH)
 	var dir := tmp_dir().path_join(WorldSerializer.sanitize_dir_name("Nul"))
-	assert_eq(WorldSerializer.save_world(WorldData.create_new("Nul", 1, "herbe"), dir), OK)
+	assert_eq(WorldSerializer.save_world(_filled("Nul", 1, "herbe"), dir), OK)
 
 
 func _load_with_json(text: String) -> WorldLoadResult:
 	var dir := tmp_dir().path_join("m")
-	WorldSerializer.save_world(WorldData.create_new("m", 1, "herbe"), dir)
+	WorldSerializer.save_world(_filled("m", 1, "herbe"), dir)
 	_write(dir.path_join("world.json"), text)
 	return WorldSerializer.load_world(dir, reg)
 
@@ -164,25 +165,36 @@ func test_valeurs_de_mauvais_type_refusees():
 
 
 func test_genere_intact_aller_retour_et_absent():
-	var w := WorldData.create_new("m", 1, "vierge")
-	w.get_chunk(Vector2i(6, 6)).genere_intact = true
+	var w := _filled("m", 1, "herbe")
+	w.layers[0].get_chunk(Vector2i(6, 6)).genere_intact = true
 	var dir := tmp_dir().path_join("m")
 	WorldSerializer.save_world(w, dir)
 	var r := WorldSerializer.load_world(dir, reg)
-	assert_true(r.world.get_chunk(Vector2i(6, 6)).genere_intact)
-	assert_false(r.world.get_chunk(Vector2i(7, 6)).genere_intact)
+	assert_true(r.world.layers[0].get_chunk(Vector2i(6, 6)).genere_intact)
+	assert_false(r.world.layers[0].get_chunk(Vector2i(7, 6)).genere_intact)
 	assert_false(FileAccess.get_file_as_string(dir.path_join("world.json")).contains('"genere_intact": false'))
 
 
 func test_sauvegarde_palier_0_se_charge():
 	var dir := tmp_dir().path_join("old")
-	WorldSerializer.save_world(WorldData.create_new("old", 1, "herbe"), dir)
+	WorldSerializer.save_world(_filled("old", 1, "herbe"), dir)
 	var r := WorldSerializer.load_world(dir, reg)
 	assert_eq(r.error, "")
 	assert_eq(r.warnings.size(), 0)
-	assert_false(r.world.get_chunk(Vector2i(6, 6)).genere_intact)
+	assert_false(r.world.layers[0].get_chunk(Vector2i(6, 6)).genere_intact)
 
 
 func test_genere_intact_non_booleen_refuse():
 	var r := _load_with_json('{"format_version": 1, "name": "m", "seed": "1", "chunks": [{"x": 6, "y": 6, "palette": ["herbe"], "genere_intact": "oui"}]}')
 	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+
+
+## Interim (palier 1b, until the format-2 tests of task 8): a world whose layer "Terrain" fills every
+## unlocked chunk with one ground type.
+func _filled(p_name: String, p_seed: int, ground: String) -> WorldData:
+	var w := WorldData.create_new(p_name, p_seed)
+	var l := LayerData.new(w, w.new_layer_id(), "Terrain")
+	for c in w.unlocked_coords():
+		l.set_chunk(ChunkData.create_blank(c, ground))
+	w.set_stack([l] as Array[LayerData], [] as Array[LayerFolder])
+	return w

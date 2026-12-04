@@ -2,20 +2,19 @@ extends TestCase
 
 
 func test_annuler_et_retablir_un_deblocage():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := WorldData.create_new("m", 1)
 	var h := CommandHistory.new()
-	h.execute(UnlockChunkCommand.new(w, Vector2i(0, 0), "herbe"))
+	h.execute(UnlockChunkCommand.new(w, Vector2i(0, 0)))
 	assert_true(w.is_unlocked(Vector2i(0, 0)))
 	assert_true(h.undo())
 	assert_false(w.is_unlocked(Vector2i(0, 0)))
 	assert_true(h.redo())
 	assert_true(w.is_unlocked(Vector2i(0, 0)))
-	assert_true(w.get_chunk(Vector2i(0, 0)).is_equal(ChunkData.create_blank(Vector2i(0, 0), "herbe")))
 
 
 func test_libelle_de_la_commande():
-	var w := WorldData.create_new("m", 1, "herbe")
-	assert_eq(UnlockChunkCommand.new(w, Vector2i(2, 3), "herbe").label(), "Débloquer le bloc (2, 3)")
+	var w := WorldData.create_new("m", 1)
+	assert_eq(UnlockChunkCommand.new(w, Vector2i(2, 3)).label(), "Débloquer le bloc (2, 3)")
 
 
 func test_piles_vides():
@@ -27,23 +26,23 @@ func test_piles_vides():
 
 
 func test_nouvelle_commande_vide_retablir():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := WorldData.create_new("m", 1)
 	var h := CommandHistory.new()
-	h.execute(UnlockChunkCommand.new(w, Vector2i(0, 0), "herbe"))
+	h.execute(UnlockChunkCommand.new(w, Vector2i(0, 0)))
 	h.undo()
 	assert_true(h.can_redo())
-	h.execute(UnlockChunkCommand.new(w, Vector2i(1, 0), "herbe"))
+	h.execute(UnlockChunkCommand.new(w, Vector2i(1, 0)))
 	assert_false(h.can_redo())
 
 
 func test_au_moins_50_etapes_et_limite_a_100():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := WorldData.create_new("m", 1)
 	var h := CommandHistory.new()
 	var n := 0
 	for y in 16:
 		for x in 16:
 			if w.can_unlock(Vector2i(x, y)) and n < 120:
-				h.execute(UnlockChunkCommand.new(w, Vector2i(x, y), "herbe"))
+				h.execute(UnlockChunkCommand.new(w, Vector2i(x, y)))
 				n += 1
 	var undone := 0
 	while h.undo():
@@ -53,11 +52,11 @@ func test_au_moins_50_etapes_et_limite_a_100():
 
 
 func test_changed_est_emis():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := WorldData.create_new("m", 1)
 	var h := CommandHistory.new()
 	var count := [0]
 	h.changed.connect(func(): count[0] += 1)
-	h.execute(UnlockChunkCommand.new(w, Vector2i(0, 0), "herbe"))
+	h.execute(UnlockChunkCommand.new(w, Vector2i(0, 0)))
 	h.undo()
 	h.redo()
 	h.undo()
@@ -66,10 +65,10 @@ func test_changed_est_emis():
 
 
 func test_clear_vide_les_deux_piles():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := WorldData.create_new("m", 1)
 	var h := CommandHistory.new()
-	h.execute(UnlockChunkCommand.new(w, Vector2i(0, 0), "herbe"))
-	h.execute(UnlockChunkCommand.new(w, Vector2i(1, 0), "herbe"))
+	h.execute(UnlockChunkCommand.new(w, Vector2i(0, 0)))
+	h.execute(UnlockChunkCommand.new(w, Vector2i(1, 0)))
 	h.undo()
 	h.clear()
 	assert_false(h.can_undo())
@@ -77,11 +76,11 @@ func test_clear_vide_les_deux_piles():
 
 
 func test_tout_debloquer_sannule_dun_coup():
-	var w := WorldData.create_new("m", 1, "herbe")
+	var w := WorldData.create_new("m", 1)
 	var h := CommandHistory.new()
-	h.execute(UnlockAllCommand.new(w, "herbe"))
+	h.execute(UnlockAllCommand.new(w))
 	assert_eq(w.unlocked_coords().size(), 256)
-	assert_eq(UnlockAllCommand.new(w, "herbe").label(), "Débloquer tous les blocs")
+	assert_eq(UnlockAllCommand.new(w).label(), "Débloquer tous les blocs")
 	assert_true(h.undo())
 	assert_eq(w.unlocked_coords().size(), 16)
 	assert_false(h.can_undo())

@@ -5,6 +5,8 @@ extends RefCounted
 var world: WorldData = null
 var error := ""
 var warnings: PackedStringArray = []
+## The layer active when the world was saved (-1: none).
+var active_layer_id := -1
 
 
 static func failed(message: String) -> WorldLoadResult:

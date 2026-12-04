@@ -86,24 +86,27 @@ func test_nouveau_monde_evite_un_dossier_existant_sans_world_json():
 	assert_eq(s.dir_name, "Brumeval 2")
 
 
-func test_blocs_de_depart_et_debloques_sont_vierges():
+func test_nouveau_monde_sans_calque_et_deblocage_sans_sol():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1")
-	assert_eq(s.world.get_chunk(Vector2i(6, 6)).palette, PackedStringArray(["vierge"]))
+	assert_eq(s.world.layers.size(), 0)
+	assert_eq(s.active_layer_id, -1)
 	s.unlock_at(Vector2(0, 0))
-	assert_eq(s.world.get_chunk(Vector2i(0, 0)).palette, PackedStringArray(["vierge"]))
+	assert_true(s.world.is_unlocked(Vector2i(0, 0)))
+	assert_eq(s.world.layers.size(), 0)
+
 
 
 func test_generer_a_une_position_et_annuler():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "42")
 	assert_true(s.generate_at(Vector2(2 * 1024 + 10, 2 * 1024 + 10)))
-	assert_true(s.world.get_chunk(Vector2i(2, 2)).genere_intact)
+	assert_true(s.active_layer().get_chunk(Vector2i(2, 2)).genere_intact)
 	assert_eq(s.history._undo[-1].label(), "Générer le bloc (2, 2)")
 	assert_true(s.undo())
 	assert_false(s.world.is_unlocked(Vector2i(2, 2)))
 	assert_true(s.redo())
-	assert_true(s.world.get_chunk(Vector2i(2, 2)).genere_intact)
+	assert_true(s.active_layer().get_chunk(Vector2i(2, 2)).genere_intact)
 	assert_false(s.generate_at(Vector2(-10, 10)))
 
 
@@ -112,7 +115,7 @@ func test_mode_genere_au_deblocage():
 	s.new_world("m", "42")
 	s.unlock_mode = WorldSession.UnlockMode.GENERE
 	s.unlock_at(Vector2(10, 10))
-	assert_true(s.world.get_chunk(Vector2i(0, 0)).genere_intact)
+	assert_true(s.active_layer().get_chunk(Vector2i(0, 0)).genere_intact)
 
 
 func test_deblocage_vierge_a_cote_dun_genere_rafraichit_sa_bande():
@@ -120,7 +123,7 @@ func test_deblocage_vierge_a_cote_dun_genere_rafraichit_sa_bande():
 	s.new_world("m", "42")
 	s.generate_at(Vector2(5 * 1024 + 10, 6 * 1024 + 10)) # (5,6), next to blank (6,6)
 	s.unlock_at(Vector2(4 * 1024 + 10, 6 * 1024 + 10)) # blank (4,6): band stays toward slate
-	var c := s.world.get_chunk(Vector2i(5, 6))
+	var c := s.active_layer().get_chunk(Vector2i(5, 6))
 	assert_eq(c.weights_at(0, 128)[c.slot_of("vierge")], 1.0)
 	assert_true(s.undo())
 	assert_false(s.world.is_unlocked(Vector2i(4, 6)))
@@ -135,10 +138,10 @@ func test_trait_complet_et_annulation():
 	s.process_stroke()
 	s.end_stroke()
 	assert_false(s.is_busy())
-	assert_false(s.world.get_chunk(Vector2i(6, 6)).is_blank())
+	assert_false(s.active_layer().get_chunk(Vector2i(6, 6)).is_blank())
 	assert_eq(s.history._undo[-1].label(), "Peindre (herbe)")
 	assert_true(s.undo())
-	assert_true(s.world.get_chunk(Vector2i(6, 6)).is_blank())
+	assert_eq(s.world.layers.size(), 0) # the implicit "Calque 1" is undone with the stroke
 
 
 func test_occupe_pendant_un_remplissage():
@@ -153,7 +156,7 @@ func test_occupe_pendant_un_remplissage():
 	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
 	s.cancel_fill()
 	assert_false(s.is_busy())
-	assert_true(s.world.get_chunk(Vector2i(6, 6)).is_blank())
+	assert_eq(s.world.layers.size(), 0) # the implicit layer creation is cancelled too
 	assert_false(s.history.can_undo())
 
 
@@ -166,14 +169,17 @@ func test_remplissage_complet_une_etape():
 	assert_false(s.is_busy())
 	assert_eq(s.fill_progress(), 1.0)
 	assert_eq(s.history._undo[-1].label(), "Remplir (sable)")
-	assert_eq(s.world.get_chunk(Vector2i(9, 9)).palette, PackedStringArray(["sable"]))
+	assert_eq(s.active_layer().get_chunk(Vector2i(9, 9)).palette, PackedStringArray(["sable"]))
 
 
 func test_notice_palette_pleine():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1")
+	var l := LayerData.new(s.world, s.world.new_layer_id(), "A")
+	s.world.set_stack([l] as Array[LayerData], [] as Array[LayerFolder])
+	s.set_active_layer(l.id)
 	for id in ["a", "b", "c", "d", "e", "f", "g"]:
-		s.world.get_chunk(Vector2i(6, 6)).ensure_slot(id)
+		l.ensure_chunk(Vector2i(6, 6)).ensure_slot(id)
 	var got := []
 	s.notice.connect(func(t): got.append(t))
 	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
@@ -181,3 +187,42 @@ func test_notice_palette_pleine():
 	s.stroke_to(Vector2(6700, 6600))
 	s.end_stroke()
 	assert_eq(got, [WorldSession.MSG_PALETTE_FULL])
+
+
+func _session() -> WorldSession:
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	return s
+
+
+func test_premier_trait_cree_calque_1_et_sannule_en_une_fois():
+	var s := _session()
+	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.stroke_to(Vector2(6600, 6600))
+	s.end_stroke()
+	assert_eq(s.world.layers.size(), 1)
+	assert_eq(s.world.layers[0].name, "Calque 1")
+	assert_eq(s.active_layer_id, s.world.layers[0].id)
+	assert_true(s.undo())
+	assert_eq(s.world.layers.size(), 0)
+	assert_eq(s.active_layer_id, -1)
+	assert_false(s.history.can_undo())
+	assert_true(s.redo())
+	assert_eq(s.active_layer().name, "Calque 1")
+
+
+func test_calque_cache_ou_verrouille_refuse_avec_message():
+	var s := _session()
+	var notices := []
+	s.notice.connect(func(t): notices.append(t))
+	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.end_stroke()
+	s.active_layer().visible = false
+	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	assert_false(s.is_busy())
+	s.active_layer().visible = true
+	s.active_layer().locked = true
+	s.start_fill(Vector2(6600, 6600), "terre", 0.5)
+	assert_false(s.is_busy())
+	assert_false(s.generate_at(Vector2(6600, 6600)))
+	assert_eq(notices, ["Ce calque est caché.", "Ce calque est verrouillé.", "Ce calque est verrouillé."])

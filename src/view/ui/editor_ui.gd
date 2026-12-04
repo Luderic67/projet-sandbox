@@ -380,7 +380,7 @@ func _begin_stroke(pos: Vector2) -> void:
 	if _tool == Tool.PAINT:
 		id = _selected_ground()
 	elif _tool == Tool.ERASE:
-		id = GroundTypeRegistry.DEFAULT_GROUND_ID
+		id = ChunkData.TRANSPARENT
 	_session.begin_stroke(mode, id, _size_slider.value, _hardness_slider.value / 100.0, _strength_slider.value / 100.0)
 	if _session.is_busy():
 		_stroking = true
@@ -461,7 +461,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_: return
 			get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_F9 and OS.is_debug_build():
-			_session.execute(UnlockAllCommand.new(_session.world, GroundTypeRegistry.DEFAULT_GROUND_ID))
+			_session.execute(UnlockAllCommand.new(_session.world))
 			get_viewport().set_input_as_handled()
 
 

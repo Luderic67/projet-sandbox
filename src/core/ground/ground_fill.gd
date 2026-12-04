@@ -8,7 +8,7 @@ const N := WorldData.TEXELS_PER_CHUNK
 const W := WorldData.MAX_CHUNKS
 
 var _canvas: GroundCanvas
-var _world: WorldData
+var _layer: LayerData
 var _ground_id: String
 var _threshold_byte: float
 var _dominant := ""
@@ -28,7 +28,7 @@ var _work: Array[int] = [] # chunk indices with pending texels
 
 func _init(canvas: GroundCanvas, start_world_pos: Vector2, ground_id: String, threshold: float) -> void:
 	_canvas = canvas
-	_world = canvas.world()
+	_layer = canvas.layer()
 	_ground_id = ground_id
 	_threshold_byte = clampf(threshold, 0.0, 1.0) * 255.0
 	var count := W * W
@@ -42,10 +42,11 @@ func _init(canvas: GroundCanvas, start_world_pos: Vector2, ground_id: String, th
 	_dead.resize(count)
 	var tex := Vector2i((start_world_pos / WorldData.TEXEL_SIZE).floor())
 	var c := Vector2i(floori(float(tex.x) / N), floori(float(tex.y) / N))
-	var chunk := _world.get_chunk(c) if _world.in_bounds(c) else null
-	if chunk == null:
+	# An absent layer chunk is created 100 % transparent (removed again by finish if left empty).
+	if not _layer.in_bounds(c) or _canvas.bytes_for(c).is_empty():
 		_done = true
 		return
+	var chunk := _layer.get_chunk(c)
 	var w := chunk.weights_at(tex.x - c.x * N, tex.y - c.y * N)
 	var best := 0
 	for s in chunk.palette.size():
@@ -224,8 +225,8 @@ func _count_reachable(c: Vector2i) -> int:
 	var stack: Array[Vector2i] = [c]
 	while not stack.is_empty():
 		var cur: Vector2i = stack.pop_back()
-		for nc in _world.neighbors4(cur):
-			if not seen.has(nc) and _world.is_unlocked(nc):
+		for nc in _layer.neighbors4(cur):
+			if not seen.has(nc) and _layer.is_unlocked(nc):
 				seen[nc] = true
 				stack.append(nc)
 	return seen.size()

@@ -1,20 +1,18 @@
 class_name UnlockChunkCommand
 extends EditCommand
-## Unlocks a blank chunk; undo locks it again (ADR-0008).
+## Unlocks a chunk; undo locks it again (ADR-0008). Layers are not touched (ADR-0013).
 
 var _world: WorldData
 var _coord: Vector2i
-var _ground_id: String
 
 
-func _init(world: WorldData, coord: Vector2i, ground_id: String) -> void:
+func _init(world: WorldData, coord: Vector2i) -> void:
 	_world = world
 	_coord = coord
-	_ground_id = ground_id
 
 
 func apply() -> void:
-	_world.unlock_chunk(_coord, _ground_id)
+	_world.unlock_chunk(_coord)
 
 
 func revert() -> void:

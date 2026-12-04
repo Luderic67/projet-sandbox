@@ -117,7 +117,7 @@ func _handle_screenshot_arg() -> void:
 		get_tree().quit()
 		return
 	if "--unlock-all" in args:
-		session.execute(UnlockAllCommand.new(session.world, GroundTypeRegistry.DEFAULT_GROUND_ID))
+		session.execute(UnlockAllCommand.new(session.world))
 		camera.frame_rect(session.world.world_rect())
 	if OS.is_debug_build() and "--demo-paint" in args:
 		_demo_paint()

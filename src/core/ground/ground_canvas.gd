@@ -9,7 +9,7 @@ signal palette_full
 var refused: Dictionary = {} # Vector2i -> true: chunks skipped for this operation (palette full)
 var touched: Array[Vector2i] = []
 
-var _world: WorldData
+var _layer: LayerData
 var _label: String
 var _bytes: Dictionary = {} # Vector2i -> Array (2 PackedByteArray being edited)
 var _before: Dictionary = {} # Vector2i -> {"bytes", "palette", "genere_intact"}
@@ -26,23 +26,26 @@ var _generated: Dictionary = {} # Vector2i -> true: written by write_generated o
 var _state_changed: Dictionary = {} # Vector2i -> sides mask (see _edge_mask)
 
 
-func _init(world: WorldData, p_label: String) -> void:
-	_world = world
+func _init(layer: LayerData, p_label: String) -> void:
+	_layer = layer
 	_label = p_label
 
 
-func world() -> WorldData:
-	return _world
+func layer() -> LayerData:
+	return _layer
 
 
-## The 2 byte arrays of a chunk for this operation, or [] when it is locked.
+## The 2 byte arrays of a chunk for this operation, or [] when it is locked. A chunk absent from the layer
+## is created 100 % transparent (ADR-0013); finish() removes it again if it ends empty.
 func bytes_for(c: Vector2i) -> Array:
 	if _bytes.has(c):
 		return _bytes[c]
-	var chunk := _world.get_chunk(c)
+	var existed := _layer.has_chunk(c)
+	var chunk := _layer.ensure_chunk(c)
 	if chunk == null:
 		return []
-	_before[c] = {"bytes": chunk.read_bytes(), "palette": chunk.palette.duplicate(), "genere_intact": chunk.genere_intact}
+	_before[c] = {"bytes": chunk.read_bytes(), "palette": chunk.palette.duplicate(), "genere_intact": chunk.genere_intact,
+		"existed": existed}
 	_bytes[c] = chunk.read_bytes()
 	touched.append(c)
 	return _bytes[c]
@@ -53,7 +56,7 @@ func bytes_for(c: Vector2i) -> Array:
 func ensure_slot(c: Vector2i, id: String) -> int:
 	if bytes_for(c).is_empty():
 		return -1
-	var s := _world.get_chunk(c).ensure_slot(id)
+	var s := _layer.get_chunk(c).ensure_slot(id)
 	if s < 0:
 		refused[c] = true
 		if not _palette_full_sent:
@@ -62,10 +65,12 @@ func ensure_slot(c: Vector2i, id: String) -> int:
 	return s
 
 
-## Current palette of a chunk of this operation (empty when locked).
+## Current palette of a chunk of this operation (empty when locked; an absent chunk is fully transparent).
 func palette_of(c: Vector2i) -> PackedStringArray:
-	var chunk := _world.get_chunk(c)
-	return chunk.palette if chunk != null else PackedStringArray()
+	var chunk := _layer.get_chunk(c)
+	if chunk != null:
+		return chunk.palette
+	return PackedStringArray([ChunkData.TRANSPARENT]) if _layer.is_unlocked(c) else PackedStringArray()
 
 
 func palette_size(c: Vector2i) -> int:
@@ -100,10 +105,10 @@ func _write_banded(c: Vector2i) -> void:
 	var b := bytes_for(c)
 	if b.is_empty():
 		return
-	var res := _generator.banded_bytes(_world, c)
+	var res := _generator.banded_bytes(_layer, c)
 	b[0] = res["bytes"][0]
 	b[1] = res["bytes"][1]
-	var chunk := _world.get_chunk(c)
+	var chunk := _layer.get_chunk(c)
 	chunk.palette = res["palette"]
 	chunk.genere_intact = true
 	_generated[c] = true
@@ -114,8 +119,8 @@ func _write_banded(c: Vector2i) -> void:
 ## Pushes this frame's changes to the chunks.
 func flush() -> void:
 	for c in _dirty_frame:
-		_world.get_chunk(c).write_bytes(_bytes[c])
-		_world.chunk_ground_changed.emit(c)
+		_layer.get_chunk(c).write_bytes(_bytes[c])
+		_layer.chunk_ground_changed.emit(c)
 	_dirty_frame.clear()
 
 
@@ -126,7 +131,7 @@ func finish() -> GroundEditCommand:
 	# their bands only when this chunk stops being intact or its edge rows changed (ADR-0008).
 	for c in touched:
 		if _dirty_rect.has(c) and not _generated.has(c):
-			var chunk := _world.get_chunk(c)
+			var chunk := _layer.get_chunk(c)
 			var mask := _edge_mask(_dirty_rect[c])
 			if chunk.genere_intact:
 				mask = ALL_SIDES
@@ -138,24 +143,34 @@ func finish() -> GroundEditCommand:
 	var before: Array[ChunkSnapshot] = []
 	var after: Array[ChunkSnapshot] = []
 	for c in touched:
-		var chunk := _world.get_chunk(c)
+		var chunk := _layer.get_chunk(c)
 		var b: Dictionary = _before[c]
 		var palette_before_cleanup := chunk.palette.duplicate()
 		chunk.free_unused_slots(_neighbor_edge_types(c))
-		var rect: Rect2i = _dirty_rect.get(c, Rect2i())
-		if not _is_prefix(chunk.palette, palette_before_cleanup):
-			rect = _full_rect() # channels were packed: the whole chunk changed
-		if not rect.has_area() and chunk.palette == b["palette"] and chunk.genere_intact == b["genere_intact"]:
+		var existed: bool = b["existed"]
+		var remains := not _is_empty(c)
+		if not remains:
+			_layer.remove_chunk(c) # an empty layer chunk is not stored (ADR-0013)
+		if not existed and not remains:
 			continue
-		var old := ChunkData.from_images(c, b["palette"], _image_from(b["bytes"][0]), _image_from(b["bytes"][1]))
-		old.genere_intact = b["genere_intact"]
-		before.append(ChunkSnapshot.capture(old, rect))
-		after.append(ChunkSnapshot.capture(chunk, rect))
-		if chunk.palette != palette_before_cleanup or chunk.palette != b["palette"]:
-			_world.chunk_ground_changed.emit(c)
+		var rect: Rect2i = _dirty_rect.get(c, Rect2i())
+		if not _is_prefix(chunk.palette, palette_before_cleanup) or not existed or not remains:
+			rect = _full_rect() # channels were packed, or the chunk appears or disappears: the whole chunk changed
+		if existed and remains and not rect.has_area() and chunk.palette == b["palette"] \
+				and chunk.genere_intact == b["genere_intact"]:
+			continue
+		if existed:
+			var old := ChunkData.from_images(c, b["palette"], _image_from(b["bytes"][0]), _image_from(b["bytes"][1]))
+			old.genere_intact = b["genere_intact"]
+			before.append(ChunkSnapshot.capture(old, rect))
+		else:
+			before.append(ChunkSnapshot.capture_absent(c))
+		after.append(ChunkSnapshot.capture(chunk, rect) if remains else ChunkSnapshot.capture_absent(c))
+		if not remains or chunk.palette != palette_before_cleanup or chunk.palette != b["palette"]:
+			_layer.chunk_ground_changed.emit(c)
 	if after.is_empty():
 		return null
-	return GroundEditCommand.new(_world, _label, before, after)
+	return GroundEditCommand.new(_layer, _label, before, after)
 
 
 func _refresh_intact_neighbors() -> void:
@@ -168,7 +183,7 @@ func _refresh_intact_neighbors() -> void:
 			if not (mask & (1 << side)):
 				continue
 			var nc: Vector2i = c + SIDE_DIRS[side]
-			var chunk := _world.get_chunk(nc)
+			var chunk := _layer.get_chunk(nc)
 			if chunk == null or not chunk.genere_intact or _generated.has(nc) or todo.has(nc):
 				continue
 			if _dirty_rect.has(nc):
@@ -185,11 +200,14 @@ func _share_edge_types() -> void:
 	for c in touched.duplicate():
 		if not _dirty_rect.has(c) or _edge_mask(_dirty_rect[c]) == 0:
 			continue
-		var chunk := _world.get_chunk(c)
+		var chunk := _layer.get_chunk(c)
 		for d in NEIGHBOR_DIRS:
-			var nchunk := _world.get_chunk(c + d)
+			var nchunk := _layer.get_chunk(c + d)
 			if nchunk == null:
-				continue
+				if not _layer.in_bounds(c + d) or not _layer.is_unlocked(c + d) or chunk.edge_types(d).is_empty():
+					continue
+				bytes_for(c + d) # absent on this layer: created transparent to carry the slot
+				nchunk = _layer.get_chunk(c + d)
 			for id in chunk.edge_types(d):
 				if nchunk.slot_of(id) < 0 and nchunk.palette.size() < ChunkData.MAX_PALETTE:
 					bytes_for(c + d) # keeps its previous state for undo
@@ -200,7 +218,7 @@ func _share_edge_types() -> void:
 func _neighbor_edge_types(c: Vector2i) -> PackedStringArray:
 	var out := PackedStringArray()
 	for d in NEIGHBOR_DIRS:
-		var nchunk := _world.get_chunk(c + d)
+		var nchunk := _layer.get_chunk(c + d)
 		if nchunk == null:
 			continue
 		for id in nchunk.edge_types(-d):
@@ -223,15 +241,26 @@ static func _edge_mask(r: Rect2i) -> int:
 ## Cancels the operation: every touched chunk gets back its exact previous state.
 func abort() -> void:
 	for c in touched:
-		var chunk := _world.get_chunk(c)
+		var chunk := _layer.get_chunk(c)
 		if chunk == null:
 			continue
 		var b: Dictionary = _before[c]
+		if not b["existed"]:
+			_layer.remove_chunk(c)
+			_layer.chunk_ground_changed.emit(c)
+			continue
 		chunk.write_bytes(b["bytes"])
 		chunk.palette = b["palette"].duplicate()
 		chunk.genere_intact = b["genere_intact"]
-		_world.chunk_ground_changed.emit(c)
+		_layer.chunk_ground_changed.emit(c)
 	_dirty_frame.clear()
+
+
+## The layer chunk holds nothing: only the transparent slot (after cleanup; a zero-weight slot kept for a
+## neighbour's edge counts, ADR-0012) and no details.
+func _is_empty(c: Vector2i) -> bool:
+	var chunk := _layer.get_chunk(c)
+	return chunk.palette == PackedStringArray([ChunkData.TRANSPARENT]) and _layer.get_details(c) == null
 
 
 static func _is_prefix(short: PackedStringArray, long: PackedStringArray) -> bool:

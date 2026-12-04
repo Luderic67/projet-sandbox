@@ -76,6 +76,8 @@ static func _validate(entry, already: Dictionary) -> String:
 	var id = entry["id"]
 	if typeof(id) != TYPE_STRING or id.is_empty():
 		return "Type de sol : identifiant invalide."
+	if id == ChunkData.TRANSPARENT:
+		return "Type de sol « %s » : identifiant réservé." % id
 	if already.has(id):
 		return "Type de sol « %s » : identifiant en double." % id
 	if typeof(entry["base_color"]) != TYPE_STRING or not Color.html_is_valid(entry["base_color"]):

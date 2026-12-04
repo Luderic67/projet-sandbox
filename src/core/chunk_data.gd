@@ -1,9 +1,11 @@
 class_name ChunkData
 extends RefCounted
-## An unlocked chunk: a local palette of at most 8 ground types and their weights (ADR-0003).
+## A chunk of a layer (or the combined result): a local palette of at most 8 ground types and their weights (ADR-0003).
 ## Channel (i % 4) of image ground[i / 4] holds the weight of palette[i]. Bytes sum to 255 per texel (ADR-0011).
 
 const MAX_PALETTE := 8
+## Reserved type of the layers (ADR-0013): the part of a texel this layer does not cover.
+const TRANSPARENT := "transparent"
 
 var coord: Vector2i
 var palette: PackedStringArray = []
@@ -71,9 +73,9 @@ func total_weight(slot: int) -> int:
 	return total
 
 
-## True when the chunk is 100 % blank play space.
+## True when the chunk is 100 % transparent (a layer chunk that covers nothing).
 func is_blank() -> bool:
-	var s := slot_of(GroundTypeRegistry.DEFAULT_GROUND_ID)
+	var s := slot_of(TRANSPARENT)
 	if s < 0:
 		return false
 	if palette.size() == 1:

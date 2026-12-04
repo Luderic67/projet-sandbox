@@ -1,15 +1,15 @@
 class_name GroundEditCommand
 extends EditCommand
-## A stroke, fill or generation: compressed before/after rectangles of each touched chunk (ADR-0011).
+## A stroke, fill or generation on one layer: compressed before/after rectangles of each touched chunk (ADR-0011).
 
-var _world: WorldData
+var _layer: LayerData
 var _label: String
 var _before: Array[ChunkSnapshot]
 var _after: Array[ChunkSnapshot]
 
 
-func _init(world: WorldData, p_label: String, before: Array[ChunkSnapshot], after: Array[ChunkSnapshot]) -> void:
-	_world = world
+func _init(layer: LayerData, p_label: String, before: Array[ChunkSnapshot], after: Array[ChunkSnapshot]) -> void:
+	_layer = layer
 	_label = p_label
 	_before = before
 	_after = after
@@ -38,8 +38,5 @@ func memory_cost() -> int:
 
 func _restore(snaps: Array[ChunkSnapshot]) -> void:
 	for s in snaps:
-		var chunk := _world.get_chunk(s.coord)
-		if chunk == null:
-			continue
-		s.restore(chunk)
-		_world.chunk_ground_changed.emit(s.coord)
+		s.restore_into(_layer)
+		_layer.chunk_ground_changed.emit(s.coord)

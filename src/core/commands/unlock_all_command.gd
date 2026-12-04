@@ -5,12 +5,12 @@ extends EditCommand
 var _parts: Array[UnlockChunkCommand] = []
 
 
-func _init(world: WorldData, ground_id: String) -> void:
+func _init(world: WorldData) -> void:
 	for y in WorldData.MAX_CHUNKS:
 		for x in WorldData.MAX_CHUNKS:
 			var c := Vector2i(x, y)
 			if world.can_unlock(c):
-				_parts.append(UnlockChunkCommand.new(world, c, ground_id))
+				_parts.append(UnlockChunkCommand.new(world, c))
 
 
 func apply() -> void:

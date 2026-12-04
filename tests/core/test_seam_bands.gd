@@ -2,11 +2,11 @@ extends TestCase
 
 
 func _setup() -> Array: # [world, generator]
-	var w := WorldData.create_new("m", 42, "vierge")
+	var w := layer_world()
 	return [w, TerrainGenerator.new(42, GenerationRules.load_from_file())]
 
 
-func _generate(w: WorldData, g: TerrainGenerator, c: Vector2i) -> GroundEditCommand:
+func _generate(w: LayerData, g: TerrainGenerator, c: Vector2i) -> GroundEditCommand:
 	var cv := GroundCanvas.new(w, "Générer")
 	cv.set_generator(g)
 	cv.write_generated(c)
@@ -54,13 +54,13 @@ func test_annuler_restaure_bandes_et_statut():
 	assert_false(s[0].get_chunk(Vector2i(6, 6)).is_equal(ref))
 	cmd.revert()
 	assert_true(s[0].get_chunk(Vector2i(6, 6)).is_equal(ref))
-	assert_true(s[0].get_chunk(Vector2i(7, 6)).is_blank())
+	assert_true(s[0].get_chunk(Vector2i(7, 6)).is_blank()) # created by (6,6) to carry its edge types
 	assert_false(s[0].get_chunk(Vector2i(7, 6)).genere_intact)
 
 
 func test_voisin_retouche_bord_fondu_vers_sa_rangee():
 	var s := _setup()
-	var w: WorldData = s[0]
+	var w: LayerData = s[0]
 	# Paint (5,6)... locked; use (7,6): paint its left column in sable by hand.
 	var cv := GroundCanvas.new(w, "Peindre")
 	var slot := cv.ensure_slot(Vector2i(7, 6), "sable")
@@ -78,7 +78,7 @@ func test_voisin_retouche_bord_fondu_vers_sa_rangee():
 
 func test_ecriture_doutil_retire_le_statut_intact():
 	var s := _setup()
-	var w: WorldData = s[0]
+	var w: LayerData = s[0]
 	_generate(w, s[1], Vector2i(6, 6))
 	var cv := GroundCanvas.new(w, "Peindre")
 	cv.set_generator(s[1])
@@ -92,8 +92,8 @@ func test_ecriture_doutil_retire_le_statut_intact():
 
 
 func test_composite_applique_et_defait_dans_lordre():
-	var w := WorldData.create_new("m", 1, "vierge")
-	var parts: Array[EditCommand] = [UnlockChunkCommand.new(w, Vector2i(0, 0), "vierge"), UnlockChunkCommand.new(w, Vector2i(1, 0), "vierge")]
+	var w := layer_world()
+	var parts: Array[EditCommand] = [UnlockChunkCommand.new(w.world(), Vector2i(0, 0)), UnlockChunkCommand.new(w.world(), Vector2i(1, 0))]
 	var cmd := CompositeCommand.new(parts, "Deux")
 	cmd.apply()
 	assert_true(w.is_unlocked(Vector2i(0, 0)) and w.is_unlocked(Vector2i(1, 0)))
@@ -102,7 +102,7 @@ func test_composite_applique_et_defait_dans_lordre():
 	assert_eq(cmd.label(), "Deux")
 
 
-func _paint_rect(w: WorldData, c: Vector2i, id: String, rect: Rect2i, g: TerrainGenerator = null) -> GroundCanvas:
+func _paint_rect(w: LayerData, c: Vector2i, id: String, rect: Rect2i, g: TerrainGenerator = null) -> GroundCanvas:
 	var cv := GroundCanvas.new(w, "Peindre")
 	if g != null:
 		cv.set_generator(g)
@@ -129,7 +129,7 @@ func _paint_rect(w: WorldData, c: Vector2i, id: String, rect: Rect2i, g: Terrain
 
 func test_trait_au_centre_dun_bloc_retouche_ne_regenere_pas_les_voisins_intacts():
 	var s := _setup()
-	var w: WorldData = s[0]
+	var w: LayerData = s[0]
 	_paint_rect(w, Vector2i(6, 6), "herbe", Rect2i(100, 100, 10, 10), s[1]).finish() # (6,6) retouched
 	_generate(w, s[1], Vector2i(7, 6))
 	var cv := _paint_rect(w, Vector2i(6, 6), "terre", Rect2i(120, 120, 10, 10), s[1])
@@ -141,7 +141,7 @@ func test_trait_au_centre_dun_bloc_retouche_ne_regenere_pas_les_voisins_intacts(
 
 
 func test_le_voisin_recoit_les_types_du_bord_pour_eviter_une_couture():
-	var w := WorldData.create_new("m", 1, "vierge")
+	var w := layer_world()
 	_paint_rect(w, Vector2i(6, 6), "sable", Rect2i(255, 10, 1, 10)).finish() # only (6,6)'s last column
 	var right := w.get_chunk(Vector2i(7, 6))
 	var slot := right.slot_of("sable")

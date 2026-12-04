@@ -25,7 +25,8 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry) -> void:
 	if _world != null:
 		_world.chunk_unlocked.disconnect(_on_chunk_unlocked)
 		_world.chunk_locked.disconnect(_on_chunk_locked)
-		_world.chunk_ground_changed.disconnect(_on_ground_changed)
+		_world.layer_chunk_changed.disconnect(_on_layer_chunk_changed)
+		_world.layers_changed.disconnect(_on_layers_changed)
 	for v in _views.values():
 		v.queue_free()
 	_views.clear()
@@ -37,7 +38,8 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry) -> void:
 	_background.queue_redraw()
 	_world.chunk_unlocked.connect(_on_chunk_unlocked)
 	_world.chunk_locked.connect(_on_chunk_locked)
-	_world.chunk_ground_changed.connect(_on_ground_changed)
+	_world.layer_chunk_changed.connect(_on_layer_chunk_changed)
+	_world.layers_changed.connect(_on_layers_changed)
 	for c in _world.unlocked_coords():
 		_add_view(c)
 	_hover_visible = false
@@ -125,6 +127,15 @@ func _on_chunk_locked(c: Vector2i) -> void:
 
 func _on_ground_changed(c: Vector2i) -> void:
 	_queue[c] = true
+
+
+func _on_layer_chunk_changed(_layer_id: int, c: Vector2i) -> void:
+	_on_ground_changed(c)
+
+
+func _on_layers_changed() -> void:
+	for c in _views:
+		_queue[c] = true
 
 
 func _queue_neighbors(c: Vector2i) -> void:

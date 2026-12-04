@@ -1,6 +1,6 @@
 class_name GroundTextureBuilder
 extends RefCounted
-## Builds the 258 × 258 weight images sent to the GPU for a chunk (ADR-0012): the chunk's 256 × 256
+## Builds the 258 × 258 weight images sent to the GPU for a layer chunk (ADR-0012, ADR-0013): its 256 × 256
 ## texels plus a 1-texel border copied from the unlocked neighbours (diagonals included), remapped to
 ## the chunk's palette. A border texel holding a type absent from the palette, or facing a locked
 ## chunk, repeats the chunk's own edge texel.
@@ -9,8 +9,8 @@ const N := WorldData.TEXELS_PER_CHUNK
 const SIZE := N + 2
 
 
-static func build(world: WorldData, c: Vector2i) -> Array[Image]:
-	var chunk := world.get_chunk(c)
+static func build(layer: LayerData, c: Vector2i) -> Array[Image]:
+	var chunk := _chunk_or_blank(layer, c)
 	var imgs: Array[Image] = []
 	for i in 2:
 		var img := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
@@ -24,7 +24,7 @@ static func build(world: WorldData, c: Vector2i) -> Array[Image]:
 			if dx == 0 and dy == 0:
 				continue
 			var nc := c + Vector2i(dx, dy)
-			var nchunk := world.get_chunk(nc) if world.in_bounds(nc) else null
+			var nchunk := _chunk_or_blank(layer, nc) if layer.in_bounds(nc) and layer.is_unlocked(nc) else null
 			if nchunk == null:
 				continue
 			var remap := PackedInt32Array()
@@ -83,3 +83,9 @@ static func build(world: WorldData, c: Vector2i) -> Array[Image]:
 	imgs[0].set_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, g0)
 	imgs[1].set_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, g1)
 	return imgs
+
+
+## A chunk absent from the layer counts as 100 % transparent (ADR-0013).
+static func _chunk_or_blank(layer: LayerData, c: Vector2i) -> ChunkData:
+	var chunk := layer.get_chunk(c)
+	return chunk if chunk != null else ChunkData.create_blank(c, ChunkData.TRANSPARENT)

@@ -1,8 +1,8 @@
 extends TestCase
 
 
-func _world() -> WorldData:
-	return WorldData.create_new("m", 1, "vierge")
+func _world() -> LayerData:
+	return layer_world()
 
 
 func test_peindre_au_centre():
@@ -12,9 +12,9 @@ func test_peindre_au_centre():
 	var cmd := b.finish()
 	var c := w.get_chunk(Vector2i(6, 6))
 	assert_true(c.weights_at(128, 128)[c.slot_of("herbe")] > 0.3)
-	assert_eq(c.weights_at(0, 0)[c.slot_of("vierge")], 1.0)
+	assert_eq(c.weights_at(0, 0)[c.slot_of(ChunkData.TRANSPARENT)], 1.0)
 	cmd.revert()
-	assert_true(c.is_blank())
+	assert_null(w.get_chunk(Vector2i(6, 6))) # the chunk did not exist on the layer
 
 
 func test_trait_a_cheval_sur_deux_blocs():
@@ -37,7 +37,7 @@ func test_bloc_verrouille_ignore():
 
 func test_neuvieme_type_sur_un_seul_bloc():
 	var w := _world()
-	var full := w.get_chunk(Vector2i(6, 6))
+	var full := w.ensure_chunk(Vector2i(6, 6))
 	for id in ["a", "b", "c", "d", "e", "f", "g"]:
 		full.ensure_slot(id)
 	var cv := GroundCanvas.new(w, "Peindre")
@@ -110,16 +110,22 @@ func test_touches_espacees_dun_quart_du_rayon():
 	b.finish()
 
 
-func test_gomme_rend_lardoise():
-	var w := _world()
-	var p := GroundBrush.new(GroundCanvas.new(w, "Peindre"), GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+func test_gomme_vide_le_bloc_et_le_retire_du_calque():
+	var l := _world()
+	var p := GroundBrush.new(GroundCanvas.new(l, "Peindre"), GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
 	p.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
 	p.finish()
-	var e := GroundBrush.new(GroundCanvas.new(w, "Gommer"), GroundBrush.Mode.PAINT, "vierge", 200.0, 1.0, 1.0)
+	assert_not_null(l.get_chunk(Vector2i(6, 6)))
+	var e := GroundBrush.new(GroundCanvas.new(l, "Gommer"), GroundBrush.Mode.PAINT, ChunkData.TRANSPARENT, 200.0, 1.0, 1.0)
 	for i in 30:
 		e.stroke_to(Vector2(6 * 1024 + 512 + (i % 2) * 20, 6 * 1024 + 512))
-	e.finish()
-	assert_true(w.get_chunk(Vector2i(6, 6)).is_blank())
+	var cmd := e.finish()
+	assert_null(l.get_chunk(Vector2i(6, 6)))
+	cmd.revert()
+	assert_not_null(l.get_chunk(Vector2i(6, 6)))
+	assert_false(l.get_chunk(Vector2i(6, 6)).is_blank())
+	cmd.apply()
+	assert_null(l.get_chunk(Vector2i(6, 6)))
 
 
 ## Guards against lag on fast strokes: 40 dabs of the largest brush must fit in a few frames.

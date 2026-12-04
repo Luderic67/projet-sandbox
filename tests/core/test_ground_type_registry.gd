@@ -68,3 +68,9 @@ func test_parametres_bornes_entre_0_et_1():
 	reg.load_from_string('{"ground_types":[{"id":"a","name":"A","base_color":"#102030","priority":0,"texture":{"motif":"grain","nuance":2,"grain":-1,"densite":0.25,"contraste":"x"}}]}')
 	var t := reg.get_def("a").texture
 	assert_eq(t.params(), Vector4(1.0, 0.0, 0.25, 0.0))
+
+
+func test_identifiant_transparent_reserve():
+	var reg := GroundTypeRegistry.new()
+	var errs := reg.load_from_string('{"ground_types":[{"id":"transparent","name":"T","base_color":"#000000","priority":0}]}')
+	assert_eq(errs, PackedStringArray(["Type de sol « transparent » : identifiant réservé."]))
