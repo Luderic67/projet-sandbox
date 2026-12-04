@@ -41,7 +41,7 @@ func test_vue_rafraichit_le_bloc_peint_et_ses_voisins():
 	view.bind_world(s.world, s.registry)
 	view._process(0.0)
 	var before := view.refresh_count
-	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	s.stroke_to(Vector2(7 * 1024, 6 * 1024 + 512)) # on the border of (6,6) and (7,6)
 	s.end_stroke()
 	view._process(0.0)
@@ -56,7 +56,7 @@ func test_le_remplissage_desactive_la_sauvegarde():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1")
 	var ui := _make_ui(s)
-	s.start_fill(Vector2(6600, 6600), "terre", 0.5)
+	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	ui._refresh()
 	assert_true(ui._save_btn.disabled)
 	assert_true(ui._undo_btn.disabled)

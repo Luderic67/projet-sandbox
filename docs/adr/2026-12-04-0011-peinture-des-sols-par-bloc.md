@@ -88,6 +88,7 @@ Premier test de l'auteur : avec un gros pinceau déplacé très vite, les touche
 - **Touches accumulées :** une touche ne modifie plus les poids. Elle multiplie, texel par texel, un facteur de conservation `1 − intensité`, lu dans une table précalculée selon la distance au centre. Les poids sont écrits une fois par image à partir du produit de ces facteurs :
   - pour Peindre et Gommer, les autres types sont multipliés par ce produit et le type peint prend le reste ;
   - pour Adoucir, chaque texel couvert se rapproche de la moyenne 3 × 3 autour de lui, d'une intensité `1 − produit`.
+  - pour les détails (palier 1b, ADR-0013), un second tableau retient par texel le maximum du profil des touches (`couverture`) ; chaque détail coché prend `max(ancien, arrondi(q × couverture))` avec `q = arrondi(force × 127)`, et la gomme multiplie les détails visés par le produit de conservation.
 - **Conséquences :**
   - une touche de 512 passe d'environ 6 ms à moins de 1 ms, et Adoucir de 33 ms par touche à une passe par image ;
   - le résultat de Peindre ne dépend plus que du chemin parcouru, avec un arrondi par image au lieu d'un arrondi par touche ;

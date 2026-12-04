@@ -132,7 +132,7 @@ func test_deblocage_vierge_a_cote_dun_genere_rafraichit_sa_bande():
 func test_trait_complet_et_annulation():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1")
-	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	s.stroke_to(Vector2(6600, 6600))
 	assert_true(s.is_busy())
 	s.process_stroke()
@@ -147,13 +147,13 @@ func test_trait_complet_et_annulation():
 func test_occupe_pendant_un_remplissage():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1")
-	s.start_fill(Vector2(6600, 6600), "terre", 0.5)
+	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	s.process_fill(100)
 	assert_true(s.is_busy())
 	assert_eq(s.save(), ERR_BUSY)
 	assert_false(s.undo())
 	assert_false(s.unlock_at(Vector2(10, 10)))
-	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	s.cancel_fill()
 	assert_false(s.is_busy())
 	assert_eq(s.world.layers.size(), 0) # the implicit layer creation is cancelled too
@@ -163,7 +163,7 @@ func test_occupe_pendant_un_remplissage():
 func test_remplissage_complet_une_etape():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1")
-	s.start_fill(Vector2(6600, 6600), "sable", 0.5)
+	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "sable"), 0.5)
 	while not s.process_fill(1000000):
 		pass
 	assert_false(s.is_busy())
@@ -182,7 +182,7 @@ func test_notice_palette_pleine():
 		l.ensure_chunk(Vector2i(6, 6)).ensure_slot(id)
 	var got := []
 	s.notice.connect(func(t): got.append(t))
-	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	s.stroke_to(Vector2(6600, 6600))
 	s.stroke_to(Vector2(6700, 6600))
 	s.end_stroke()
@@ -197,7 +197,7 @@ func _session() -> WorldSession:
 
 func test_premier_trait_cree_calque_1_et_sannule_en_une_fois():
 	var s := _session()
-	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	s.stroke_to(Vector2(6600, 6600))
 	s.end_stroke()
 	assert_eq(s.world.layers.size(), 1)
@@ -215,14 +215,14 @@ func test_calque_cache_ou_verrouille_refuse_avec_message():
 	var s := _session()
 	var notices := []
 	s.notice.connect(func(t): notices.append(t))
-	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	s.end_stroke()
 	s.active_layer().visible = false
-	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	assert_false(s.is_busy())
 	s.active_layer().visible = true
 	s.active_layer().locked = true
-	s.start_fill(Vector2(6600, 6600), "terre", 0.5)
+	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	assert_false(s.is_busy())
 	assert_false(s.generate_at(Vector2(6600, 6600)))
 	assert_eq(notices, ["Ce calque est caché.", "Ce calque est verrouillé.", "Ce calque est verrouillé."])

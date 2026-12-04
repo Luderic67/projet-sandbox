@@ -1,0 +1,5 @@
+{ "detail_types": [
+  { "id": "petites_herbes", "name": "Petites herbes", "channel": 0, "motif": "brins",    "quantite": 1.0, "taille": 1.0 },
+  { "id": "fleurs",         "name": "Fleurs",         "channel": 1, "motif": "fleurs",   "quantite": 1.0, "taille": 1.0 },
+  { "id": "cailloux",       "name": "Cailloux",       "channel": 2, "motif": "cailloux", "quantite": 1.0, "taille": 1.0 }
+] }

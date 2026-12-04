@@ -163,7 +163,7 @@ func test_bande_vers_transparent_si_le_voisin_na_rien_sur_ce_calque():
 	var autre := LayerData.new(s.world, s.world.new_layer_id(), "Autre")
 	s.world.set_stack([terrain, autre] as Array[LayerData], [] as Array[LayerFolder])
 	s.set_active_layer(autre.id)
-	s.begin_stroke(GroundBrush.Mode.PAINT, "roche", 512.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "roche", 512.0, 1.0, 1.0))
 	for i in 8:
 		s.stroke_to(Vector2(7 * 1024 + 128 * i, 6 * 1024 + 512))
 	s.end_stroke()
@@ -181,3 +181,24 @@ func test_bande_vers_transparent_si_le_voisin_na_rien_sur_ce_calque():
 	s2.generate_at(Vector2(6.5, 6.5) * 1024)
 	s2.generate_at(Vector2(7.5, 6.5) * 1024)
 	assert_true(ch.is_equal(s2.active_layer().get_chunk(Vector2i(7, 6))))
+
+
+func test_generer_efface_les_details_du_bloc_et_sannule():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	var b := BrushSettings.new()
+	b.ground_id = "herbe"
+	b.detail_channels = PackedInt32Array([1])
+	b.diameter = 128.0
+	b.hardness = 1.0
+	b.strength = 1.0
+	s.begin_stroke(b)
+	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
+	s.end_stroke()
+	var layer := s.active_layer()
+	var before := layer.get_details(Vector2i(6, 6)).get_data()
+	assert_true(s.generate_at(Vector2(6.5, 6.5) * 1024))
+	assert_eq(layer.get_details(Vector2i(6, 6)), null)
+	s.undo()
+	assert_true(layer.get_details(Vector2i(6, 6)) != null)
+	assert_eq(layer.get_details(Vector2i(6, 6)).get_data(), before)

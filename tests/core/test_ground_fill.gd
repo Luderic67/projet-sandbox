@@ -13,7 +13,7 @@ func test_remplit_la_zone_continue_seulement():
 			b[0][ChunkData.byte_index(tx, ty, slot)] = 255
 	cv.mark_dirty(Vector2i(6, 6), Rect2i(50, 50, 31, 31))
 	cv.finish()
-	var f := GroundFill.new(GroundCanvas.new(w, "Remplir"), Vector2(6 * 1024 + 260, 6 * 1024 + 260), "sable", 0.5)
+	var f := GroundFill.new(GroundCanvas.new(w, "Remplir"), Vector2(6 * 1024 + 260, 6 * 1024 + 260), BrushSettings.of(GroundBrush.Mode.PAINT, "sable"), 0.5)
 	while not f.step(1000000):
 		pass
 	f.finish()
@@ -26,7 +26,7 @@ func test_remplit_la_zone_continue_seulement():
 
 func test_traverse_les_blocs():
 	var w := layer_world()
-	var f := GroundFill.new(GroundCanvas.new(w, "Remplir"), Vector2(6 * 1024 + 5, 6 * 1024 + 5), "terre", 0.5)
+	var f := GroundFill.new(GroundCanvas.new(w, "Remplir"), Vector2(6 * 1024 + 5, 6 * 1024 + 5), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	var t0 := Time.get_ticks_msec()
 	while not f.step(1000000):
 		pass
@@ -39,11 +39,11 @@ func test_traverse_les_blocs():
 func test_par_tranches_identique_a_dun_coup():
 	var a := layer_world()
 	var b := layer_world()
-	var fa := GroundFill.new(GroundCanvas.new(a, "R"), Vector2(6500, 6500), "terre", 0.5)
+	var fa := GroundFill.new(GroundCanvas.new(a, "R"), Vector2(6500, 6500), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	while not fa.step(1000000):
 		pass
 	fa.finish()
-	var fb := GroundFill.new(GroundCanvas.new(b, "R"), Vector2(6500, 6500), "terre", 0.5)
+	var fb := GroundFill.new(GroundCanvas.new(b, "R"), Vector2(6500, 6500), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	var steps := 0
 	while not fb.step(200):
 		steps += 1
@@ -55,7 +55,7 @@ func test_par_tranches_identique_a_dun_coup():
 
 func test_annuler_en_cours_restaure():
 	var w := layer_world()
-	var f := GroundFill.new(GroundCanvas.new(w, "R"), Vector2(6500, 6500), "terre", 0.5)
+	var f := GroundFill.new(GroundCanvas.new(w, "R"), Vector2(6500, 6500), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	f.step(500)
 	assert_true(f.progress() > 0.0 and f.progress() < 1.0)
 	f.cancel()
@@ -65,10 +65,10 @@ func test_annuler_en_cours_restaure():
 
 func test_meme_type_ou_bloc_verrouille_ne_fait_rien():
 	var w := layer_world()
-	var f := GroundFill.new(GroundCanvas.new(w, "R"), Vector2(6500, 6500), ChunkData.TRANSPARENT, 0.5)
+	var f := GroundFill.new(GroundCanvas.new(w, "R"), Vector2(6500, 6500), BrushSettings.of(GroundBrush.Mode.PAINT, ChunkData.TRANSPARENT), 0.5)
 	assert_true(f.step(1000))
 	assert_null(f.finish())
-	var g := GroundFill.new(GroundCanvas.new(w, "R"), Vector2(100, 100), "terre", 0.5)
+	var g := GroundFill.new(GroundCanvas.new(w, "R"), Vector2(100, 100), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	assert_true(g.step(1000))
 	assert_null(g.finish())
 	assert_eq(g.progress(), 1.0)

@@ -1,16 +1,18 @@
 class_name GroundBrush
 extends RefCounted
-## Ground brush, eraser (PAINT with "vierge") and smoothing (ADR-0011). A stroke is a queue of dabs spaced
-## a quarter of the radius apart, applied within a time budget per frame into a GroundCanvas.
-## PAINT dabs only multiply a per-texel "keep" factor (looked up in a falloff table); the weights are
-## written once per frame from that product, so fast strokes cost little per dab.
+## Ground brush, eraser (PAINT with "transparent") and smoothing (ADR-0011), plus detail painting
+## (ADR-0013). A stroke is a queue of dabs spaced a quarter of the radius apart, applied within a time
+## budget per frame into a GroundCanvas.
+## Dabs only gather per-texel factors: a "keep" product (looked up in a falloff table) for the ground and
+## the erased details, and a "cov" maximum of the dab profile for the painted details. The weights and
+## details are written once per frame from them, so fast strokes cost little per dab.
 
 enum Mode { PAINT, SMOOTH }
 
 const MIN_DIAMETER := 8.0
 const MAX_DIAMETER := 512.0
 const STRENGTH_SCALE := 0.35 # intensity of one dab at full strength
-const LUT_SIZE := 1024 # falloff table, indexed by the squared normalised distance
+const LUT_SIZE := 1024 # falloff tables, indexed by the squared normalised distance
 
 var _canvas: GroundCanvas
 var _mode: int
@@ -18,28 +20,59 @@ var _ground_id: String
 var _radius_units: float
 var _hardness: float
 var _strength: float
+var _paints_ground := false # PAINT with a ground type, or the eraser removing the ground
+var _det_channels := PackedInt32Array() # painted detail channels
+var _erase_channels := PackedInt32Array() # eraser: detail channels scaled by the keep product
+var _regular := false
+var _det_q := 0 # target density of the painted details (0..127)
+var _needs_keep := false
+var _needs_cov := false
 var _queue: Array[Vector2] = []
 var _prev := Vector2.ZERO
 var _next_at := 0.0
 var _started := false
 var _rng := RandomNumberGenerator.new()
 var _keep_lut := PackedFloat32Array() # 1 - dab intensity, by squared distance
+var _prof_lut := PackedFloat32Array() # dab profile (0..1), by squared distance
 var _keep := {} # Vector2i -> PackedFloat32Array: product of the pending dabs' keep factors per texel
+var _cov := {} # Vector2i -> PackedFloat32Array: maximum of the pending dabs' profiles per texel
 var _keep_rect := {} # Vector2i -> Rect2i covered by pending dabs
 var _slot := {} # Vector2i -> slot of the painted type in that chunk
 
 
-func _init(canvas: GroundCanvas, mode: int, ground_id: String, diameter: float, hardness: float, strength: float) -> void:
+func _init(canvas: GroundCanvas, settings: BrushSettings) -> void:
 	_canvas = canvas
-	_mode = mode
-	_ground_id = ground_id
-	_radius_units = clampf(diameter, MIN_DIAMETER, MAX_DIAMETER) * 0.5
-	_hardness = clampf(hardness, 0.0, 1.0)
-	_strength = clampf(strength, 0.0, 1.0)
+	_mode = settings.mode
+	_ground_id = settings.ground_id
+	_radius_units = clampf(settings.diameter, MIN_DIAMETER, MAX_DIAMETER) * 0.5
+	_hardness = clampf(settings.hardness, 0.0, 1.0)
+	_strength = clampf(settings.strength, 0.0, 1.0)
+	_regular = settings.regular
+	_det_q = roundi(_strength * 127)
+	if _mode == Mode.PAINT:
+		var eraser := _ground_id == ChunkData.TRANSPARENT
+		_paints_ground = not _ground_id.is_empty() and (not eraser or settings.erase_ground)
+		if eraser:
+			_erase_channels = _valid_channels(settings.erase_channels)
+		else:
+			_det_channels = _valid_channels(settings.detail_channels)
+	_needs_keep = _mode == Mode.SMOOTH or _paints_ground or not _erase_channels.is_empty()
+	_needs_cov = not _det_channels.is_empty()
 	_rng.seed = 1
 	_keep_lut.resize(LUT_SIZE + 1)
+	_prof_lut.resize(LUT_SIZE + 1)
 	for i in LUT_SIZE + 1:
-		_keep_lut[i] = 1.0 - _strength * STRENGTH_SCALE * WeightMath.dab_falloff(sqrt(float(i) / LUT_SIZE), _hardness)
+		var p := WeightMath.dab_falloff(sqrt(float(i) / LUT_SIZE), _hardness)
+		_prof_lut[i] = p
+		_keep_lut[i] = 1.0 - _strength * STRENGTH_SCALE * p
+
+
+static func _valid_channels(chs: PackedInt32Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for ch in chs:
+		if ch >= 0 and ch < 4 and not out.has(ch):
+			out.append(ch)
+	return out
 
 
 func spacing() -> float:
@@ -78,7 +111,7 @@ func process(budget_usec: int) -> bool:
 		_apply_dab(_queue.pop_front())
 		if Time.get_ticks_usec() - start >= budget_usec:
 			break
-	_write_keep()
+	_write_frame()
 	_canvas.flush()
 	return _queue.is_empty()
 
@@ -86,11 +119,13 @@ func process(budget_usec: int) -> bool:
 func finish() -> GroundEditCommand:
 	while not _queue.is_empty():
 		_apply_dab(_queue.pop_front())
-	_write_keep()
+	_write_frame()
 	return _canvas.finish()
 
 
 func _apply_dab(pos: Vector2) -> void:
+	if not _needs_keep and not _needs_cov:
+		return
 	var n := WorldData.TEXELS_PER_CHUNK
 	var center := pos / WorldData.TEXEL_SIZE # in world texels
 	var r := _radius_units / WorldData.TEXEL_SIZE
@@ -107,28 +142,40 @@ func _apply_dab(pos: Vector2) -> void:
 			var rect := Rect2i(lo - origin, hi - lo).intersection(Rect2i(0, 0, n, n))
 			if not rect.has_area():
 				continue
-			if _mode == Mode.PAINT and not _slot.has(c):
-				var slot := _canvas.ensure_slot(c, _ground_id)
-				if slot < 0:
-					continue
-				_slot[c] = slot
-			elif _mode == Mode.SMOOTH and _canvas.bytes_for(c).is_empty():
+			if _mode == Mode.PAINT and _paints_ground:
+				if not _slot.has(c):
+					var slot := _canvas.ensure_slot(c, _ground_id)
+					if slot < 0:
+						continue
+					_slot[c] = slot
+			elif _canvas.bytes_for(c).is_empty():
 				continue
 			_accumulate(c, rect, center - Vector2(origin), r)
 
 
-## Multiplies the keep factors of the texels under the dab. The weights are written by _write_keep().
+## Gathers the keep factors and the coverage of the texels under the dab. Written by _write_frame().
 func _accumulate(c: Vector2i, rect: Rect2i, center: Vector2, r: float) -> void:
 	var n := WorldData.TEXELS_PER_CHUNK
-	var keep: PackedFloat32Array
-	if _keep.has(c):
-		keep = _keep[c]
-		_keep[c] = PackedFloat32Array() # keep a single reference so the array is written in place
-	else:
-		keep.resize(n * n)
-		keep.fill(1.0)
+	var keep := PackedFloat32Array()
+	var cov := PackedFloat32Array()
+	if _needs_keep:
+		if _keep.has(c):
+			keep = _keep[c]
+			_keep[c] = PackedFloat32Array() # keep a single reference so the array is written in place
+		else:
+			keep.resize(n * n)
+			keep.fill(1.0)
+	if _needs_cov:
+		if _cov.has(c):
+			cov = _cov[c]
+			_cov[c] = PackedFloat32Array()
+		else:
+			cov.resize(n * n)
 	var inv_r := 1.0 / r
 	var lut := _keep_lut
+	var plut := _prof_lut
+	var do_keep := _needs_keep
+	var do_cov := _needs_cov
 	for ty in range(rect.position.y, rect.end.y):
 		var dy := (ty + 0.5 - center.y) * inv_r
 		var dy2 := dy * dy
@@ -143,27 +190,105 @@ func _accumulate(c: Vector2i, rect: Rect2i, center: Vector2, r: float) -> void:
 			var d2 := dx * dx + dy2
 			if d2 >= 1.0:
 				continue
-			keep[row + tx] *= lut[int(d2 * LUT_SIZE)]
-	_keep[c] = keep
+			var li := int(d2 * LUT_SIZE)
+			if do_keep:
+				keep[row + tx] *= lut[li]
+			if do_cov:
+				var p := plut[li]
+				if p > cov[row + tx]:
+					cov[row + tx] = p
+	if do_keep:
+		_keep[c] = keep
+	if do_cov:
+		_cov[c] = cov
 	_keep_rect[c] = _keep_rect[c].merge(rect) if _keep_rect.has(c) else rect
 
 
-## Writes the weights from the keep factors gathered since the last call, then resets them.
-func _write_keep() -> void:
+## Writes the weights and details from the factors gathered since the last call, then resets them.
+func _write_frame() -> void:
+	var n := WorldData.TEXELS_PER_CHUNK
 	for c in _keep_rect:
-		var keep: PackedFloat32Array = _keep[c]
-		_keep[c] = PackedFloat32Array()
 		var rect: Rect2i = _keep_rect[c]
-		var changed := _write_paint(c, rect, keep) if _mode == Mode.PAINT else _write_smooth(c, rect, keep)
-		var n := WorldData.TEXELS_PER_CHUNK
+		var keep := PackedFloat32Array()
+		var cov := PackedFloat32Array()
+		if _needs_keep:
+			keep = _keep[c]
+			_keep[c] = PackedFloat32Array()
+		if _needs_cov:
+			cov = _cov[c]
+			_cov[c] = PackedFloat32Array()
+		var changed := false
+		if _mode == Mode.SMOOTH:
+			changed = _write_smooth(c, rect, keep)
+		elif _paints_ground:
+			changed = _write_paint(c, rect, keep)
+		if changed:
+			_canvas.mark_dirty(c, rect)
+		if not _erase_channels.is_empty() or _needs_cov:
+			var det := _canvas.details_for(c)
+			var det_changed := false
+			if not _erase_channels.is_empty():
+				det_changed = _erase_details(det, rect, keep) or det_changed
+			if _needs_cov:
+				det_changed = _paint_details(det, rect, cov) or det_changed
+			if det_changed:
+				_canvas.mark_details_dirty(c, rect, det)
 		for ty in range(rect.position.y, rect.end.y):
 			var row := ty * n
 			for tx in range(rect.position.x, rect.end.x):
-				keep[row + tx] = 1.0
-		_keep[c] = keep
-		if changed:
-			_canvas.mark_dirty(c, rect)
+				if _needs_keep:
+					keep[row + tx] = 1.0
+				if _needs_cov:
+					cov[row + tx] = 0.0
+		if _needs_keep:
+			_keep[c] = keep
+		if _needs_cov:
+			_cov[c] = cov
 	_keep_rect.clear()
+
+
+## Each painted channel reaches max(old, q × cov); the distribution follows where the value rose.
+func _paint_details(det: PackedByteArray, rect: Rect2i, cov: PackedFloat32Array) -> bool:
+	var n := WorldData.TEXELS_PER_CHUNK
+	var reg := int(_regular)
+	var changed := false
+	for ty in range(rect.position.y, rect.end.y):
+		for tx in range(rect.position.x, rect.end.x):
+			var i := ty * n + tx
+			var cv := cov[i]
+			if cv <= 0.0:
+				continue
+			var v := roundi(_det_q * cv)
+			if v <= 0:
+				continue
+			for ch in _det_channels:
+				var idx := i * 4 + ch
+				if v > (det[idx] >> 1):
+					det[idx] = (v << 1) | reg
+					changed = true
+	return changed
+
+
+## Erased channels are scaled by the keep product (rounded down for strong touches, unbiased for light ones).
+func _erase_details(det: PackedByteArray, rect: Rect2i, keep: PackedFloat32Array) -> bool:
+	var n := WorldData.TEXELS_PER_CHUNK
+	var changed := false
+	for ty in range(rect.position.y, rect.end.y):
+		for tx in range(rect.position.x, rect.end.x):
+			var i := ty * n + tx
+			var f := keep[i]
+			if f >= 1.0:
+				continue
+			var jitter := f > 0.95
+			for ch in _erase_channels:
+				var idx := i * 4 + ch
+				var b := det[idx]
+				if b == 0:
+					continue
+				var d := floori((b >> 1) * f + (_rng.randf() if jitter else 0.0))
+				det[idx] = (d << 1) | (b & 1) if d > 0 else 0
+				changed = true
+	return changed
 
 
 ## Every other type is scaled by the keep product, the painted type takes the rest.

@@ -19,6 +19,7 @@ const MSG_LAYER_LOCKED := "Ce calque est verrouillé."
 const MSG_MERGE_TOO_MANY := "Fusion impossible : un bloc contiendrait plus de 8 types de sol."
 
 var registry := GroundTypeRegistry.new()
+var detail_registry := DetailTypeRegistry.new()
 var world: WorldData
 var history := CommandHistory.new()
 var dir_name := ""
@@ -41,6 +42,8 @@ var _active_index_hint := 0
 func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 	_worlds_root = worlds_root
 	registry_errors = registry.load_from_file(GroundTypeRegistry.DEFAULT_PATH)
+	registry_errors.append_array(detail_registry.load_from_file(DetailTypeRegistry.DEFAULT_PATH))
+	registry.warnings.append_array(detail_registry.warnings)
 	generation_rules = GenerationRules.load_from_file()
 	registry_errors.append_array(generation_rules.errors)
 
@@ -500,18 +503,23 @@ func generate_at(world_pos: Vector2) -> bool:
 	return true
 
 
-func begin_stroke(mode: int, ground_id: String, diameter: float, hardness: float, strength: float) -> void:
+func begin_stroke(settings: BrushSettings) -> void:
 	if is_busy():
 		return
 	var label := "Adoucir"
-	if mode == GroundBrush.Mode.PAINT:
-		label = "Gommer" if ground_id == ChunkData.TRANSPARENT else "Peindre (%s)" % ground_id
+	if settings.mode == GroundBrush.Mode.PAINT:
+		if settings.ground_id == ChunkData.TRANSPARENT:
+			label = "Gommer"
+		elif settings.ground_id.is_empty():
+			label = "Peindre des détails"
+		else:
+			label = "Peindre (%s)" % settings.ground_id
 	var parts: Array[EditCommand] = []
 	var layer := _edit_target(parts)
 	if layer == null:
 		return
 	_pending = parts
-	_brush = GroundBrush.new(_new_canvas(layer, label), mode, ground_id, diameter, hardness, strength)
+	_brush = GroundBrush.new(_new_canvas(layer, label), settings)
 
 
 func stroke_to(world_pos: Vector2) -> void:
@@ -532,7 +540,7 @@ func end_stroke() -> void:
 	_push_with_pending(cmd)
 
 
-func start_fill(world_pos: Vector2, ground_id: String, threshold: float) -> void:
+func start_fill(world_pos: Vector2, settings: BrushSettings, threshold: float) -> void:
 	if is_busy():
 		return
 	var parts: Array[EditCommand] = []
@@ -540,7 +548,7 @@ func start_fill(world_pos: Vector2, ground_id: String, threshold: float) -> void
 	if layer == null:
 		return
 	_pending = parts
-	_fill = GroundFill.new(_new_canvas(layer, "Remplir (%s)" % ground_id), world_pos, ground_id, threshold)
+	_fill = GroundFill.new(_new_canvas(layer, "Remplir (%s)" % settings.ground_id), world_pos, settings, threshold)
 
 
 ## Advances the fill. True when it is over (its command is then in the history).

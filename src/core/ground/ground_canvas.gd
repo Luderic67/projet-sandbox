@@ -15,6 +15,10 @@ var _bytes: Dictionary = {} # Vector2i -> Array (2 PackedByteArray being edited)
 var _before: Dictionary = {} # Vector2i -> {"bytes", "palette", "genere_intact"}
 var _dirty_frame: Dictionary = {} # Vector2i -> true
 var _dirty_rect: Dictionary = {} # Vector2i -> Rect2i (cumulated)
+var _details: Dictionary = {} # Vector2i -> PackedByteArray (details image being edited)
+var _details_before: Dictionary = {} # Vector2i -> Image or null (copy taken when first edited)
+var _det_frame: Dictionary = {} # Vector2i -> true
+var _det_rect: Dictionary = {} # Vector2i -> Rect2i (cumulated)
 const ALL_SIDES := 15
 const SIDE_DIRS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const NEIGHBOR_DIRS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0),
@@ -82,6 +86,32 @@ func mark_dirty(c: Vector2i, texel_rect: Rect2i) -> void:
 	_dirty_rect[c] = _dirty_rect[c].merge(texel_rect) if _dirty_rect.has(c) else texel_rect
 
 
+## The details bytes (RGBA8 256², ADR-0013) of a chunk for this operation: a copy of its details image,
+## or zeros. Empty when the chunk is locked. Edits are handed back with mark_details_dirty().
+func details_for(c: Vector2i) -> PackedByteArray:
+	if _details.has(c):
+		return _details[c]
+	if bytes_for(c).is_empty():
+		return PackedByteArray()
+	var img := _layer.get_details(c)
+	_details_before[c] = img.duplicate() if img != null else null
+	var bytes := PackedByteArray()
+	if img != null:
+		bytes = img.get_data()
+	else:
+		var n := WorldData.TEXELS_PER_CHUNK
+		bytes.resize(n * n * 4)
+	_details[c] = bytes
+	return bytes
+
+
+## Stores the edited details bytes of c (from details_for) and the texel rect that changed.
+func mark_details_dirty(c: Vector2i, texel_rect: Rect2i, bytes: PackedByteArray) -> void:
+	_details[c] = bytes
+	_det_frame[c] = true
+	_det_rect[c] = _det_rect[c].merge(texel_rect) if _det_rect.has(c) else texel_rect
+
+
 ## Lets finish() refresh the seam bands of intact generated neighbours (ADR-0008).
 func set_generator(g: TerrainGenerator) -> void:
 	_generator = g
@@ -99,6 +129,12 @@ func write_generated(c: Vector2i) -> void:
 		return
 	_write_banded(c)
 	note_state_changed(c)
+	if _details.has(c) or _layer.get_details(c) != null: # generation clears the chunk's details
+		var det := details_for(c)
+		if not det.is_empty():
+			det.fill(0)
+			mark_details_dirty(c, _full_rect(), det)
+			flush()
 
 
 func _write_banded(c: Vector2i) -> void:
@@ -120,8 +156,18 @@ func _write_banded(c: Vector2i) -> void:
 func flush() -> void:
 	for c in _dirty_frame:
 		_layer.get_chunk(c).write_bytes(_bytes[c])
-		_layer.chunk_ground_changed.emit(c)
+		if not _det_frame.has(c):
+			_layer.chunk_ground_changed.emit(c)
 	_dirty_frame.clear()
+	var n := WorldData.TEXELS_PER_CHUNK
+	for c in _det_frame:
+		var img := _layer.get_details(c)
+		if img == null:
+			_layer.set_details(c, Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, _details[c]))
+		else:
+			img.set_data(n, n, false, Image.FORMAT_RGBA8, _details[c])
+		_layer.chunk_ground_changed.emit(c)
+	_det_frame.clear()
 
 
 ## Ends the operation: returns an already applied command, or null when nothing changed.
@@ -145,6 +191,9 @@ func finish() -> GroundEditCommand:
 	for c in touched:
 		var chunk := _layer.get_chunk(c)
 		var b: Dictionary = _before[c]
+		var details_before: Image = _details_before[c] if _details_before.has(c) else _layer.get_details(c)
+		if _details.has(c) and _details[c].count(0) == _details[c].size():
+			_layer.set_details(c, null) # an all-zero details image is not stored
 		var palette_before_cleanup := chunk.palette.duplicate()
 		chunk.free_unused_slots(_neighbor_edge_types(c))
 		var existed: bool = b["existed"]
@@ -154,6 +203,8 @@ func finish() -> GroundEditCommand:
 		if not existed and not remains:
 			continue
 		var rect: Rect2i = _dirty_rect.get(c, Rect2i())
+		if _det_rect.has(c):
+			rect = rect.merge(_det_rect[c]) if rect.has_area() else _det_rect[c]
 		if not _is_prefix(chunk.palette, palette_before_cleanup) or not existed or not remains:
 			rect = _full_rect() # channels were packed, or the chunk appears or disappears: the whole chunk changed
 		if existed and remains and not rect.has_area() and chunk.palette == b["palette"] \
@@ -162,7 +213,7 @@ func finish() -> GroundEditCommand:
 		if existed:
 			var old := ChunkData.from_images(c, b["palette"], _image_from(b["bytes"][0]), _image_from(b["bytes"][1]))
 			old.genere_intact = b["genere_intact"]
-			before.append(ChunkSnapshot.capture(old, rect, _layer.get_details(c)))
+			before.append(ChunkSnapshot.capture(old, rect, details_before))
 		else:
 			before.append(ChunkSnapshot.capture_absent(c))
 		after.append(ChunkSnapshot.capture(chunk, rect, _layer.get_details(c)) if remains else ChunkSnapshot.capture_absent(c))
@@ -252,8 +303,11 @@ func abort() -> void:
 		chunk.write_bytes(b["bytes"])
 		chunk.palette = b["palette"].duplicate()
 		chunk.genere_intact = b["genere_intact"]
+		if _details_before.has(c):
+			_layer.set_details(c, _details_before[c])
 		_layer.chunk_ground_changed.emit(c)
 	_dirty_frame.clear()
+	_det_frame.clear()
 
 
 ## The layer chunk holds nothing: only the transparent slot (after cleanup; a zero-weight slot kept for a

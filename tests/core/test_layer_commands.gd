@@ -8,7 +8,7 @@ func _s() -> WorldSession:
 
 
 func _paint(s: WorldSession, id: String, x: float, y := 6600.0) -> void:
-	s.begin_stroke(GroundBrush.Mode.PAINT, id, 128.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, id, 128.0, 1.0, 1.0))
 	s.stroke_to(Vector2(x, y))
 	s.end_stroke()
 
@@ -164,7 +164,7 @@ func test_dossier_cache_et_verrouille():
 	var notices := []
 	s.notice.connect(func(t): notices.append(t))
 	s.set_active_layer(a)
-	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0))
 	assert_false(s.is_busy())
 	assert_eq(notices, ["Ce calque est verrouillé."])
 

@@ -381,7 +381,7 @@ func _begin_stroke(pos: Vector2) -> void:
 		id = _selected_ground()
 	elif _tool == Tool.ERASE:
 		id = ChunkData.TRANSPARENT
-	_session.begin_stroke(mode, id, _size_slider.value, _hardness_slider.value / 100.0, _strength_slider.value / 100.0)
+	_session.begin_stroke(BrushSettings.of(mode, id, _size_slider.value, _hardness_slider.value / 100.0, _strength_slider.value / 100.0))
 	if _session.is_busy():
 		_stroking = true
 		_session.stroke_to(pos)
@@ -395,7 +395,7 @@ func _end_stroke() -> void:
 
 
 func _start_fill(pos: Vector2) -> void:
-	_session.start_fill(pos, _selected_ground(), _threshold_slider.value / 100.0)
+	_session.start_fill(pos, BrushSettings.of(GroundBrush.Mode.PAINT, _selected_ground()), _threshold_slider.value / 100.0)
 	if _session.is_busy():
 		_filling = true
 		_fill_started = Time.get_ticks_msec() / 1000.0

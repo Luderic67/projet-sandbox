@@ -2,6 +2,7 @@ class_name GroundFill
 extends RefCounted
 ## Fill (ADR-0011): from the clicked texel, takes its dominant type D and spreads (4-connectivity, across
 ## unlocked chunks) over the texels where weight(D) >= threshold, moving weight(D) to the new type.
+## Accepted texels also get the checked detail kinds (ADR-0013); with no ground type (""), only those.
 ## Runs in slices within a time budget, without threads. The result does not depend on the slicing.
 
 const N := WorldData.TEXELS_PER_CHUNK
@@ -10,6 +11,8 @@ const W := WorldData.MAX_CHUNKS
 var _canvas: GroundCanvas
 var _layer: LayerData
 var _ground_id: String
+var _det_channels := PackedInt32Array()
+var _det_byte := 0 # encoded detail written (density from the strength, distribution)
 var _threshold_byte: float
 var _dominant := ""
 var _done := false
@@ -26,10 +29,16 @@ var _dead := PackedByteArray() # refused or locked
 var _work: Array[int] = [] # chunk indices with pending texels
 
 
-func _init(canvas: GroundCanvas, start_world_pos: Vector2, ground_id: String, threshold: float) -> void:
+func _init(canvas: GroundCanvas, start_world_pos: Vector2, settings: BrushSettings, threshold: float) -> void:
 	_canvas = canvas
 	_layer = canvas.layer()
-	_ground_id = ground_id
+	_ground_id = settings.ground_id
+	var ground_id := _ground_id
+	if ground_id != ChunkData.TRANSPARENT:
+		for ch in settings.detail_channels:
+			if ch >= 0 and ch < 4 and not _det_channels.has(ch):
+				_det_channels.append(ch)
+	_det_byte = DetailMath.encode(roundi(clampf(settings.strength, 0.0, 1.0) * 127), settings.regular)
 	_threshold_byte = clampf(threshold, 0.0, 1.0) * 255.0
 	var count := W * W
 	_incoming.resize(count)
@@ -137,12 +146,21 @@ func _process_chunk(ci: int, start: int, budget_usec: int) -> bool:
 		if v > 0 and v >= _threshold_byte:
 			queue.append(l)
 	if not queue.is_empty() and _tslot[ci] == -2:
-		_tslot[ci] = _canvas.ensure_slot(c, _ground_id)
-		if _tslot[ci] < 0:
-			_dead[ci] = 1
+		if _ground_id.is_empty():
+			_tslot[ci] = -1 # details only: no weight moves
+		else:
+			_tslot[ci] = _canvas.ensure_slot(c, _ground_id)
+			if _tslot[ci] < 0:
+				_dead[ci] = 1
 	var ts := _tslot[ci]
+	var moves := ts >= 0
 	var tch := ts % 4
 	var t_in_0 := ts < 4
+	var det := PackedByteArray()
+	if not _det_channels.is_empty() and not _dead[ci] and not queue.is_empty():
+		det = _canvas.details_for(c)
+	var det_q := _det_byte >> 1
+	var det_changed := false
 	var min_x := N
 	var min_y := N
 	var max_x := -1
@@ -154,18 +172,23 @@ func _process_chunk(ci: int, start: int, budget_usec: int) -> bool:
 			head += 1
 			var x := l % N
 			var y := l / N
-			# Transfer weight(D) to the new type.
-			var di := l * 4 + dch
-			var ti := l * 4 + tch
-			var dv: int = g0[di] if d_in_0 else g1[di]
-			if t_in_0:
-				g0[ti] += dv
-			else:
-				g1[ti] += dv
-			if d_in_0:
-				g0[di] = 0
-			else:
-				g1[di] = 0
+			if moves: # transfer weight(D) to the new type
+				var di := l * 4 + dch
+				var ti := l * 4 + tch
+				var dv: int = g0[di] if d_in_0 else g1[di]
+				if t_in_0:
+					g0[ti] += dv
+				else:
+					g1[ti] += dv
+				if d_in_0:
+					g0[di] = 0
+				else:
+					g1[di] = 0
+			if not det.is_empty():
+				for ch in _det_channels:
+					if det_q > (det[l * 4 + ch] >> 1):
+						det[l * 4 + ch] = _det_byte
+						det_changed = true
 			min_x = mini(min_x, x)
 			max_x = maxi(max_x, x)
 			min_y = mini(min_y, y)
@@ -198,7 +221,11 @@ func _process_chunk(ci: int, start: int, budget_usec: int) -> bool:
 	b[1] = g1
 	_visited[ci] = visited
 	if max_x >= 0:
-		_canvas.mark_dirty(c, Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
+		var r := Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+		if moves:
+			_canvas.mark_dirty(c, r)
+		if det_changed:
+			_canvas.mark_details_dirty(c, r, det)
 	if finished and _incoming[ci] != null and not _incoming[ci].is_empty():
 		return false # texels came back from a neighbour meanwhile (not possible within one chunk, kept for safety)
 	return finished

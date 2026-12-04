@@ -55,7 +55,7 @@ func _demo_paint() -> void:
 
 func _demo_stroke(id: String, diameter: float, hardness: float, strength: float, pts: Array, scale_units: float) -> void:
 	for pass_i in 3:
-		session.begin_stroke(GroundBrush.Mode.PAINT, id, diameter, hardness, strength)
+		session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, id, diameter, hardness, strength))
 		for p in pts:
 			session.stroke_to(p * scale_units + Vector2(pass_i * 23.0, pass_i * -17.0))
 		session.end_stroke()
@@ -65,7 +65,7 @@ func _demo_stroke(id: String, diameter: float, hardness: float, strength: float,
 func _bench_stroke(diameter: float, speed: float, mode: int) -> void:
 	var o := float(WorldData.CHUNK_SIZE)
 	var pts := [Vector2(6.1, 6.1), Vector2(9.9, 6.4), Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)]
-	session.begin_stroke(mode, "terre", diameter, 0.3, 0.5)
+	session.begin_stroke(BrushSettings.of(mode, "terre", diameter, 0.3, 0.5))
 	var seg := 0
 	var pos: Vector2 = pts[0] * o
 	session.stroke_to(pos)
