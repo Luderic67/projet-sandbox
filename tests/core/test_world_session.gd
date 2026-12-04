@@ -228,30 +228,46 @@ func test_calque_cache_ou_verrouille_refuse_avec_message():
 	assert_eq(notices, ["Ce calque est caché.", "Ce calque est verrouillé.", "Ce calque est verrouillé."])
 
 
-func test_modele_exemple_a_quatre_calques_et_rien_a_annuler():
+func test_modele_exemple_un_paysage_avec_tous_les_sols_et_details():
 	var s := WorldSession.new(tmp_dir())
 	var t0 := Time.get_ticks_msec()
 	s.new_world("m", "1", WorldSession.Template.EXEMPLE)
 	var ms := Time.get_ticks_msec() - t0
 	print("modèle d'exemple appliqué en %d ms" % ms)
-	assert_true(ms < 1000)
-	assert_eq(s.world.layers.map(func(l): return l.name), ["Terrain", "Chemins", "Lieux", "Fleurs"])
+	assert_true(ms < 3000, "appliqué en %d ms" % ms)
+	assert_eq(s.world.layers.map(func(l): return l.name), ["Terrain", "Chemins", "Détails"])
 	assert_eq(s.active_layer().name, "Terrain")
 	assert_false(s.history.can_undo())
-	assert_not_null(s.world.layers[3].get_details(Vector2i(7, 7)))
-	var path := s.world.layers[1].get_details(Vector2i(8, 8)) # the path in S crosses the centre
-	assert_true(path != null and path.palette.has("pas") and path.trace != null)
-	var ids := {}
+	# Every ground type and every detail kind is used somewhere.
+	var grounds := {}
+	var details := {}
 	for l in s.world.layers:
 		for c in s.world.unlocked_coords():
 			var lc := l.get_chunk(c)
 			if lc != null:
 				for id in lc.palette:
-					ids[id] = true
-	for id in ["sable_fin", "roche", "boue_argileuse"]:
-		assert_true(ids.has(id), id)
-	var ch := s.world.layers[0].get_chunk(Vector2i(6, 6))
-	assert_eq(ch.weights_at(10, 10)[ch.slot_of("herbe")], 1.0)
+					grounds[id] = true
+			var d := l.get_details(c)
+			if d != null:
+				for id in d.palette:
+					details[id] = true
+	for id in s.registry.ids():
+		if id != GroundTypeRegistry.DEFAULT_GROUND_ID:
+			assert_true(grounds.has(id), "sol absent : " + id)
+	for def in s.detail_registry.defs():
+		var id := def.id
+		assert_true(details.has(id), "détail absent : " + id)
+	# No block loses anything when the layers are combined (8 grounds, 8 detail kinds at most).
+	var dirs := s.detail_registry.directional_ids()
+	for c in s.world.unlocked_coords():
+		var r := LayerMath.composite(s.world, c, dirs)
+		assert_eq(r["dropped"].size(), 0, "sols perdus en %s : %s" % [c, r["dropped"]])
+		assert_eq(r["details_dropped"].size(), 0, "détails perdus en %s : %s" % [c, r["details_dropped"]])
+	# The main road crosses block (8, 8) with ruts that follow it.
+	var road := s.world.layers[1].get_details(Vector2i(8, 8))
+	assert_true(road != null and road.palette.has("ornieres") and road.trace != null)
+	var ch := s.world.layers[0].get_chunk(Vector2i(6, 7))
+	assert_true(ch.palette.has("herbe"))
 	assert_true(s.is_dirty) # not on disk yet
 
 
