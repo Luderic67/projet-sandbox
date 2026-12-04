@@ -1,11 +1,13 @@
 class_name WorldSerializer
 extends RefCounted
-## Readable save format: a folder with world.json + chunks/<x>_<y>_ground{0,1}.png (ADR-0004).
+## Readable save format (ADR-0004): a folder with world.json + layers/<id>/<x>_<y>_ground{0,1}.png and
+## <x>_<y>_details.png (format 2, ADR-0013). Format 1 (chunks/<x>_<y>_ground{0,1}.png) is still read.
 
-const FORMAT_VERSION := 1
+const FORMAT_VERSION := 2
 const WORLDS_ROOT := "user://worlds"
 const WORLD_FILE := "world.json"
-const CHUNKS_DIR := "chunks"
+const CHUNKS_DIR := "chunks" # format 1
+const LAYERS_DIR := "layers"
 
 const ERR_UNREADABLE := "Fichier world.json introuvable ou illisible."
 const ERR_FUTURE := "Ce monde vient d'une version plus récente du jeu (format %d)."
@@ -17,42 +19,71 @@ const RESERVED_NAMES := ["CON", "PRN", "AUX", "NUL",
 	"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"]
 
 
-static func save_world(world: WorldData, dir_path: String, _active_layer_id := -1) -> Error:
-	var chunks_path := dir_path.path_join(CHUNKS_DIR)
-	var err := DirAccess.make_dir_recursive_absolute(chunks_path)
+static func save_world(world: WorldData, dir_path: String, active_layer_id := -1) -> Error:
+	var layers_path := dir_path.path_join(LAYERS_DIR)
+	var err := DirAccess.make_dir_recursive_absolute(layers_path)
 	if err != OK:
 		return err
-	var chunk_entries := []
-	var expected_files := {}
+	var unlocked := []
 	for c in world.unlocked_coords():
-		# Interim (palier 1b, tasks 2-7): only the bottom layer is saved, in format 1. Format 2 comes with task 8.
-		var chunk := _v1_chunk(world, c)
-		var entry := {"x": c.x, "y": c.y, "palette": Array(_rename(chunk.palette, ChunkData.TRANSPARENT, GroundTypeRegistry.DEFAULT_GROUND_ID))}
-		if chunk.genere_intact:
-			entry["genere_intact"] = true # optional field, absent = false (ADR-0008)
-		chunk_entries.append(entry)
-		for i in 2:
-			var file_name := _chunk_file(c, i)
-			expected_files[file_name] = true
-			err = chunk.ground[i].save_png(chunks_path.path_join(file_name))
-			if err != OK:
-				return err
+		unlocked.append([c.x, c.y])
+	var folders := []
+	for fo in world.folders:
+		folders.append({"id": fo.id, "name": fo.name, "visible": fo.visible, "locked": fo.locked, "collapsed": fo.collapsed})
+	var layer_entries := []
+	var expected_dirs := {}
+	for l in world.layers:
+		var lpath := layers_path.path_join(str(l.id))
+		err = DirAccess.make_dir_recursive_absolute(lpath)
+		if err != OK:
+			return err
+		expected_dirs[str(l.id)] = true
+		var expected_files := {}
+		var chunk_entries := []
+		for c in l.chunk_coords():
+			if not world.is_unlocked(c):
+				continue # a layer only holds unlocked chunks
+			var chunk := l.get_chunk(c)
+			var entry := {"x": c.x, "y": c.y, "palette": Array(chunk.palette)}
+			if chunk.genere_intact:
+				entry["genere_intact"] = true # optional fields, absent = false (ADR-0008)
+			var images: Array[Image] = [chunk.ground[0], chunk.ground[1]]
+			var names: Array[String] = [_chunk_file(c, 0), _chunk_file(c, 1)]
+			var details := l.get_details(c)
+			if details != null:
+				entry["details"] = true
+				images.append(details)
+				names.append(_details_file(c))
+			for i in images.size():
+				expected_files[names[i]] = true
+				err = images[i].save_png(lpath.path_join(names[i]))
+				if err != OK:
+					return err
+			chunk_entries.append(entry)
+		layer_entries.append({"id": l.id, "name": l.name, "visible": l.visible, "locked": l.locked,
+			"opacity": l.opacity, "folder": l.folder_id, "chunks": chunk_entries})
+		_remove_files_except(lpath, expected_files)
 	var data := {
 		"format_version": FORMAT_VERSION,
 		"name": world.world_name,
 		"seed": str(world.world_seed), # string: JSON numbers are floats and would lose precision
 		"size_in_chunks": WorldData.MAX_CHUNKS,
-		"chunks": chunk_entries,
+		"unlocked": unlocked,
+		"active_layer": active_layer_id,
+		"folders": folders,
+		"layers": layer_entries,
 	}
 	var f := FileAccess.open(dir_path.path_join(WORLD_FILE), FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
 	f.store_string(JSON.stringify(data, "\t"))
 	f.close()
-	# Remove files of chunks that are no longer unlocked.
-	for file_name in DirAccess.get_files_at(chunks_path):
-		if file_name.ends_with(".png") and not expected_files.has(file_name):
-			DirAccess.remove_absolute(chunks_path.path_join(file_name))
+	# Layers no longer in the world, and the format-1 chunks folder, are removed.
+	for sub in DirAccess.get_directories_at(layers_path):
+		if not expected_dirs.has(sub):
+			_remove_dir(layers_path.path_join(sub))
+	if DirAccess.dir_exists_absolute(dir_path.path_join(CHUNKS_DIR)):
+		_remove_dir(dir_path.path_join(CHUNKS_DIR))
 	return OK
 
 
@@ -61,26 +92,31 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 	if not FileAccess.file_exists(json_path):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(json_path))
-	if typeof(data) != TYPE_DICTIONARY or not _has_fields(data, ["format_version", "name", "seed", "chunks"]) \
-			or typeof(data["chunks"]) != TYPE_ARRAY:
+	if typeof(data) != TYPE_DICTIONARY or not _has_fields(data, ["format_version", "name", "seed"]):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
 	if not _is_number(data["format_version"]) or not (_is_number(data["seed"]) or typeof(data["seed"]) == TYPE_STRING):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
 	var version := int(data["format_version"])
 	if version > FORMAT_VERSION:
 		return WorldLoadResult.failed(ERR_FUTURE % version)
-
-	var result := WorldLoadResult.new()
 	var world := WorldData.new()
 	world.world_name = str(data["name"])
 	world.world_seed = str(data["seed"]).to_int() if typeof(data["seed"]) == TYPE_STRING else int(data["seed"])
+	if version <= 1:
+		return _load_v1(data, dir_path, world, registry)
+	return _load_v2(data, dir_path, world, registry)
+
+
+## Format 1 (palier 1): one set of chunks becomes the layer "Terrain" (id 1); chunks that are 100 % vierge
+## are not stored, vierge becomes transparent (ADR-0013).
+static func _load_v1(data: Dictionary, dir_path: String, world: WorldData, registry: GroundTypeRegistry) -> WorldLoadResult:
+	if typeof(data.get("chunks")) != TYPE_ARRAY:
+		return WorldLoadResult.failed(ERR_UNREADABLE)
+	var result := WorldLoadResult.new()
 	var warned := {}
 	var terrain := LayerData.new(world, world.new_layer_id(), "Terrain")
 	for entry in data["chunks"]:
-		if typeof(entry) != TYPE_DICTIONARY or not _has_fields(entry, ["x", "y", "palette"]) \
-				or not _is_number(entry["x"]) or not _is_number(entry["y"]) or not _is_string_array(entry["palette"]):
-			return WorldLoadResult.failed(ERR_UNREADABLE)
-		if entry.has("genere_intact") and typeof(entry["genere_intact"]) != TYPE_BOOL:
+		if not _valid_chunk_entry(entry):
 			return WorldLoadResult.failed(ERR_UNREADABLE)
 		var c := Vector2i(int(entry["x"]), int(entry["y"]))
 		var palette := PackedStringArray(entry["palette"])
@@ -90,10 +126,7 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 			if img == null or not world.in_bounds(c) or palette.size() > ChunkData.MAX_PALETTE:
 				return WorldLoadResult.failed(ERR_CHUNK % [c.x, c.y])
 			images.append(img)
-		for id in palette:
-			if not registry.has(id) and not warned.has(id):
-				warned[id] = true
-				result.warnings.append(WARN_UNKNOWN_GROUND % id)
+		_warn_unknown(palette, registry, warned, result)
 		world.add_unlocked(c)
 		var chunk := ChunkData.from_images(c, _rename(palette, GroundTypeRegistry.DEFAULT_GROUND_ID, ChunkData.TRANSPARENT), images[0], images[1])
 		chunk.genere_intact = entry.get("genere_intact", false)
@@ -103,6 +136,126 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 	result.active_layer_id = terrain.id
 	result.world = world
 	return result
+
+
+static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, registry: GroundTypeRegistry) -> WorldLoadResult:
+	if typeof(data.get("unlocked")) != TYPE_ARRAY or typeof(data.get("layers")) != TYPE_ARRAY \
+			or typeof(data.get("folders", [])) != TYPE_ARRAY or not _is_number(data.get("active_layer", -1)):
+		return WorldLoadResult.failed(ERR_UNREADABLE)
+	for pair in data["unlocked"]:
+		if typeof(pair) != TYPE_ARRAY or pair.size() != 2 or not _is_number(pair[0]) or not _is_number(pair[1]):
+			return WorldLoadResult.failed(ERR_UNREADABLE)
+		var c := Vector2i(int(pair[0]), int(pair[1]))
+		if not world.in_bounds(c):
+			return WorldLoadResult.failed(ERR_UNREADABLE)
+		world.add_unlocked(c)
+	var folders: Array[LayerFolder] = []
+	var max_folder := 0
+	for e in data.get("folders", []):
+		if typeof(e) != TYPE_DICTIONARY or not _is_number(e.get("id")) or typeof(e.get("name")) != TYPE_STRING \
+				or not _optional_bools(e, ["visible", "locked", "collapsed"]):
+			return WorldLoadResult.failed(ERR_UNREADABLE)
+		var fo := LayerFolder.new()
+		fo.id = int(e["id"])
+		if fo.id < 1 or folders.any(func(x): return x.id == fo.id):
+			return WorldLoadResult.failed(ERR_UNREADABLE)
+		fo.name = e["name"]
+		fo.visible = e.get("visible", true)
+		fo.locked = e.get("locked", false)
+		fo.collapsed = e.get("collapsed", false)
+		folders.append(fo)
+		max_folder = maxi(max_folder, fo.id)
+	var result := WorldLoadResult.new()
+	var warned := {}
+	var layers: Array[LayerData] = []
+	var max_layer := 0
+	for e in data["layers"]:
+		if typeof(e) != TYPE_DICTIONARY or not _is_number(e.get("id")) or typeof(e.get("name")) != TYPE_STRING \
+				or not _is_number(e.get("opacity", 1.0)) or not _is_number(e.get("folder", -1)) \
+				or typeof(e.get("chunks")) != TYPE_ARRAY or not _optional_bools(e, ["visible", "locked"]):
+			return WorldLoadResult.failed(ERR_UNREADABLE)
+		var id := int(e["id"])
+		var folder := int(e.get("folder", -1))
+		if id < 1 or layers.any(func(x): return x.id == id) \
+				or (folder != -1 and not folders.any(func(x): return x.id == folder)):
+			return WorldLoadResult.failed(ERR_UNREADABLE)
+		var l := LayerData.new(world, id, e["name"])
+		l.visible = e.get("visible", true)
+		l.locked = e.get("locked", false)
+		l.opacity = clampf(float(e.get("opacity", 1.0)), 0.0, 1.0)
+		l.folder_id = folder
+		var lpath := dir_path.path_join(LAYERS_DIR).path_join(str(id))
+		for ce in e["chunks"]:
+			if not _valid_chunk_entry(ce) or (ce.has("details") and typeof(ce["details"]) != TYPE_BOOL):
+				return WorldLoadResult.failed(ERR_UNREADABLE)
+			var c := Vector2i(int(ce["x"]), int(ce["y"]))
+			var palette := PackedStringArray(ce["palette"])
+			if not world.is_unlocked(c) or palette.size() > ChunkData.MAX_PALETTE or l.has_chunk(c):
+				return WorldLoadResult.failed(ERR_CHUNK % [c.x, c.y])
+			var images: Array[Image] = []
+			for i in 2:
+				var img := _load_chunk_image(lpath.path_join(_chunk_file(c, i)))
+				if img == null:
+					return WorldLoadResult.failed(ERR_CHUNK % [c.x, c.y])
+				images.append(img)
+			if ce.get("details", false):
+				var det := _load_chunk_image(lpath.path_join(_details_file(c)))
+				if det == null:
+					return WorldLoadResult.failed(ERR_CHUNK % [c.x, c.y])
+				l.set_details(c, det)
+			_warn_unknown(palette, registry, warned, result)
+			var chunk := ChunkData.from_images(c, palette, images[0], images[1])
+			chunk.genere_intact = ce.get("genere_intact", false)
+			l.set_chunk(chunk)
+		layers.append(l)
+		max_layer = maxi(max_layer, id)
+	world.reserve_ids(max_layer, max_folder)
+	world.set_stack(layers, folders)
+	var active := int(data.get("active_layer", -1))
+	result.active_layer_id = active if world.layer_by_id(active) != null else -1
+	result.world = world
+	return result
+
+
+static func _valid_chunk_entry(entry) -> bool:
+	return typeof(entry) == TYPE_DICTIONARY and _has_fields(entry, ["x", "y", "palette"]) \
+		and _is_number(entry["x"]) and _is_number(entry["y"]) and _is_string_array(entry["palette"]) \
+		and (not entry.has("genere_intact") or typeof(entry["genere_intact"]) == TYPE_BOOL)
+
+
+static func _optional_bools(d: Dictionary, fields: Array) -> bool:
+	for f in fields:
+		if d.has(f) and typeof(d[f]) != TYPE_BOOL:
+			return false
+	return true
+
+
+static func _warn_unknown(palette: PackedStringArray, registry: GroundTypeRegistry, warned: Dictionary,
+		result: WorldLoadResult) -> void:
+	for id in palette:
+		if id != ChunkData.TRANSPARENT and not registry.has(id) and not warned.has(id):
+			warned[id] = true
+			result.warnings.append(WARN_UNKNOWN_GROUND % id)
+
+
+static func _details_file(c: Vector2i) -> String:
+	return "%d_%d_details.png" % [c.x, c.y]
+
+
+## Removes the .png files of a folder that are not expected.
+static func _remove_files_except(path: String, expected: Dictionary) -> void:
+	for file_name in DirAccess.get_files_at(path):
+		if file_name.ends_with(".png") and not expected.has(file_name):
+			DirAccess.remove_absolute(path.path_join(file_name))
+
+
+## Removes a folder and its files (one level of subfolders, as written by this serializer).
+static func _remove_dir(path: String) -> void:
+	for sub in DirAccess.get_directories_at(path):
+		_remove_dir(path.path_join(sub))
+	for file_name in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file_name))
+	DirAccess.remove_absolute(path)
 
 
 ## Subfolders of root that contain a world.json, sorted.
@@ -197,9 +350,3 @@ static func _rename(palette: PackedStringArray, from: String, to: String) -> Pac
 	return out
 
 
-## Interim format-1 chunk: the bottom layer's chunk, or a fully transparent one.
-static func _v1_chunk(world: WorldData, c: Vector2i) -> ChunkData:
-	var chunk: ChunkData = null
-	if not world.layers.is_empty():
-		chunk = world.layers[0].get_chunk(c)
-	return chunk if chunk != null else ChunkData.create_blank(c, ChunkData.TRANSPARENT)

@@ -38,19 +38,24 @@ func test_le_json_est_lisible_et_contient_la_version():
 	assert_eq(int(data["format_version"]), WorldSerializer.FORMAT_VERSION)
 	assert_eq(data["seed"], "12345")
 	assert_eq(data["name"], "Brumeval")
-	assert_eq(data["chunks"].size(), 16)
-	assert_true(FileAccess.file_exists(dir.path_join("chunks/6_6_ground0.png")))
-	assert_true(FileAccess.file_exists(dir.path_join("chunks/6_6_ground1.png")))
+	assert_eq(data["layers"][0]["chunks"].size(), 16)
+	assert_eq(data["unlocked"].size(), 16)
+	assert_true(FileAccess.file_exists(dir.path_join("layers/1/6_6_ground0.png")))
+	assert_true(FileAccess.file_exists(dir.path_join("layers/1/6_6_ground1.png")))
+	assert_false(FileAccess.file_exists(dir.path_join("layers/1/6_6_details.png")))
 
 
 func test_resauvegarde_apres_verrouillage_supprime_le_bloc():
 	var w := _filled("m", 1, "herbe")
 	w.unlock_chunk(Vector2i(0, 0))
+	w.layers[0].set_chunk(ChunkData.create_blank(Vector2i(0, 0), "terre"))
 	var dir := tmp_dir().path_join("m")
 	WorldSerializer.save_world(w, dir)
+	assert_true(FileAccess.file_exists(dir.path_join("layers/1/0_0_ground0.png")))
+	w.layers[0].remove_chunk(Vector2i(0, 0))
 	w.lock_chunk(Vector2i(0, 0))
 	WorldSerializer.save_world(w, dir)
-	assert_false(FileAccess.file_exists(dir.path_join("chunks/0_0_ground0.png")))
+	assert_false(FileAccess.file_exists(dir.path_join("layers/1/0_0_ground0.png")))
 	assert_false(WorldSerializer.load_world(dir, reg).world.is_unlocked(Vector2i(0, 0)))
 
 
@@ -75,7 +80,7 @@ func test_version_future_refusee():
 	var w := _filled("m", 1, "herbe")
 	var dir := tmp_dir().path_join("futur")
 	WorldSerializer.save_world(w, dir)
-	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"format_version": 1', '"format_version": 99')
+	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"format_version": 2', '"format_version": 99')
 	_write(dir.path_join("world.json"), txt)
 	var r := WorldSerializer.load_world(dir, reg)
 	assert_null(r.world)
@@ -86,7 +91,7 @@ func test_png_manquant():
 	var w := _filled("m", 1, "herbe")
 	var dir := tmp_dir().path_join("trou")
 	WorldSerializer.save_world(w, dir)
-	DirAccess.remove_absolute(dir.path_join("chunks/6_6_ground1.png"))
+	DirAccess.remove_absolute(dir.path_join("layers/1/6_6_ground1.png"))
 	var r := WorldSerializer.load_world(dir, reg)
 	assert_null(r.world)
 	assert_eq(r.error, "Données du bloc (6, 6) manquantes ou invalides.")
@@ -96,7 +101,7 @@ func test_png_de_mauvaise_taille():
 	var w := _filled("m", 1, "herbe")
 	var dir := tmp_dir().path_join("taille")
 	WorldSerializer.save_world(w, dir)
-	Image.create_empty(16, 16, false, Image.FORMAT_RGBA8).save_png(dir.path_join("chunks/7_6_ground0.png"))
+	Image.create_empty(16, 16, false, Image.FORMAT_RGBA8).save_png(dir.path_join("layers/1/7_6_ground0.png"))
 	var r := WorldSerializer.load_world(dir, reg)
 	assert_null(r.world)
 	assert_eq(r.error, "Données du bloc (7, 6) manquantes ou invalides.")
@@ -189,7 +194,7 @@ func test_genere_intact_non_booleen_refuse():
 	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
 
 
-## Interim (palier 1b, until the format-2 tests of task 8): a world whose layer "Terrain" fills every
+## A world whose layer "Terrain" fills every
 ## unlocked chunk with one ground type.
 func _filled(p_name: String, p_seed: int, ground: String) -> WorldData:
 	var w := WorldData.create_new(p_name, p_seed)
@@ -198,3 +203,182 @@ func _filled(p_name: String, p_seed: int, ground: String) -> WorldData:
 		l.set_chunk(ChunkData.create_blank(c, ground))
 	w.set_stack([l] as Array[LayerData], [] as Array[LayerFolder])
 	return w
+
+
+# --- Format 2 (calques, ADR-0013) ---
+
+func test_aller_retour_v2_a_lidentique():
+	var root := tmp_dir()
+	var s := WorldSession.new(root)
+	s.new_world("m", "1")
+	var b := BrushSettings.new()
+	b.ground_id = "herbe"
+	b.detail_channels = PackedInt32Array([1])
+	s.begin_stroke(b)
+	s.stroke_to(Vector2(6600, 6600))
+	s.end_stroke()
+	var f := s.add_folder()
+	var haut := s.add_layer("Haut")
+	s.move_layer(haut, 1, f)
+	s.set_layer_opacity(haut, 0.4, 1.0)
+	s.set_folder_collapsed(f, true)
+	assert_eq(s.save(), OK)
+	var r := WorldSerializer.load_world(root.path_join(s.dir_name), s.registry)
+	assert_eq(r.error, "")
+	assert_eq(r.world.layers.size(), 2)
+	var l0 := r.world.layers[0]
+	assert_true(l0.get_chunk(Vector2i(6, 6)).is_equal(s.world.layers[0].get_chunk(Vector2i(6, 6))))
+	assert_eq(l0.get_details(Vector2i(6, 6)).get_data(), s.world.layers[0].get_details(Vector2i(6, 6)).get_data())
+	assert_eq(r.world.layers[1].opacity, 0.4)
+	assert_eq(r.world.layers[1].folder_id, f)
+	assert_eq(r.world.layers[1].name, "Haut")
+	assert_true(r.world.folder_by_id(f).collapsed)
+	assert_eq(r.active_layer_id, s.active_layer_id)
+	# the counters go on above the ids read
+	assert_true(r.world.new_layer_id() > haut)
+	assert_true(r.world.new_folder_id() > f)
+
+
+func test_session_rouvre_le_calque_actif():
+	var root := tmp_dir()
+	var s := WorldSession.new(root)
+	s.new_world("m", "1")
+	s.add_layer("A")
+	var bid := s.add_layer("B")
+	s.set_active_layer(s.world.layers[0].id)
+	s.save()
+	var s2 := WorldSession.new(root)
+	assert_eq(s2.load_world_dir(s.dir_name).error, "")
+	assert_eq(s2.active_layer_id, s.world.layers[0].id)
+	assert_true(s2.world.layer_by_id(bid) != null)
+
+
+func test_lecture_v1_devient_un_calque_terrain():
+	var dir := _ecrire_monde_v1()
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_eq(r.error, "")
+	assert_eq(r.world.layers.size(), 1)
+	var t := r.world.layers[0]
+	assert_eq(t.name, "Terrain")
+	assert_eq(t.id, 1)
+	assert_eq(r.active_layer_id, 1)
+	assert_eq(t.chunk_coords().size(), 2) # le bloc 100 % vierge n'est pas stocké
+	assert_true(t.get_chunk(Vector2i(7, 6)).palette.has("transparent"))
+	assert_false(t.get_chunk(Vector2i(7, 6)).palette.has("vierge"))
+	assert_eq(r.world.unlocked_coords().size(), 3)
+
+
+func test_rendu_combine_identique_apres_migration():
+	var dir := _ecrire_monde_v1()
+	var r := WorldSerializer.load_world(dir, reg)
+	var comp := LayerMath.composite(r.world, Vector2i(7, 6))
+	var palette: PackedStringArray = comp["palette"]
+	var bytes: Array = comp["bytes"]
+	var v1 := _v1_weights()
+	var worst := 0
+	for texel in [0, 100, 128 * 256 + 3, 200 * 256 + 250, 256 * 256 - 1]:
+		for id in ["herbe", "vierge"]:
+			var s := palette.find(id)
+			assert_true(s >= 0, id)
+			var got: int = bytes[s / 4][texel * 4 + s % 4]
+			var expected: int = v1[0][texel * 4 + (0 if id == "herbe" else 1)]
+			worst = maxi(worst, absi(got - expected))
+	assert_true(worst <= 1, "écart %d" % worst)
+
+
+func test_id_de_calque_en_double_illisible():
+	var r := _load_v2_layers('[{"id": 1, "name": "A", "visible": true, "locked": false, "opacity": 1.0, "folder": -1, "chunks": []},' \
+		+ ' {"id": 1, "name": "B", "visible": true, "locked": false, "opacity": 1.0, "folder": -1, "chunks": []}]', "[]")
+	assert_null(r.world)
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+
+
+func test_opacite_non_numerique_et_dossier_inconnu_illisibles():
+	var r := _load_v2_layers('[{"id": 1, "name": "A", "visible": true, "locked": false, "opacity": "forte", "folder": -1, "chunks": []}]', "[]")
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+	r = _load_v2_layers('[{"id": 1, "name": "A", "visible": true, "locked": false, "opacity": 1.0, "folder": 7, "chunks": []}]', "[]")
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+	r = _load_v2_layers("[]", '[{"id": 2, "name": "D", "visible": true, "locked": false, "collapsed": false},' \
+		+ ' {"id": 2, "name": "E", "visible": true, "locked": false, "collapsed": false}]')
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+	r = _load_v2_layers('[{"id": 1, "name": "A", "visible": true, "locked": false, "opacity": 1.0, "folder": 2, "chunks": []}]',
+		'[{"id": 2, "name": "D", "visible": false, "locked": false, "collapsed": false}]')
+	assert_eq(r.error, "")
+	assert_false(r.world.layer_visible(r.world.layers[0]))
+
+
+func test_sauvegarde_v2_supprime_lancien_dossier_chunks_et_les_calques_retires():
+	var dir := _ecrire_monde_v1()
+	var r := WorldSerializer.load_world(dir, reg)
+	var w := r.world
+	var extra := LayerData.new(w, w.new_layer_id(), "Extra")
+	extra.set_chunk(ChunkData.create_blank(Vector2i(6, 6), "terre"))
+	w.set_stack([w.layers[0], extra] as Array[LayerData], [] as Array[LayerFolder])
+	assert_eq(WorldSerializer.save_world(w, dir, 1), OK)
+	assert_false(DirAccess.dir_exists_absolute(dir.path_join("chunks")))
+	assert_true(FileAccess.file_exists(dir.path_join("layers/%d/6_6_ground0.png" % extra.id)))
+	w.set_stack([w.layers[0]] as Array[LayerData], [] as Array[LayerFolder])
+	assert_eq(WorldSerializer.save_world(w, dir, 1), OK)
+	assert_false(DirAccess.dir_exists_absolute(dir.path_join("layers/%d" % extra.id)))
+	assert_eq(WorldSerializer.load_world(dir, reg).world.layers.size(), 1)
+
+
+func test_details_retires_supprimes_a_la_sauvegarde():
+	var w := _filled("m", 1, "herbe")
+	var img := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+	img.set_pixel(3, 4, Color8(254, 0, 0, 0))
+	w.layers[0].set_details(Vector2i(6, 6), img)
+	var dir := tmp_dir().path_join("d")
+	WorldSerializer.save_world(w, dir)
+	assert_true(FileAccess.file_exists(dir.path_join("layers/1/6_6_details.png")))
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_eq(r.world.layers[0].get_details(Vector2i(6, 6)).get_data(), img.get_data())
+	assert_null(r.world.layers[0].get_details(Vector2i(7, 6)))
+	w.layers[0].set_details(Vector2i(6, 6), null)
+	WorldSerializer.save_world(w, dir)
+	assert_false(FileAccess.file_exists(dir.path_join("layers/1/6_6_details.png")))
+
+
+func _load_v2_layers(layers_json: String, folders_json: String) -> WorldLoadResult:
+	var dir := tmp_dir().path_join("v2")
+	DirAccess.make_dir_recursive_absolute(dir)
+	_write(dir.path_join("world.json"), '{"format_version": 2, "name": "m", "seed": "1", "size_in_chunks": 16, ' \
+		+ '"unlocked": [[6, 6]], "active_layer": -1, "folders": %s, "layers": %s}' % [folders_json, layers_json])
+	return WorldSerializer.load_world(dir, reg)
+
+
+## Weights of the mixed chunk (7, 6) of _ecrire_monde_v1: palette ["herbe", "vierge"], a gradient.
+func _v1_weights() -> Array:
+	var b0 := PackedByteArray()
+	b0.resize(256 * 256 * 4)
+	for t in 256 * 256:
+		var h := (t % 256)
+		b0[t * 4] = h
+		b0[t * 4 + 1] = 255 - h
+	var b1 := PackedByteArray()
+	b1.resize(256 * 256 * 4)
+	return [b0, b1]
+
+
+## A format-1 world (palier 1): (6, 6) 100 % vierge, (7, 6) herbe/vierge, (8, 6) 100 % herbe.
+func _ecrire_monde_v1() -> String:
+	var dir := tmp_dir().path_join("v1")
+	DirAccess.make_dir_recursive_absolute(dir.path_join("chunks"))
+	var full := PackedByteArray()
+	full.resize(256 * 256 * 4)
+	for t in 256 * 256:
+		full[t * 4] = 255
+	var zero := PackedByteArray()
+	zero.resize(256 * 256 * 4)
+	var mixed := _v1_weights()
+	var grounds := {Vector2i(6, 6): [full, zero], Vector2i(7, 6): mixed, Vector2i(8, 6): [full, zero]}
+	for c in grounds:
+		for i in 2:
+			Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, grounds[c][i]) \
+				.save_png(dir.path_join("chunks/%d_%d_ground%d.png" % [c.x, c.y, i]))
+	_write(dir.path_join("world.json"), JSON.stringify({"format_version": 1, "name": "ancien", "seed": "5",
+		"size_in_chunks": 16, "chunks": [
+			{"x": 6, "y": 6, "palette": ["vierge"]},
+			{"x": 7, "y": 6, "palette": ["herbe", "vierge"]},
+			{"x": 8, "y": 6, "palette": ["herbe"], "genere_intact": true}]}, "\t"))
+	return dir
