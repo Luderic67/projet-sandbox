@@ -22,7 +22,7 @@ func test_continuite_entre_blocs():
 
 func test_palette_et_somme():
 	var c := _gen().base_chunk(Vector2i(6, 6))
-	assert_eq(c.palette, PackedStringArray(["herbe", "terre", "roche", "boue"]))
+	assert_eq(c.palette, PackedStringArray(["herbe", "terre_battue", "roche", "boue_retournee"]))
 	assert_true(c.genere_intact)
 	var w := c.weights_at(100, 37)
 	var s := 0.0

@@ -37,11 +37,23 @@ func load_from_string(json_text: String) -> PackedStringArray:
 		if typeof(tex_data) != TYPE_DICTIONARY:
 			tex_data = {}
 		var tex := GroundTexture.from_dict(entry["id"], tex_data, found_warnings)
-		parsed[entry["id"]] = GroundTypeDef.new(entry["id"], entry["name"], Color(entry["base_color"]), int(entry["priority"]), tex)
+		var def := GroundTypeDef.new(entry["id"], entry["name"], Color(entry["base_color"]), int(entry["priority"]), tex)
+		var marks_data = entry.get("marques", {})
+		if typeof(marks_data) == TYPE_DICTIONARY:
+			def.marks = GroundMarks.from_dict(marks_data)
+		parsed[entry["id"]] = def
 	if errors.is_empty():
 		_defs = parsed
 		warnings = found_warnings
 	return errors
+
+
+## Ground ids of paliers 1 and 1b renamed in palier 1c (ADR-0014 §1); any other id is returned as is.
+const RENAMED := {"terre": "terre_battue", "sable": "sable_fin", "boue": "boue_retournee", "neige": "neige_poudreuse"}
+
+
+static func migrate_id(id: String) -> String:
+	return RENAMED.get(id, id)
 
 
 func has(id: String) -> bool:

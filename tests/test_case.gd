@@ -78,3 +78,8 @@ func _fail(detail: String, msg: String) -> void:
 
 static func _is_number(v) -> bool:
 	return typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT
+
+
+func assert_almost_eq(actual: float, expected: float, msg := "", eps := 1e-4) -> void:
+	if absf(actual - expected) > eps:
+		_fail("attendu %s, obtenu %s" % [str(expected), str(actual)], msg)

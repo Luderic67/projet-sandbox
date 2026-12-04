@@ -56,7 +56,7 @@ func _demo_paint() -> void:
 	_demo_stroke("herbe", 512.0, 0.3, 0.9, [Vector2(6.3, 6.3), Vector2(7.7, 6.3), Vector2(7.7, 7.7), Vector2(7.2, 7.7),
 			Vector2(7.2, 6.6), Vector2(6.3, 6.6)], o)
 	_demo_stroke("herbe", 400.0, 0.1, 0.9, [Vector2(6.2, 6.5), Vector2(7.5, 6.45), Vector2(7.45, 7.6)], o)
-	_demo_stroke("terre", 300.0, 0.2, 0.7, [Vector2(7.05, 6.4), Vector2(7.3, 6.55), Vector2(7.2, 6.75)], o)
+	_demo_stroke("terre_battue", 300.0, 0.2, 0.7, [Vector2(7.05, 6.4), Vector2(7.3, 6.55), Vector2(7.2, 6.75)], o)
 	_demo_stroke("roche", 220.0, 0.5, 0.8, [Vector2(7.6, 7.25), Vector2(7.75, 7.4)], o)
 	session.generate_at(Vector2(5.5, 6.5) * o)
 
@@ -73,7 +73,7 @@ func _demo_stroke(id: String, diameter: float, hardness: float, strength: float,
 func _bench_stroke(diameter: float, speed: float, mode: int, pts: Array = [Vector2(6.1, 6.1), Vector2(9.9, 6.4),
 		Vector2(6.2, 7.6), Vector2(9.8, 8.2), Vector2(6.3, 9.8)]) -> void:
 	var o := float(WorldData.CHUNK_SIZE)
-	session.begin_stroke(BrushSettings.of(mode, "terre", diameter, 0.3, 0.5))
+	session.begin_stroke(BrushSettings.of(mode, "terre_battue", diameter, 0.3, 0.5))
 	var seg := 0
 	var pos: Vector2 = pts[0] * o
 	session.stroke_to(pos)
@@ -161,7 +161,7 @@ func _handle_screenshot_arg() -> void:
 func _check_composite() -> void:
 	var w := session.world
 	var coords: Array[Vector2i] = [Vector2i(6, 6), Vector2i(7, 6), Vector2i(6, 7), Vector2i(7, 7)]
-	var specs := [["terre", 1.0, true], ["herbe", 0.7, true], ["roche", 0.8, false]]
+	var specs := [["terre_battue", 1.0, true], ["herbe", 0.7, true], ["roche", 0.8, false]]
 	var layers: Array[LayerData] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -172,7 +172,7 @@ func _check_composite() -> void:
 		for c in coords:
 			var ch := l.ensure_chunk(c)
 			var s := ch.ensure_slot(spec[0])
-			var s2 := ch.ensure_slot("sable")
+			var s2 := ch.ensure_slot("sable_fin")
 			var b := ch.read_bytes()
 			var det := PackedByteArray()
 			det.resize(256 * 256 * 4)
@@ -232,7 +232,7 @@ func _demo_layers() -> void:
 	_demo_fill(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe"), Vector2(6.5, 6.5) * o)
 	session.add_layer("Chemins")
 	for pass_i in 3:
-		session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "terre", 150.0, 0.45, 0.9))
+		session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "terre_battue", 150.0, 0.45, 0.9))
 		for p in [Vector2(6.1, 7.3), Vector2(6.6, 7.05), Vector2(7.0, 7.2), Vector2(7.4, 7.0), Vector2(7.9, 6.6), Vector2(8.4, 6.5)]:
 			session.stroke_to(p * o + Vector2(pass_i * 9.0, pass_i * -6.0))
 		session.end_stroke()
@@ -260,7 +260,7 @@ func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:
 ## Debug: the 4 layer scenarios of ADR-0013, one line each, on a blank world each time.
 func _bench_layers() -> void:
 	var o := float(WorldData.CHUNK_SIZE)
-	var grounds := ["herbe", "terre", "roche", "sable", "boue", "neige"]
+	var grounds := ["herbe", "terre_battue", "roche", "sable_fin", "boue_retournee", "neige_poudreuse"]
 	# 4. Memory (first, from a fresh process): 10 full layers on the 16 × 16 chunks, 3 of them with details.
 	session.new_world("banc", "1", WorldSession.Template.VIERGE)
 	session.execute(UnlockAllCommand.new(session.world))
@@ -305,7 +305,7 @@ func _bench_layers() -> void:
 	session.new_world("banc", "1", WorldSession.Template.VIERGE)
 	session.execute(UnlockAllCommand.new(session.world))
 	var all := session.world.unlocked_coords()
-	var big := _bench_layer("terre", all, true)
+	var big := _bench_layer("terre_battue", all, true)
 	session.world.set_stack([_bench_layer("herbe", all, false), big] as Array[LayerData], [] as Array[LayerFolder])
 	camera.frame_rect(_unlocked_rect(session.world).grow(-3.0 * o)) # a usual view: part of the map
 	await _bench_idle()

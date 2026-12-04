@@ -21,7 +21,7 @@ static func apply(session: WorldSession) -> void:
 			_fill(session, BrushSettings.of(GroundBrush.Mode.PAINT, "herbe"), (first + Vector2(x + 0.5, y + 0.5)) * o)
 	# Chemins: a dirt path in S, from the left edge to the right edge.
 	session.set_active_layer(session.add_layer("Chemins"))
-	session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "terre", 96.0, 0.3, 0.8))
+	session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "terre_battue", 96.0, 0.3, 0.8))
 	var steps := 48
 	for i in steps + 1:
 		var t := float(i) / steps

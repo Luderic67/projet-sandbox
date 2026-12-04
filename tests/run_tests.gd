@@ -11,7 +11,10 @@ func _initialize() -> void:
 	files.sort()
 	var passed := 0
 	var failed := 0
+	var only := OS.get_environment("TEST_FILTER") # optional: only the test files whose path contains it
 	for path in files:
+		if not only.is_empty() and not path.contains(only):
+			continue
 		var script: GDScript = load(path)
 		if script == null or not script.can_instantiate():
 			print("FAIL %s — script illisible" % path.get_file())

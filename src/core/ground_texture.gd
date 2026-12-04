@@ -2,8 +2,10 @@ class_name GroundTexture
 extends RefCounted
 ## Procedural grain of a ground type (ADR-0012): a motif known by the shader plus 5 parameters in [0, 1].
 
-enum Motif { PRAIRIE, CAILLOUX, FISSURES, GRAIN, APLAT }
-const MOTIF_NAMES := ["prairie", "cailloux", "fissures", "grain", "aplat"]
+enum Motif { PRAIRIE, CAILLOUX, FISSURES, GRAIN, APLAT, TERRE_BATTUE, TERRE_CRAQUELEE, DALLES, SABLE_RIDE, SABLE_FIN,
+	BOUE_RETOURNEE, BOUE_ARGILEUSE, NEIGE_POUDREUSE, NEIGE_SOUFFLEE, NEIGE_TASSEE }
+const MOTIF_NAMES := ["prairie", "cailloux", "fissures", "grain", "aplat", "terre_battue", "terre_craquelee", "dalles",
+	"sable_ride", "sable_fin", "boue_retournee", "boue_argileuse", "neige_poudreuse", "neige_soufflee", "neige_tassee"]
 const PARAM_NAMES := ["nuance", "grain", "densite", "contraste", "teinte"]
 
 var motif: int = Motif.APLAT
