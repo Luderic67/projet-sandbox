@@ -39,6 +39,11 @@ var _keep := {} # Vector2i -> PackedFloat32Array: product of the pending dabs' k
 var _cov := {} # Vector2i -> PackedFloat32Array: maximum of the pending dabs' profiles per texel
 var _keep_rect := {} # Vector2i -> Rect2i covered by pending dabs
 var _slot := {} # Vector2i -> slot of the painted type in that chunk
+var _traces := false # a painted kind follows the stroke: the brush records the stroke trace (ADR-0014 §5)
+var _erase_dir := false # an erased kind follows the stroke: the trace goes where none of them is left
+var _stroke := StrokeMath.new()
+var _trace_queue: Array[int] = [] # segments of the stroke whose trace is still to write
+var _trace_best := {} # Vector2i -> PackedFloat32Array: distance to the stroke of each texel's trace (this stroke)
 
 
 func _init(canvas: GroundCanvas, settings: BrushSettings) -> void:
@@ -59,6 +64,10 @@ func _init(canvas: GroundCanvas, settings: BrushSettings) -> void:
 			_det_ids = _unique(settings.detail_ids)
 	_needs_keep = _mode == Mode.SMOOTH or _paints_ground or not _erase_ids.is_empty()
 	_needs_cov = not _det_ids.is_empty()
+	for id in _det_ids:
+		_traces = _traces or canvas.directional.has(id)
+	for id in _erase_ids:
+		_erase_dir = _erase_dir or canvas.directional.has(id)
 	_rng.seed = 1
 	_keep_lut.resize(LUT_SIZE + 1)
 	_prof_lut.resize(LUT_SIZE + 1)
@@ -92,6 +101,11 @@ func spacing() -> float:
 
 ## Queues dabs along the path from the previous point. The first call queues one dab.
 func stroke_to(world_pos: Vector2) -> void:
+	if _traces:
+		var before := _stroke.segment_count()
+		_stroke.add_point(world_pos)
+		if _stroke.segment_count() > before:
+			_trace_queue.append(before)
 	if not _started:
 		_started = true
 		_queue.append(world_pos)
@@ -123,6 +137,7 @@ func process(budget_usec: int) -> bool:
 		if Time.get_ticks_usec() - start >= budget_usec:
 			break
 	_write_frame()
+	_write_traces()
 	_canvas.flush()
 	return _queue.is_empty()
 
@@ -131,7 +146,71 @@ func finish() -> GroundEditCommand:
 	while not _queue.is_empty():
 		_apply_dab(_queue.pop_front())
 	_write_frame()
+	_write_traces()
 	return _canvas.finish()
+
+
+## Writes the trace of the stroke's new segments on the texels within the brush radius of them (texel centres).
+## A texel keeps the segment it is nearest to within this stroke; another stroke replaces it.
+func _write_traces() -> void:
+	var n := WorldData.TEXELS_PER_CHUNK
+	var ts := WorldData.TEXEL_SIZE
+	var r := _radius_units
+	for i in _trace_queue:
+		var a := _stroke.point(i)
+		var ab := _stroke.point(i + 1) - a
+		var len := ab.length()
+		var tdir := ab / len
+		var nrm := Vector2(-tdir.y, tdir.x)
+		var along0 := _stroke.start_of(i)
+		var angle := fposmod(atan2(tdir.y, tdir.x), TAU)
+		var r8 := roundi(angle / TAU * 256.0) & 255
+		var box := Rect2(a, Vector2.ZERO).expand(a + ab).grow(r)
+		var lo := Vector2i(floori(box.position.x / ts), floori(box.position.y / ts))
+		var hi := Vector2i(ceili(box.end.x / ts), ceili(box.end.y / ts))
+		for cy in range(floori(float(lo.y) / n), floori(float(hi.y - 1) / n) + 1):
+			for cx in range(floori(float(lo.x) / n), floori(float(hi.x - 1) / n) + 1):
+				var c := Vector2i(cx, cy)
+				if _canvas.refused.has(c):
+					continue
+				if not _det_slots.has(c):
+					var ds := _canvas.detail_slots(c, _det_ids)
+					if ds.is_empty():
+						continue
+					_det_slots[c] = ds
+				var origin := c * n
+				var rect := Rect2i(lo - origin, hi - lo).intersection(Rect2i(0, 0, n, n))
+				if not rect.has_area():
+					continue
+				var tr := _canvas.trace_for(c)
+				var best: PackedFloat32Array
+				if _trace_best.has(c):
+					best = _trace_best[c]
+					_trace_best[c] = PackedFloat32Array()
+				else:
+					best.resize(n * n)
+					best.fill(INF)
+				var changed := false
+				for ty in range(rect.position.y, rect.end.y):
+					for tx in range(rect.position.x, rect.end.x):
+						var p := Vector2((origin.x + tx + 0.5) * ts, (origin.y + ty + 0.5) * ts)
+						var t := clampf((p - a).dot(tdir), 0.0, len)
+						var q := a + tdir * t
+						var d := p.distance_to(q)
+						var k := ty * n + tx
+						if d > r or d >= best[k]:
+							continue
+						best[k] = d
+						var o := k * 4
+						tr[o] = r8
+						tr[o + 1] = 128 + roundi(4.0 * clampf((p - q).dot(nrm), -StrokeMath.ACROSS_MAX, StrokeMath.ACROSS_MAX))
+						tr[o + 2] = roundi(fposmod(along0 + t, StrokeMath.ALONG_PERIOD) * 4.0) & 255
+						tr[o + 3] = 255
+						changed = true
+				_trace_best[c] = best
+				if changed:
+					_canvas.mark_trace_dirty(c, rect, tr)
+	_trace_queue.clear()
 
 
 func _apply_dab(pos: Vector2) -> void:
@@ -245,6 +324,8 @@ func _write_frame() -> void:
 			var det_changed := false
 			if not _erase_ids.is_empty():
 				det_changed = _erase_details(det, rect, keep, _erase_slots(c)) or det_changed
+				if det_changed and _erase_dir and _canvas.has_trace(c):
+					_clear_trace(c, rect, keep, det)
 			if _needs_cov:
 				det_changed = _paint_details(det, rect, cov, _det_slots.get(c, PackedInt32Array())) or det_changed
 			if det_changed:
@@ -305,6 +386,32 @@ func _erase_details(det: PackedByteArray, rect: Rect2i, keep: PackedFloat32Array
 				det[idx] = (d << 1) | (b & 1) if d > 0 else 0
 				changed = true
 	return changed
+
+
+## Clears the trace of the touched texels where no kind that follows the stroke has a density left.
+func _clear_trace(c: Vector2i, rect: Rect2i, keep: PackedFloat32Array, det: PackedByteArray) -> void:
+	var n := WorldData.TEXELS_PER_CHUNK
+	var slots := PackedInt32Array()
+	for id in _canvas.directional:
+		var s := _canvas.detail_slot_of(c, id)
+		if s >= 0:
+			slots.append(s)
+	var tr := _canvas.trace_for(c)
+	var changed := false
+	for ty in range(rect.position.y, rect.end.y):
+		for tx in range(rect.position.x, rect.end.x):
+			var i := ty * n + tx
+			if keep[i] >= 1.0 or tr[i * 4 + 3] == 0:
+				continue
+			var left := false
+			for s in slots:
+				left = left or det[DetailMath.index(i, s)] >= 2
+			if not left:
+				for q in 4:
+					tr[i * 4 + q] = 0
+				changed = true
+	if changed:
+		_canvas.mark_trace_dirty(c, rect, tr)
 
 
 ## Every other type is scaled by the keep product, the painted type takes the rest.

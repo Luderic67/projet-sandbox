@@ -7,7 +7,8 @@ shader_type canvas_item;
 // 4-7, band 2 = details slots 0-3, band 3 = details slots 4-7, band 4 = stroke trace. Each band is 258 x 258
 // with a 1-texel border from the neighbours.
 uniform sampler2D result : filter_linear, repeat_disable;
-uniform sampler2D result_nearest : filter_nearest, repeat_disable; // same texture: details and trace not interpolated
+// Details and trace are read with texelFetch (never interpolated): a second sampler on the same texture would
+// share its filter with the weights in the Compatibility renderer.
 // Detail kind of each combined details slot (data/detail_types.json): motif (DetailTypeDef.Motif, -1 empty
 // slot), quantity and size; detail_order = slots in drawing order, -1 after the last.
 uniform int detail_motif[8];
@@ -275,8 +276,8 @@ vec4 detail_cailloux(vec2 wp, float d, bool reg, float ts, float aa0, inout floa
 }
 
 // The stroke trace of this texel (band 4), rebuilt at this pixel from the offset to the texel centre.
-TR read_trace(vec2 wp, vec2 uv, vec2 tex) {
-	vec4 t = texture(result_nearest, vec2(tex.x, (4.0 + tex.y) / 5.0));
+TR read_trace(vec2 uv, ivec2 tc) {
+	vec4 t = texelFetch(result, ivec2(tc.x, 4 * 258 + tc.y), 0);
 	if (t.a < 0.5) {
 		return TR(false, 0.0, 0.0, vec2(1.0, 0.0));
 	}
@@ -347,9 +348,9 @@ vec3 draw_details(vec3 col, vec2 wp, vec2 uv, float upp, GP g) {
 	if (vis <= 0.0 || detail_order[0] < 0) {
 		return col;
 	}
-	vec2 tex = (1.0 + min(floor(uv * 256.0), vec2(255.0)) + 0.5) / 258.0; // centre of this texel
-	ivec4 b0 = ivec4(round(texture(result_nearest, vec2(tex.x, (2.0 + tex.y) / 5.0)) * 255.0));
-	ivec4 b1 = ivec4(round(texture(result_nearest, vec2(tex.x, (3.0 + tex.y) / 5.0)) * 255.0));
+	ivec2 tc = ivec2(1.0 + min(floor(uv * 256.0), vec2(255.0))); // this texel in a band (1-texel border)
+	ivec4 b0 = ivec4(round(texelFetch(result, ivec2(tc.x, 2 * 258 + tc.y), 0) * 255.0));
+	ivec4 b1 = ivec4(round(texelFetch(result, ivec2(tc.x, 3 * 258 + tc.y), 0) * 255.0));
 	int bytes[8] = int[8](b0.x, b0.y, b0.z, b0.w, b1.x, b1.y, b1.z, b1.w);
 	float aa = max(upp * 0.7, 0.03);
 	bool traced = false;
@@ -368,7 +369,7 @@ vec3 draw_details(vec3 col, vec2 wp, vec2 uv, float upp, GP g) {
 		float ts = max(detail_taille[s], 0.05);
 		if (m >= 14) {
 			if (!traced && m <= 16) {
-				t = read_trace(wp, uv, tex);
+				t = read_trace(uv, tc);
 				traced = true;
 			}
 			col = mix(col, draw_mark(m, col, wp, d, ts, aa, g, t), vis);

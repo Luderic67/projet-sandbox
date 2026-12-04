@@ -7,6 +7,7 @@ extends Node
 ## `-- --check-composite` (debug builds) compares the GPU layer combination with LayerMath, then quits.
 ## `-- --demo-layers` (debug builds) builds the layers mockup scene: grass, a dirt path, details, a regular band.
 ## `-- --demo-grounds` (debug builds) paints one patch of each ground type.
+## `-- --demo-details` (debug builds) paints one patch of each detail kind on 6 different grounds.
 
 var session: WorldSession
 var world_view: WorldView
@@ -22,7 +23,8 @@ func _ready() -> void:
 	camera.make_current()
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
-	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds"]
+	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
+			"--demo-details"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -141,6 +143,8 @@ func _handle_screenshot_arg() -> void:
 		_demo_paint()
 	if OS.is_debug_build() and "--demo-grounds" in args:
 		_demo_grounds()
+	if OS.is_debug_build() and "--demo-details" in args:
+		_demo_details()
 	if OS.is_debug_build() and "--demo-layers" in args:
 		_demo_layers()
 	for arg in args:
@@ -269,6 +273,37 @@ func _demo_grounds() -> void:
 			session.stroke_to(c - Vector2(0, 230))
 			session.stroke_to(c + Vector2(0, 230))
 			session.end_stroke()
+
+
+## Debug: one patch of each of the 22 detail kinds (ADR-0014), 4 per block, on 6 blocks of different grounds so
+## the marks show how each ground receives them. Kinds that follow the stroke are painted along a stroke.
+func _demo_details() -> void:
+	var o := float(WorldData.CHUNK_SIZE)
+	var grounds := ["herbe", "terre_battue", "sable_fin", "boue_retournee", "neige_poudreuse", "terre_craquelee"]
+	session.add_layer("Sols")
+	for b in grounds.size():
+		var origin := Vector2(6 + b % 3, 6 + b / 3) * o
+		for row in 3:
+			session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, grounds[b], 512.0, 1.0, 1.0))
+			session.stroke_to(origin + Vector2(80, 180 + row * 330))
+			session.stroke_to(origin + Vector2(o - 80, 180 + row * 330))
+			session.end_stroke()
+	session.add_layer("Détails")
+	var defs := session.detail_registry.defs()
+	for i in defs.size():
+		var b := i / 4
+		var origin := Vector2(6 + b % 3, 6 + b / 3) * o
+		var c := origin + Vector2(256 + (i % 2) * 512, 256 + (i % 4) / 2 * 512)
+		var s := BrushSettings.of(GroundBrush.Mode.PAINT, "", 300.0, 0.7, 1.0)
+		s.detail_ids = PackedStringArray([defs[i].id])
+		session.begin_stroke(s)
+		if defs[i].suit_le_trait:
+			for k in 9:
+				session.stroke_to(c + Vector2(-180 + k * 45, sin(k * 0.6) * 60))
+		else:
+			session.stroke_to(c + Vector2(-40, 0))
+			session.stroke_to(c + Vector2(40, 0))
+		session.end_stroke()
 
 
 func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:

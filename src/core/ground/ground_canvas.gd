@@ -165,6 +165,14 @@ func trace_for(c: Vector2i) -> PackedByteArray:
 	return bytes
 
 
+## The chunk has a stroke trace (being edited, or stored).
+func has_trace(c: Vector2i) -> bool:
+	if _trace.has(c):
+		return true
+	var d := _layer.get_details(c)
+	return d != null and d.trace != null
+
+
 func mark_trace_dirty(c: Vector2i, texel_rect: Rect2i, bytes: PackedByteArray) -> void:
 	_trace[c] = bytes
 	_trace_frame[c] = true

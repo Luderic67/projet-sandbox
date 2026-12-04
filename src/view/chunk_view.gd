@@ -31,7 +31,6 @@ func setup(_world: WorldData, c: Vector2i, compositor: ChunkCompositor, registry
 	mat.set_shader_parameter("grid_cells", float(WorldView.GRID_CELLS_PER_CHUNK))
 	mat.set_shader_parameter("grid_everywhere", grid_everywhere)
 	mat.set_shader_parameter("result", compositor.result_texture(c))
-	mat.set_shader_parameter("result_nearest", compositor.result_texture(c)) # details: never interpolated
 	material = mat
 	if details == null:
 		if _default_details == null:

@@ -134,7 +134,7 @@ func test_uniformes_de_details_chargees():
 	v._set_detail_uniforms(PackedStringArray(["cailloux", "flaques", "inconnu"]))
 	assert_eq(v.material.get_shader_parameter("detail_motif"), PackedInt32Array([7, 20, -1, -1, -1, -1, -1, -1]))
 	assert_eq(v.material.get_shader_parameter("detail_order"), PackedInt32Array([1, 0, -1, -1, -1, -1, -1, -1]))
-	assert_true(v.material.get_shader_parameter("result_nearest") is Texture2D)
+	assert_true(v.material.get_shader_parameter("result") is Texture2D)
 
 
 func test_reglages_de_details_et_gomme():

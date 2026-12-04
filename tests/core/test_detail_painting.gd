@@ -160,3 +160,62 @@ func test_sorte_entierement_gommee_libere_son_emplacement():
 	assert_eq(_details_at(s, 128, 128, "fleurs") >> 1, 127)
 	s.undo()
 	assert_eq(s.active_layer().get_details(Vector2i(6, 6)).palette, PackedStringArray(["petites_herbes", "fleurs", "cailloux"]))
+
+
+func _trace_at(s: WorldSession, tx: int, ty: int, c := Vector2i(6, 6)) -> Color:
+	var d := s.active_layer().get_details(c)
+	if d == null or d.trace == null:
+		return Color(0, 0, 0, 0)
+	return d.trace.get_pixel(tx, ty)
+
+
+func test_trace_du_trait_pour_les_pas():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.begin_stroke(_settings("", ["pas"], 1.0))
+	s.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 512))
+	s.stroke_to(Vector2(6 * 1024 + 700, 6 * 1024 + 512))
+	s.end_stroke()
+	# Texel (125, 131): centre (502, 526) in the chunk, 202 along the stroke, 14 to its left.
+	var t := _trace_at(s, 125, 131)
+	assert_eq(t.a8, 255)
+	assert_eq(t.r8, 0)
+	assert_eq(t.g8, 128 + 56)
+	assert_eq(t.b8, (202 % 64) * 4)
+	assert_eq(_trace_at(s, 125, 125).g8, 128 - 4 * 10) # centre y 502: 10 to the right
+	s.undo()
+	var l := s.active_layer()
+	assert_true(l == null or l.get_details(Vector2i(6, 6)) == null)
+	s.redo()
+	assert_eq(_trace_at(s, 125, 131).a8, 255)
+
+
+func test_pas_de_trace_sans_detail_qui_suit_le_trait():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.begin_stroke(_settings("", ["fleurs"], 1.0))
+	s.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 512))
+	s.stroke_to(Vector2(6 * 1024 + 700, 6 * 1024 + 512))
+	s.end_stroke()
+	assert_eq(s.active_layer().get_details(Vector2i(6, 6)).trace, null)
+
+
+func test_gomme_efface_la_trace_sans_pas():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.begin_stroke(_settings("", ["pas", "fleurs"], 1.0))
+	s.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 512))
+	s.stroke_to(Vector2(6 * 1024 + 700, 6 * 1024 + 512))
+	s.end_stroke()
+	var g := _settings(ChunkData.TRANSPARENT, [], 1.0)
+	g.erase_ground = false
+	g.erase_ids = PackedStringArray(["pas"])
+	g.diameter = 64.0
+	for i in 20:
+		s.begin_stroke(g)
+		s.stroke_to(Vector2(6 * 1024 + 400, 6 * 1024 + 512))
+		s.end_stroke()
+	assert_eq(_details_at(s, 100, 128, "pas"), 0)
+	assert_eq(_trace_at(s, 100, 128).a8, 0) # no step left here
+	assert_eq(_trace_at(s, 150, 128).a8, 255) # steps remain there
+	assert_eq(_details_at(s, 100, 128, "fleurs") >> 1, 127)
