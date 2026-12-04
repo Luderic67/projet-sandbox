@@ -13,11 +13,11 @@ func _generate(w: LayerData, g: TerrainGenerator, c: Vector2i) -> GroundEditComm
 	return cv.finish()
 
 
-func test_bord_vers_ardoise_est_vierge():
+func test_bord_vers_bloc_verrouille_est_transparent():
 	var s := _setup()
 	_generate(s[0], s[1], Vector2i(6, 6))
 	var c: ChunkData = s[0].get_chunk(Vector2i(6, 6))
-	var v := c.slot_of("vierge")
+	var v := c.slot_of(ChunkData.TRANSPARENT)
 	assert_true(v >= 0)
 	assert_eq(c.weights_at(0, 128)[v], 1.0) # left neighbor (5,6) is locked
 	assert_true(c.weights_at(128, 128)[v] < 0.01) # center untouched by bands
@@ -54,8 +54,9 @@ func test_annuler_restaure_bandes_et_statut():
 	assert_false(s[0].get_chunk(Vector2i(6, 6)).is_equal(ref))
 	cmd.revert()
 	assert_true(s[0].get_chunk(Vector2i(6, 6)).is_equal(ref))
-	assert_true(s[0].get_chunk(Vector2i(7, 6)).is_blank()) # created by (6,6) to carry its edge types
-	assert_false(s[0].get_chunk(Vector2i(7, 6)).genere_intact)
+	var right: ChunkData = s[0].get_chunk(Vector2i(7, 6))
+	assert_true(right == null or right.is_blank()) # absent, or created by (6,6) to carry its edge types
+	assert_true(right == null or not right.genere_intact)
 
 
 func test_voisin_retouche_bord_fondu_vers_sa_rangee():
@@ -152,3 +153,31 @@ func test_le_voisin_recoit_les_types_du_bord_pour_eviter_une_couture():
 	# Editing the neighbour later keeps that slot while (6,6)'s edge holds sable.
 	_paint_rect(w, Vector2i(7, 6), "herbe", Rect2i(100, 100, 5, 5)).finish()
 	assert_true(right.slot_of("sable") >= 0)
+
+
+func test_bande_vers_transparent_si_le_voisin_na_rien_sur_ce_calque():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	s.generate_at(Vector2(6.5, 6.5) * 1024) # creates « Calque 1 »
+	var terrain := s.active_layer()
+	var autre := LayerData.new(s.world, s.world.new_layer_id(), "Autre")
+	s.world.set_stack([terrain, autre] as Array[LayerData], [] as Array[LayerFolder])
+	s.set_active_layer(autre.id)
+	s.begin_stroke(GroundBrush.Mode.PAINT, "roche", 512.0, 1.0, 1.0)
+	for i in 8:
+		s.stroke_to(Vector2(7 * 1024 + 128 * i, 6 * 1024 + 512))
+	s.end_stroke()
+	s.set_active_layer(terrain.id)
+	s.generate_at(Vector2(7.5, 6.5) * 1024)
+	var ch := terrain.get_chunk(Vector2i(7, 6))
+	# right edge (toward (8, 6), empty on this layer): fades to transparent
+	var t := ch.slot_of(ChunkData.TRANSPARENT)
+	assert_true(t >= 0)
+	assert_eq(ch.weights_at(255, 128)[t], 1.0)
+	assert_eq(ch.slot_of("vierge"), -1)
+	# nothing from the other layer: same chunk as in a world without it
+	var s2 := WorldSession.new(tmp_dir())
+	s2.new_world("m", "1")
+	s2.generate_at(Vector2(6.5, 6.5) * 1024)
+	s2.generate_at(Vector2(7.5, 6.5) * 1024)
+	assert_true(ch.is_equal(s2.active_layer().get_chunk(Vector2i(7, 6))))

@@ -122,9 +122,9 @@ func test_deblocage_vierge_a_cote_dun_genere_rafraichit_sa_bande():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "42")
 	s.generate_at(Vector2(5 * 1024 + 10, 6 * 1024 + 10)) # (5,6), next to blank (6,6)
-	s.unlock_at(Vector2(4 * 1024 + 10, 6 * 1024 + 10)) # blank (4,6): band stays toward slate
+	s.unlock_at(Vector2(4 * 1024 + 10, 6 * 1024 + 10)) # unlocked, empty on the layer: band stays toward transparent
 	var c := s.active_layer().get_chunk(Vector2i(5, 6))
-	assert_eq(c.weights_at(0, 128)[c.slot_of("vierge")], 1.0)
+	assert_eq(c.weights_at(0, 128)[c.slot_of(ChunkData.TRANSPARENT)], 1.0)
 	assert_true(s.undo())
 	assert_false(s.world.is_unlocked(Vector2i(4, 6)))
 

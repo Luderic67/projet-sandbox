@@ -92,12 +92,13 @@ func _compute_base(c: Vector2i) -> Dictionary:
 	return {"palette": palette, "bytes": bytes}
 
 
-const VIERGE := GroundTypeRegistry.DEFAULT_GROUND_ID
+const TRANSPARENT := ChunkData.TRANSPARENT
 var _band_noise: FastNoiseLite
 
 
 ## Base of the chunk with its seam bands, according to its 4 neighbours as they are now (ADR-0008):
-## locked or blank neighbour → fade to vierge; intact generated neighbour → nothing;
+## locked, absent or fully transparent neighbour on this layer → fade to transparent (ADR-0013);
+## intact generated neighbour → nothing;
 ## other neighbour → fade to its real edge row. Returns {"palette": PackedStringArray, "bytes": Array[PackedByteArray]}.
 func banded_bytes(layer: LayerData, c: Vector2i) -> Dictionary:
 	var n := WorldData.TEXELS_PER_CHUNK
@@ -112,7 +113,7 @@ func banded_bytes(layer: LayerData, c: Vector2i) -> Dictionary:
 		var nc: Vector2i = c + dirs[s]
 		var nchunk := layer.get_chunk(nc) if layer.in_bounds(nc) else null
 		if nchunk == null or nchunk.is_blank():
-			_add_id(palette, VIERGE)
+			_add_id(palette, TRANSPARENT)
 			side_info.append({"side": s, "chunk": null})
 		elif nchunk.genere_intact:
 			continue
@@ -124,7 +125,7 @@ func banded_bytes(layer: LayerData, c: Vector2i) -> Dictionary:
 			side_info.append({"side": s, "chunk": nchunk})
 	if side_info.is_empty():
 		return {"palette": palette, "bytes": bytes}
-	var fallback := palette.find(VIERGE)
+	var fallback := palette.find(TRANSPARENT)
 	if fallback < 0:
 		fallback = 0
 	# 2. Targets per side and along index, in final palette slots.
