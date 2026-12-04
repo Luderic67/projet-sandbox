@@ -32,4 +32,4 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Groupes et guildes | — | Plus tard |
 | Hors phase | Relief sculptable (collines, falaises) | — | Repoussé |
 
-¹ Au déblocage, seul le terrain vierge est proposé ; le terrain généré arrive au palier 1.
+¹ Au déblocage, seul l'espace de jeu vierge (ardoise) est proposé ; le terrain généré arrive au palier 1.

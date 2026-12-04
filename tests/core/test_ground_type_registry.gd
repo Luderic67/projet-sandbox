@@ -1,12 +1,14 @@
 extends TestCase
 
 
-func test_charge_les_six_types_par_defaut():
+func test_charge_les_types_par_defaut():
 	var reg := GroundTypeRegistry.new()
 	assert_eq(reg.load_from_file(GroundTypeRegistry.DEFAULT_PATH).size(), 0)
-	assert_eq(reg.ids(), PackedStringArray(["herbe", "terre", "roche", "sable", "boue", "neige"]))
+	assert_eq(reg.ids(), PackedStringArray(["vierge", "herbe", "terre", "roche", "sable", "boue", "neige"]))
 	assert_eq(reg.get_def("terre").display_name, "Terre")
 	assert_eq(reg.color_of("herbe"), Color("#5f7040"))
+	assert_eq(reg.color_of("vierge"), Color("#34322e"))
+	assert_eq(GroundTypeRegistry.DEFAULT_GROUND_ID, "vierge")
 
 
 func test_identifiant_inconnu_donne_null_et_couleur_de_repli():

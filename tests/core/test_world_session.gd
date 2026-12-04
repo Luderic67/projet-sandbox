@@ -84,3 +84,11 @@ func test_nouveau_monde_evite_un_dossier_existant_sans_world_json():
 	var s := WorldSession.new(root)
 	s.new_world("Brumeval", "1")
 	assert_eq(s.dir_name, "Brumeval 2")
+
+
+func test_blocs_de_depart_et_debloques_sont_vierges():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	assert_eq(s.world.get_chunk(Vector2i(6, 6)).palette, PackedStringArray(["vierge"]))
+	s.unlock_at(Vector2(0, 0))
+	assert_eq(s.world.get_chunk(Vector2i(0, 0)).palette, PackedStringArray(["vierge"]))

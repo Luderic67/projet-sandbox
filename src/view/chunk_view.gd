@@ -21,4 +21,5 @@ func setup(chunk: ChunkData, registry: GroundTypeRegistry) -> void:
 	mat.set_shader_parameter("ground0", tex0)
 	mat.set_shader_parameter("ground1", tex1)
 	mat.set_shader_parameter("palette_colors", colors)
+	mat.set_shader_parameter("grid_cells", float(WorldView.GRID_CELLS_PER_CHUNK))
 	material = mat

@@ -3,7 +3,7 @@ extends RefCounted
 ## Loads and validates ground type definitions (ADR-0005).
 
 const DEFAULT_PATH := "res://data/ground_types.json"
-const DEFAULT_GROUND_ID := "herbe"
+const DEFAULT_GROUND_ID := "vierge" # blank play space (slate), painted over from palier 1
 const FALLBACK_COLOR := Color("#c040c0")
 
 var _defs: Dictionary = {} # id -> GroundTypeDef
