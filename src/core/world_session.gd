@@ -24,7 +24,7 @@ func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 func new_world(world_name: String, seed_text: String) -> void:
 	world = WorldData.create_new(world_name, WorldData.parse_seed(seed_text), GroundTypeRegistry.DEFAULT_GROUND_ID)
 	dir_name = WorldSerializer.unique_dir_name(
-		WorldSerializer.sanitize_dir_name(world_name), WorldSerializer.list_worlds(_worlds_root))
+		WorldSerializer.sanitize_dir_name(world_name), WorldSerializer.existing_dir_names(_worlds_root))
 	history.clear()
 	world_replaced.emit(world)
 	_set_dirty(true) # not on disk yet

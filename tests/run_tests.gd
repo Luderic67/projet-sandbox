@@ -6,6 +6,7 @@ const TESTS_ROOT := "res://tests"
 
 
 func _initialize() -> void:
+	await process_frame # let the root window enter the tree so UI tests can add nodes
 	var files := _find_test_files(TESTS_ROOT)
 	files.sort()
 	var passed := 0

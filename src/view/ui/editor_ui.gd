@@ -38,6 +38,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_build_tool_panel()
 	_build_status_bar()
 	_build_dialogs()
+	get_tree().auto_accept_quit = false # closing goes through request_quit()
 	_session.history.changed.connect(_refresh)
 	_session.dirty_changed.connect(func(_d): _refresh())
 	_session.world_replaced.connect(func(_w): _refresh())
@@ -151,6 +152,16 @@ func _build_dialogs() -> void:
 
 
 # --- Actions ------------------------------------------------------------------
+
+## Quits, asking first if there are unsaved changes (window close button).
+func request_quit() -> void:
+	_guard_unsaved(func(): get_tree().quit())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		request_quit()
+
 
 func _guard_unsaved(action: Callable) -> void:
 	if _session.is_dirty:

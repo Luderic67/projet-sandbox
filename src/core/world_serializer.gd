@@ -11,6 +11,10 @@ const ERR_UNREADABLE := "Fichier world.json introuvable ou illisible."
 const ERR_FUTURE := "Ce monde vient d'une version plus récente du jeu (format %d)."
 const ERR_CHUNK := "Données du bloc (%d, %d) manquantes ou invalides."
 const WARN_UNKNOWN_GROUND := "Type de sol inconnu : %s"
+const MAX_DIR_NAME_LENGTH := 100
+const RESERVED_NAMES := ["CON", "PRN", "AUX", "NUL",
+	"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+	"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"]
 
 
 static func save_world(world: WorldData, dir_path: String) -> Error:
@@ -56,6 +60,8 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 	if typeof(data) != TYPE_DICTIONARY or not _has_fields(data, ["format_version", "name", "seed", "chunks"]) \
 			or typeof(data["chunks"]) != TYPE_ARRAY:
 		return WorldLoadResult.failed(ERR_UNREADABLE)
+	if not _is_number(data["format_version"]) or not (_is_number(data["seed"]) or typeof(data["seed"]) == TYPE_STRING):
+		return WorldLoadResult.failed(ERR_UNREADABLE)
 	var version := int(data["format_version"])
 	if version > FORMAT_VERSION:
 		return WorldLoadResult.failed(ERR_FUTURE % version)
@@ -63,10 +69,11 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 	var result := WorldLoadResult.new()
 	var world := WorldData.new()
 	world.world_name = str(data["name"])
-	world.world_seed = str(data["seed"]).to_int()
+	world.world_seed = str(data["seed"]).to_int() if typeof(data["seed"]) == TYPE_STRING else int(data["seed"])
 	var warned := {}
 	for entry in data["chunks"]:
-		if typeof(entry) != TYPE_DICTIONARY or not _has_fields(entry, ["x", "y", "palette"]):
+		if typeof(entry) != TYPE_DICTIONARY or not _has_fields(entry, ["x", "y", "palette"]) \
+				or not _is_number(entry["x"]) or not _is_number(entry["y"]) or not _is_string_array(entry["palette"]):
 			return WorldLoadResult.failed(ERR_UNREADABLE)
 		var c := Vector2i(int(entry["x"]), int(entry["y"]))
 		var palette := PackedStringArray(entry["palette"])
@@ -102,19 +109,33 @@ static func sanitize_dir_name(world_name: String) -> String:
 	for ch in world_name:
 		var code := ch.unicode_at(0)
 		out += "_" if (code < 32 or "\\/:*?\"<>|".contains(ch)) else ch
-	out = out.strip_edges()
+	out = out.left(MAX_DIR_NAME_LENGTH).strip_edges()
 	while out.begins_with(".") or out.ends_with(".") or out.begins_with(" ") or out.ends_with(" "):
 		out = out.trim_prefix(".").trim_suffix(".").strip_edges()
+	if out.get_slice(".", 0).to_upper() in RESERVED_NAMES:
+		var dot := out.find(".")
+		out = out + "_" if dot == -1 else out.insert(dot, "_")
 	return "monde" if out.is_empty() else out
 
 
+## Comparison ignores case: Windows file systems do.
 static func unique_dir_name(base: String, existing: PackedStringArray) -> String:
-	if not existing.has(base):
+	var taken := {}
+	for e in existing:
+		taken[e.to_lower()] = true
+	if not taken.has(base.to_lower()):
 		return base
 	var n := 2
-	while existing.has("%s %d" % [base, n]):
+	while taken.has(("%s %d" % [base, n]).to_lower()):
 		n += 1
 	return "%s %d" % [base, n]
+
+
+## Every subfolder of root, with or without a world.json.
+static func existing_dir_names(root: String) -> PackedStringArray:
+	if not DirAccess.dir_exists_absolute(root):
+		return PackedStringArray()
+	return DirAccess.get_directories_at(root)
 
 
 static func _chunk_file(c: Vector2i, index: int) -> String:
@@ -138,5 +159,18 @@ static func _load_chunk_image(path: String) -> Image:
 static func _has_fields(d: Dictionary, fields: Array) -> bool:
 	for f in fields:
 		if not d.has(f):
+			return false
+	return true
+
+
+static func _is_number(v: Variant) -> bool:
+	return typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT
+
+
+static func _is_string_array(v: Variant) -> bool:
+	if typeof(v) != TYPE_ARRAY:
+		return false
+	for item in v:
+		if typeof(item) != TYPE_STRING:
 			return false
 	return true

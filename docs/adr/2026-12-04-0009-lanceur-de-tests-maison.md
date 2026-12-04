@@ -23,3 +23,7 @@ La couche de données ([ADR-0002](2026-12-03-0002-separation-donnees-affichage.m
 
 - Les tests passent par `./run_tests.sh`, et jamais directement par Godot sans filtre d'erreurs.
 - Si les besoins grandissent (mocks, tests paramétrés, tests d'interface), on réévaluera GUT dans un nouvel ADR.
+
+## Mise à jour du 2026-12-04
+
+Le lanceur attend une première image avant d'exécuter les tests. Les tests d'interface peuvent ainsi ajouter des nœuds à l'arbre de scène.

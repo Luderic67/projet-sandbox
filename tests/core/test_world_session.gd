@@ -76,3 +76,11 @@ func test_chargement_reussi_remplace_et_nest_pas_modifie():
 	assert_false(s.is_dirty)
 	assert_false(s.history.can_undo())
 	assert_eq(replaced[0], 2)
+
+
+func test_nouveau_monde_evite_un_dossier_existant_sans_world_json():
+	var root := tmp_dir()
+	DirAccess.make_dir_recursive_absolute(root.path_join("brumeval"))
+	var s := WorldSession.new(root)
+	s.new_world("Brumeval", "1")
+	assert_eq(s.dir_name, "Brumeval 2")

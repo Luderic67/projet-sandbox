@@ -126,3 +126,38 @@ func test_liste_des_mondes():
 	DirAccess.make_dir_recursive_absolute(root.path_join("vide"))
 	assert_eq(WorldSerializer.list_worlds(root), PackedStringArray(["a", "b"]))
 	assert_eq(WorldSerializer.list_worlds(root.path_join("absent")), PackedStringArray())
+
+
+func test_dossier_unique_sans_tenir_compte_de_la_casse():
+	assert_eq(WorldSerializer.unique_dir_name("Brumeval", PackedStringArray(["brumeval"])), "Brumeval 2")
+	assert_eq(WorldSerializer.unique_dir_name("Brumeval", PackedStringArray(["brumeval", "BRUMEVAL 2"])), "Brumeval 3")
+
+
+func test_noms_reserves_et_trop_longs():
+	assert_eq(WorldSerializer.sanitize_dir_name("Nul"), "Nul_")
+	assert_eq(WorldSerializer.sanitize_dir_name("aux.txt"), "aux_.txt")
+	assert_eq(WorldSerializer.sanitize_dir_name("COM1"), "COM1_")
+	assert_eq(WorldSerializer.sanitize_dir_name("Console"), "Console")
+	assert_eq(WorldSerializer.sanitize_dir_name("a".repeat(300)).length(), WorldSerializer.MAX_DIR_NAME_LENGTH)
+	var dir := tmp_dir().path_join(WorldSerializer.sanitize_dir_name("Nul"))
+	assert_eq(WorldSerializer.save_world(WorldData.create_new("Nul", 1, "herbe"), dir), OK)
+
+
+func _load_with_json(text: String) -> WorldLoadResult:
+	var dir := tmp_dir().path_join("m")
+	WorldSerializer.save_world(WorldData.create_new("m", 1, "herbe"), dir)
+	_write(dir.path_join("world.json"), text)
+	return WorldSerializer.load_world(dir, reg)
+
+
+func test_valeurs_de_mauvais_type_refusees():
+	var r := _load_with_json('{"format_version": {}, "name": "m", "seed": "1", "chunks": []}')
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+	r = _load_with_json('{"format_version": 1, "name": "m", "seed": [], "chunks": []}')
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+	r = _load_with_json('{"format_version": 1, "name": "m", "seed": "1", "chunks": [{"x": null, "y": 6, "palette": ["herbe"]}]}')
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+	r = _load_with_json('{"format_version": 1, "name": "m", "seed": "1", "chunks": [{"x": 6, "y": 6, "palette": "herbe"}]}')
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
+	r = _load_with_json('{"format_version": 1, "name": "m", "seed": "1", "chunks": [{"x": 6, "y": 6, "palette": [3]}]}')
+	assert_eq(r.error, WorldSerializer.ERR_UNREADABLE)
