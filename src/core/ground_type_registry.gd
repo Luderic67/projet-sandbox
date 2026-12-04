@@ -7,6 +7,8 @@ const DEFAULT_GROUND_ID := "vierge" # blank play space (slate), painted over fro
 const FALLBACK_COLOR := Color("#c040c0")
 
 var _defs: Dictionary = {} # id -> GroundTypeDef
+## Non-blocking problems found by the last load (unknown motif...), unlike errors.
+var warnings := PackedStringArray()
 
 
 ## Returns the errors found (empty when everything is fine). A file with errors registers no type.
@@ -18,20 +20,27 @@ func load_from_file(path: String) -> PackedStringArray:
 
 func load_from_string(json_text: String) -> PackedStringArray:
 	_defs.clear()
+	warnings = PackedStringArray()
 	var errors := PackedStringArray()
 	var data = JSON.parse_string(json_text)
 	if typeof(data) != TYPE_DICTIONARY or typeof(data.get("ground_types")) != TYPE_ARRAY:
 		errors.append("Types de sol : JSON illisible ou clé « ground_types » absente.")
 		return errors
 	var parsed := {}
+	var found_warnings := PackedStringArray()
 	for entry in data["ground_types"]:
 		var err := _validate(entry, parsed)
 		if not err.is_empty():
 			errors.append(err)
 			continue
-		parsed[entry["id"]] = GroundTypeDef.new(entry["id"], entry["name"], Color(entry["base_color"]), int(entry["priority"]))
+		var tex_data = entry.get("texture", {})
+		if typeof(tex_data) != TYPE_DICTIONARY:
+			tex_data = {}
+		var tex := GroundTexture.from_dict(entry["id"], tex_data, found_warnings)
+		parsed[entry["id"]] = GroundTypeDef.new(entry["id"], entry["name"], Color(entry["base_color"]), int(entry["priority"]), tex)
 	if errors.is_empty():
 		_defs = parsed
+		warnings = found_warnings
 	return errors
 
 

@@ -1,11 +1,18 @@
 {
   "ground_types": [
-    { "id": "vierge", "name": "Espace vierge", "base_color": "#34322e", "priority": 0 },
-    { "id": "herbe", "name": "Herbe", "base_color": "#5f7040", "priority": 1 },
-    { "id": "terre", "name": "Terre", "base_color": "#746248", "priority": 2 },
-    { "id": "roche", "name": "Roche", "base_color": "#7d7a72", "priority": 3 },
-    { "id": "sable", "name": "Sable", "base_color": "#b8a67e", "priority": 4 },
-    { "id": "boue",  "name": "Boue",  "base_color": "#5a4a36", "priority": 5 },
-    { "id": "neige", "name": "Neige", "base_color": "#d8dcd8", "priority": 6 }
+    { "id": "vierge", "name": "Espace vierge", "base_color": "#34322e", "priority": 0,
+      "texture": { "motif": "aplat", "nuance": 0, "grain": 0, "densite": 0, "contraste": 0, "teinte": 0 } },
+    { "id": "herbe", "name": "Herbe", "base_color": "#5f7040", "priority": 1,
+      "texture": { "motif": "prairie", "nuance": 0.6, "grain": 0.35, "densite": 0.5, "contraste": 0.5, "teinte": 0.4 } },
+    { "id": "terre", "name": "Terre", "base_color": "#746248", "priority": 2,
+      "texture": { "motif": "cailloux", "nuance": 0.4, "grain": 0.45, "densite": 0.4, "contraste": 0.5, "teinte": 0.6 } },
+    { "id": "roche", "name": "Roche", "base_color": "#7d7a72", "priority": 3,
+      "texture": { "motif": "fissures", "nuance": 0.35, "grain": 0.4, "densite": 0.5, "contraste": 0.6, "teinte": 0.5 } },
+    { "id": "sable", "name": "Sable", "base_color": "#b8a67e", "priority": 4,
+      "texture": { "motif": "grain", "nuance": 0.25, "grain": 0.3, "densite": 0.3, "contraste": 0.3, "teinte": 0.6 } },
+    { "id": "boue",  "name": "Boue",  "base_color": "#5a4a36", "priority": 5,
+      "texture": { "motif": "cailloux", "nuance": 0.45, "grain": 0.35, "densite": 0.3, "contraste": 0.4, "teinte": 0.4 } },
+    { "id": "neige", "name": "Neige", "base_color": "#d8dcd8", "priority": 6,
+      "texture": { "motif": "grain", "nuance": 0.2, "grain": 0.2, "densite": 0.2, "contraste": 0.25, "teinte": 0.3 } }
   ]
 }
