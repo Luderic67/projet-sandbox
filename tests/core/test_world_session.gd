@@ -92,3 +92,92 @@ func test_blocs_de_depart_et_debloques_sont_vierges():
 	assert_eq(s.world.get_chunk(Vector2i(6, 6)).palette, PackedStringArray(["vierge"]))
 	s.unlock_at(Vector2(0, 0))
 	assert_eq(s.world.get_chunk(Vector2i(0, 0)).palette, PackedStringArray(["vierge"]))
+
+
+func test_generer_a_une_position_et_annuler():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "42")
+	assert_true(s.generate_at(Vector2(2 * 1024 + 10, 2 * 1024 + 10)))
+	assert_true(s.world.get_chunk(Vector2i(2, 2)).genere_intact)
+	assert_eq(s.history._undo[-1].label(), "Générer le bloc (2, 2)")
+	assert_true(s.undo())
+	assert_false(s.world.is_unlocked(Vector2i(2, 2)))
+	assert_true(s.redo())
+	assert_true(s.world.get_chunk(Vector2i(2, 2)).genere_intact)
+	assert_false(s.generate_at(Vector2(-10, 10)))
+
+
+func test_mode_genere_au_deblocage():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "42")
+	s.unlock_mode = WorldSession.UnlockMode.GENERE
+	s.unlock_at(Vector2(10, 10))
+	assert_true(s.world.get_chunk(Vector2i(0, 0)).genere_intact)
+
+
+func test_deblocage_vierge_a_cote_dun_genere_rafraichit_sa_bande():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "42")
+	s.generate_at(Vector2(5 * 1024 + 10, 6 * 1024 + 10)) # (5,6), next to blank (6,6)
+	s.unlock_at(Vector2(4 * 1024 + 10, 6 * 1024 + 10)) # blank (4,6): band stays toward slate
+	var c := s.world.get_chunk(Vector2i(5, 6))
+	assert_eq(c.weights_at(0, 128)[c.slot_of("vierge")], 1.0)
+	assert_true(s.undo())
+	assert_false(s.world.is_unlocked(Vector2i(4, 6)))
+
+
+func test_trait_complet_et_annulation():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.stroke_to(Vector2(6600, 6600))
+	assert_true(s.is_busy())
+	s.process_stroke()
+	s.end_stroke()
+	assert_false(s.is_busy())
+	assert_false(s.world.get_chunk(Vector2i(6, 6)).is_blank())
+	assert_eq(s.history._undo[-1].label(), "Peindre (herbe)")
+	assert_true(s.undo())
+	assert_true(s.world.get_chunk(Vector2i(6, 6)).is_blank())
+
+
+func test_occupe_pendant_un_remplissage():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	s.start_fill(Vector2(6600, 6600), "terre", 0.5)
+	s.process_fill(100)
+	assert_true(s.is_busy())
+	assert_eq(s.save(), ERR_BUSY)
+	assert_false(s.undo())
+	assert_false(s.unlock_at(Vector2(10, 10)))
+	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.cancel_fill()
+	assert_false(s.is_busy())
+	assert_true(s.world.get_chunk(Vector2i(6, 6)).is_blank())
+	assert_false(s.history.can_undo())
+
+
+func test_remplissage_complet_une_etape():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	s.start_fill(Vector2(6600, 6600), "sable", 0.5)
+	while not s.process_fill(1000000):
+		pass
+	assert_false(s.is_busy())
+	assert_eq(s.fill_progress(), 1.0)
+	assert_eq(s.history._undo[-1].label(), "Remplir (sable)")
+	assert_eq(s.world.get_chunk(Vector2i(9, 9)).palette, PackedStringArray(["sable"]))
+
+
+func test_notice_palette_pleine():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	for id in ["a", "b", "c", "d", "e", "f", "g"]:
+		s.world.get_chunk(Vector2i(6, 6)).ensure_slot(id)
+	var got := []
+	s.notice.connect(func(t): got.append(t))
+	s.begin_stroke(GroundBrush.Mode.PAINT, "herbe", 64.0, 1.0, 1.0)
+	s.stroke_to(Vector2(6600, 6600))
+	s.stroke_to(Vector2(6700, 6600))
+	s.end_stroke()
+	assert_eq(got, [WorldSession.MSG_PALETTE_FULL])
