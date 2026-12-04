@@ -80,3 +80,16 @@ La peinture doit rester fluide (60 i/s pendant l'édition, [ADR-0006](2026-12-03
 - **Types partagés au bord :** quand un outil écrit un type sur la rangée de bord d'un bloc (ou sur un coin), ce type entre aussi dans la palette du voisin débloqué qui fait face, avec un poids nul. Sans cela, la bordure d'affichage du voisin ne pourrait pas le porter, et une couture apparaîtrait même entre deux blocs qui ne sont pas pleins.
 - **Nettoyage :** un emplacement de poids nul est gardé tant qu'un voisin porte ce type sur son bord qui fait face. La couture d'un texel reste possible seulement si le voisin est plein.
 - **Recalcul des bandes ([ADR-0008](2026-12-03-0008-generation-par-bloc.md)) :** une écriture d'outil ne recalcule les bandes des voisins intacts que si le bloc perd son statut « intact », ou du côté où elle touche la rangée de bord. Un trait au milieu d'un bloc retouché ne régénère donc rien.
+
+## Mise à jour du 2026-12-04 (traits rapides)
+
+Premier test de l'auteur : avec un gros pinceau déplacé très vite, les touches s'accumulaient plus vite qu'elles n'étaient peintes. La peinture traînait derrière la souris, puis le reste était appliqué d'un coup au relâchement. Mesures sur la RTX 3070, pinceau de 512 : gel de 0,7 à 1,4 s pour Peindre, de 7 s pour Adoucir.
+
+- **Touches accumulées :** une touche ne modifie plus les poids. Elle multiplie, texel par texel, un facteur de conservation `1 − intensité`, lu dans une table précalculée selon la distance au centre. Les poids sont écrits une fois par image à partir du produit de ces facteurs :
+  - pour Peindre et Gommer, les autres types sont multipliés par ce produit et le type peint prend le reste ;
+  - pour Adoucir, chaque texel couvert se rapproche de la moyenne 3 × 3 autour de lui, d'une intensité `1 − produit`.
+- **Conséquences :**
+  - une touche de 512 passe d'environ 6 ms à moins de 1 ms, et Adoucir de 33 ms par touche à une passe par image ;
+  - le résultat de Peindre ne dépend plus que du chemin parcouru, avec un arrondi par image au lieu d'un arrondi par touche ;
+  - Adoucir fait une passe par image : un trait lent adoucit un peu plus qu'un trait rapide sur le même chemin.
+- **Bord des blocs pour Adoucir :** un texel voisin verrouillé, ou qui porte un type absent du bloc, est remplacé par le texel de bord du bloc lui-même.

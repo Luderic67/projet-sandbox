@@ -120,3 +120,49 @@ func test_gomme_rend_lardoise():
 		e.stroke_to(Vector2(6 * 1024 + 512 + (i % 2) * 20, 6 * 1024 + 512))
 	e.finish()
 	assert_true(w.get_chunk(Vector2i(6, 6)).is_blank())
+
+
+## Guards against lag on fast strokes: 40 dabs of the largest brush must fit in a few frames.
+func test_quarante_touches_de_512_en_moins_de_150_ms():
+	var w := _world()
+	var b := GroundBrush.new(GroundCanvas.new(w, "Peindre"), GroundBrush.Mode.PAINT, "terre", 512.0, 0.3, 0.5)
+	b.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 500))
+	b.stroke_to(Vector2(6 * 1024 + 300 + 64 * 39, 6 * 1024 + 500)) # spacing 64 → 40 dabs
+	assert_eq(b.pending(), 40)
+	var t := Time.get_ticks_usec()
+	b.process(10_000_000)
+	var ms := (Time.get_ticks_usec() - t) / 1000.0
+	assert_true(ms < 150.0, "40 touches de 512 en %.0f ms" % ms)
+	b.finish()
+
+
+## Same guard for smoothing, over a painted patch (several types in each texel).
+func test_quarante_touches_adoucir_de_512_en_moins_de_200_ms():
+	var w := _world()
+	var p := GroundBrush.new(GroundCanvas.new(w, "Peindre"), GroundBrush.Mode.PAINT, "terre", 512.0, 0.0, 0.5)
+	p.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 500))
+	p.stroke_to(Vector2(6 * 1024 + 300 + 64 * 39, 6 * 1024 + 500))
+	p.finish()
+	var b := GroundBrush.new(GroundCanvas.new(w, "Adoucir"), GroundBrush.Mode.SMOOTH, "", 512.0, 0.3, 0.5)
+	b.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 560))
+	b.stroke_to(Vector2(6 * 1024 + 300 + 64 * 39, 6 * 1024 + 560))
+	assert_eq(b.pending(), 40)
+	var t := Time.get_ticks_usec()
+	b.process(10_000_000)
+	var ms := (Time.get_ticks_usec() - t) / 1000.0
+	assert_true(ms < 200.0, "40 touches d'adoucissement de 512 en %.0f ms" % ms)
+	b.finish()
+
+
+## A diagonal stroke must not cost the area of its bounding box.
+func test_quarante_touches_de_512_en_diagonale_en_moins_de_150_ms():
+	var w := _world()
+	var b := GroundBrush.new(GroundCanvas.new(w, "Peindre"), GroundBrush.Mode.PAINT, "terre", 512.0, 0.3, 0.5)
+	b.stroke_to(Vector2(6 * 1024 + 100, 6 * 1024 + 100))
+	b.stroke_to(Vector2(6 * 1024 + 100, 6 * 1024 + 100) + Vector2.ONE.normalized() * (64 * 39 + 0.5))
+	assert_eq(b.pending(), 40)
+	var t := Time.get_ticks_usec()
+	b.process(10_000_000)
+	var ms := (Time.get_ticks_usec() - t) / 1000.0
+	assert_true(ms < 150.0, "40 touches de 512 en diagonale en %.0f ms" % ms)
+	b.finish()
