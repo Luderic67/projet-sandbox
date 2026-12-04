@@ -255,7 +255,7 @@ func test_remplissage_dun_calque_vide_rapide_et_exact():
 	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.add_layer("A")
 	var b := BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 96.0, 0.3, 0.5)
-	b.detail_channels = PackedInt32Array([2])
+	b.detail_ids = PackedStringArray(["cailloux"])
 	var t0 := Time.get_ticks_msec()
 	s.start_fill(Vector2(6600, 6600), b, 0.5)
 	while not s.process_fill(1_000_000):
@@ -267,8 +267,10 @@ func test_remplissage_dun_calque_vide_rapide_et_exact():
 		for t in [Vector2i(0, 0), Vector2i(255, 255), Vector2i(17, 200)]:
 			assert_eq(ch.weights_at(t.x, t.y)[ch.slot_of("herbe")], 1.0)
 			assert_eq(ch.weights_at(t.x, t.y)[ch.slot_of(ChunkData.TRANSPARENT)], 0.0)
-		assert_eq(DetailMath.density(l.get_details(c).get_data()[(200 * 256 + 17) * 4 + 2]), roundi(0.5 * 127))
-		assert_eq(l.get_details(c).get_data()[(200 * 256 + 17) * 4 + 1], 0)
+		var d := l.get_details(c)
+		assert_eq(d.palette, PackedStringArray(["cailloux"]))
+		assert_eq(DetailMath.density(d.image.get_data()[DetailMath.index(200 * 256 + 17, 0)]), roundi(0.5 * 127))
+		assert_eq(d.image.get_data()[DetailMath.index(200 * 256 + 17, 1)], 0)
 	assert_false(l.has_chunk(Vector2i(5, 6))) # locked chunk untouched
 	s.undo()
 	assert_false(l.has_chunk(Vector2i(6, 6)))

@@ -3,14 +3,20 @@
 // on blank play space only (or everywhere with G). All noise is in world coordinates: no seams.
 shader_type canvas_item;
 
-// Combined result of the chunk's layers (ADR-0013), 258 x 774: band 0 = weights 0-3, band 1 = weights 4-7,
-// band 2 = details. Each band is 258 x 258 with a 1-texel border from the neighbours.
+// Combined result of the chunk's layers (ADR-0013, ADR-0014), 258 x 1290: band 0 = weights 0-3, band 1 = weights
+// 4-7, band 2 = details slots 0-3, band 3 = details slots 4-7, band 4 = stroke trace. Each band is 258 x 258
+// with a 1-texel border from the neighbours.
 uniform sampler2D result : filter_linear, repeat_disable;
-uniform sampler2D result_nearest : filter_nearest, repeat_disable; // same texture: the details band is not interpolated
-// Detail kinds by channel (data/detail_types.json): motif 0 brins, 1 fleurs, 2 cailloux, -1 empty channel.
-uniform int detail_motif[4];
-uniform float detail_quantite[4];
-uniform float detail_taille[4];
+uniform sampler2D result_nearest : filter_nearest, repeat_disable; // same texture: details and trace not interpolated
+// Detail kind of each combined details slot (data/detail_types.json): motif (DetailTypeDef.Motif, -1 empty
+// slot), quantity and size; detail_order = slots in drawing order, -1 after the last.
+uniform int detail_motif[8];
+uniform float detail_quantite[8];
+uniform float detail_taille[8];
+uniform int detail_order[8];
+// How each ground type receives marks (ADR-0014 §2): (depth, soft, rim, water) and the shadow tint.
+uniform vec4 tex_marks[8];
+uniform vec4 mark_shadow[8];
 uniform vec4 palette_colors[8];
 uniform int motifs[8];          // 0 prairie, 1 cailloux, 2 fissures, 3 grain, 4 aplat
 uniform vec4 tex_params[8];     // nuance, grain, densite, contraste
@@ -75,6 +81,7 @@ float spot(vec2 p, float cell, float seed, float density) {
 const vec2 WIND = vec2(0.55, -0.35);
 
 #include "res://src/view/shaders/ground_motifs.gdshaderinc"
+#include "res://src/view/shaders/detail_motifs.gdshaderinc"
 
 
 // Grain of one type at this point. B: large shade, F: fine noise, S: tufts/streaks.
@@ -267,45 +274,109 @@ vec4 detail_cailloux(vec2 wp, float d, bool reg, float ts, float aa0, inout floa
 	return acc;
 }
 
-// Draws the details of this texel over col: pebbles, then sprigs, then flowers, with a common shadow.
-vec3 draw_details(vec3 col, vec2 wp, vec2 uv, float upp) {
+// The stroke trace of this texel (band 4), rebuilt at this pixel from the offset to the texel centre.
+TR read_trace(vec2 wp, vec2 uv, vec2 tex) {
+	vec4 t = texture(result_nearest, vec2(tex.x, (4.0 + tex.y) / 5.0));
+	if (t.a < 0.5) {
+		return TR(false, 0.0, 0.0, vec2(1.0, 0.0));
+	}
+	float ang = round(t.r * 255.0) / 256.0 * 6.2832;
+	vec2 T = vec2(cos(ang), sin(ang));
+	vec2 N = vec2(-T.y, T.x);
+	vec2 off = (uv - (min(floor(uv * 256.0), vec2(255.0)) + 0.5) / 256.0) * 1024.0; // pixel - texel centre
+	float across = (round(t.g * 255.0) - 128.0) / 4.0 + dot(off, N);
+	float along = mod(round(t.b * 255.0) / 4.0 + dot(off, T), 64.0);
+	return TR(true, across, along, T);
+}
+
+// One mark pressed into the ground (motif 14 to 21, ADR-0014 §2 and §5).
+vec3 draw_mark(int m, vec3 col, vec2 wp, float d, float ts, float aa, GP g, TR t) {
+	if (m == 14) { // steps
+		float walkers = 1.0 + floor(clamp(d, 0.0, 1.0) * 2.99);
+		return t.on ? stepsAt(col, wp, d, aa, g, t, 1e6, walkers) : trailsScattered(0, col, wp, d, aa, g);
+	} else if (m == 15) { // hooves
+		return t.on ? hoovesAt(col, wp, d, aa, g, t, 1e6) : trailsScattered(1, col, wp, d, aa, g);
+	} else if (m == 16) { // ruts: without a painted stroke, lanes running east-west
+		if (!t.on) {
+			t = TR(true, mod(wp.y + 32.0, 64.0) - 32.0 + (vnoise(wp / 50.0, 77.0) - 0.5) * 6.0, 0.0, vec2(1.0, 0.0));
+		}
+		return rutsAt(col, wp, d, aa, g, t);
+	} else if (m == 17) {
+		return animals(col, wp / ts, d, aa / ts, g);
+	} else if (m == 18) {
+		return fracturesA(col, wp / ts, d, g);
+	} else if (m == 19) {
+		return fissuresA(col, wp / ts, d, g);
+	} else if (m == 20) {
+		return puddles(col, wp / ts, d, aa / ts);
+	} else if (m == 21) {
+		return icePatches(col, wp / ts, d, aa / ts);
+	}
+	return col;
+}
+
+// One plant or object (motif 0 to 13): rgb + coverage, raising the common shadow.
+vec4 draw_object(int m, vec2 wp, float d, bool reg, float ts, float aa, inout float sh, GP g) {
+	vec2 q = wp / ts;
+	float a = aa / ts;
+	if (m == 0) { return detail_brins(wp, d, reg, ts, aa, sh); }
+	if (m == 1) { return detail_fleurs(wp, d, reg, ts, aa, sh); }
+	if (m == 7) { return detail_cailloux(wp, d, reg, ts, aa, sh); }
+	if (m == 2) { return dryTufts(q, d, a, sh); }
+	if (m == 3) { return duneGrass(q, d, a, sh); }
+	if (m == 4) { return moss(q, d, a, sh); }
+	if (m == 5) { return roots(q, d, a, sh); }
+	if (m == 6) { return seaweed(q, d, a, sh); }
+	if (m == 8) { return gravel(q, d, a, sh); }
+	if (m == 9) { return galets(q, d, a, sh); }
+	if (m == 10) { return boulders(q, d, a, sh); }
+	if (m == 11) { return shells(q, d, a, sh); }
+	if (m == 12) { return driftwood(q, d, a, sh); }
+	if (m == 13) { // leaves, darker where the ground holds water
+		vec4 l = leaves(q, d, a, sh);
+		l.rgb = mix(l.rgb, l.rgb * vec3(0.55, 0.5, 0.45), g.water);
+		return l;
+	}
+	return vec4(0.0);
+}
+
+// Draws the details of this texel over col, slot by slot in drawing order (detail_order): marks pressed into
+// the ground first, then plants and objects, each with its own shadow.
+vec3 draw_details(vec3 col, vec2 wp, vec2 uv, float upp, GP g) {
 	float vis = clamp(2.2 - upp * 0.8, 0.0, 1.0); // details fade out when zoomed out
-	if (vis <= 0.0) {
+	if (vis <= 0.0 || detail_order[0] < 0) {
 		return col;
 	}
 	vec2 tex = (1.0 + min(floor(uv * 256.0), vec2(255.0)) + 0.5) / 258.0; // centre of this texel
-	ivec4 b = ivec4(round(texture(result_nearest, vec2(tex.x, (2.0 + tex.y) / 3.0)) * 255.0));
-	if (b.x < 2 && b.y < 2 && b.z < 2 && b.w < 2) {
-		return col;
-	}
+	ivec4 b0 = ivec4(round(texture(result_nearest, vec2(tex.x, (2.0 + tex.y) / 5.0)) * 255.0));
+	ivec4 b1 = ivec4(round(texture(result_nearest, vec2(tex.x, (3.0 + tex.y) / 5.0)) * 255.0));
+	int bytes[8] = int[8](b0.x, b0.y, b0.z, b0.w, b1.x, b1.y, b1.z, b1.w);
 	float aa = max(upp * 0.7, 0.03);
-	float sh = 0.0;
-	vec4 got[4];
-	for (int ch = 0; ch < 4; ch++) {
-		got[ch] = vec4(0.0);
-		int m = detail_motif[ch];
-		int bv = b[ch];
+	bool traced = false;
+	TR t = TR(false, 0.0, 0.0, vec2(1.0, 0.0));
+	for (int o = 0; o < 8; o++) {
+		int s = detail_order[o];
+		if (s < 0) {
+			break;
+		}
+		int bv = bytes[s];
+		int m = detail_motif[s];
 		if (m < 0 || bv < 2) {
 			continue;
 		}
-		float d = float(bv >> 1) / 127.0 * detail_quantite[ch];
-		bool reg = (bv & 1) == 1;
-		float ts = max(detail_taille[ch], 0.05);
-		if (m == 0) {
-			got[ch] = detail_brins(wp, d, reg, ts, aa, sh);
-		} else if (m == 1) {
-			got[ch] = detail_fleurs(wp, d, reg, ts, aa, sh);
-		} else {
-			got[ch] = detail_cailloux(wp, d, reg, ts, aa, sh);
-		}
-	}
-	col *= 1.0 - sh * 0.22 * vis;
-	int order[3] = int[3](2, 0, 1);
-	for (int o = 0; o < 3; o++) {
-		for (int ch = 0; ch < 4; ch++) {
-			if (detail_motif[ch] == order[o]) {
-				col = mix(col, got[ch].rgb, got[ch].a * vis);
+		float d = float(bv >> 1) / 127.0 * detail_quantite[s];
+		float ts = max(detail_taille[s], 0.05);
+		if (m >= 14) {
+			if (!traced && m <= 16) {
+				t = read_trace(wp, uv, tex);
+				traced = true;
 			}
+			col = mix(col, draw_mark(m, col, wp, d, ts, aa, g, t), vis);
+		} else {
+			float sh = 0.0;
+			vec4 got = draw_object(m, wp, d, (bv & 1) == 1, ts, aa, sh, g);
+			col = mix(col, col * g.tint, clamp(sh, 0.0, 1.0) * 0.85 * vis);
+			col = mix(col, got.rgb, got.a * vis);
 		}
 	}
 	return col;
@@ -314,8 +385,8 @@ vec3 draw_details(vec3 col, vec2 wp, vec2 uv, float upp) {
 void fragment() {
 	vec2 wuv = (1.0 + UV * 256.0) / 258.0;
 	wuv.y = clamp(wuv.y, 0.5 / 258.0, 257.5 / 258.0); // never sample outside the band
-	vec4 w0 = texture(result, vec2(wuv.x, wuv.y / 3.0));
-	vec4 w1 = texture(result, vec2(wuv.x, (1.0 + wuv.y) / 3.0));
+	vec4 w0 = texture(result, vec2(wuv.x, wuv.y / 5.0));
+	vec4 w1 = texture(result, vec2(wuv.x, (1.0 + wuv.y) / 5.0));
 	float w[8] = float[8](w0.r, w0.g, w0.b, w0.a, w1.r, w1.g, w1.b, w1.a);
 
 	vec2 wp = world_pos;
@@ -356,7 +427,21 @@ void fragment() {
 		vierge_share = vierge_slot == 0 ? 1.0 : 0.0;
 	}
 
-	col = draw_details(col, wp, UV, fwidth(wp).x);
+	// How the ground under this pixel receives marks: the "marques" of its types, mixed like their colours.
+	GP gp = GP(0.0, vec3(0.0), 0.0, 0.0, 0.0);
+	if (tot > 0.0) {
+		for (int i = 0; i < 8; i++) {
+			float s = sel[i] / tot;
+			gp.depth += tex_marks[i].x * s;
+			gp.soft += tex_marks[i].y * s;
+			gp.rim += tex_marks[i].z * s;
+			gp.water += tex_marks[i].w * s;
+			gp.tint += mark_shadow[i].rgb * s;
+		}
+	} else {
+		gp = GP(tex_marks[0].x, mark_shadow[0].rgb, tex_marks[0].y, tex_marks[0].z, tex_marks[0].w);
+	}
+	col = draw_details(col, wp, UV, fwidth(wp).x, gp);
 
 	// Reference grid: on blank play space only, or everywhere with G (1 px at any zoom).
 	vec2 g = UV * grid_cells;

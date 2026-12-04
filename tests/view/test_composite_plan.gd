@@ -46,7 +46,9 @@ func test_tranches_dans_lordre_des_calques_avec_index_des_tableaux():
 	var w := _world()
 	var a := _layer(w, "terre", 1.0)
 	var b := _layer(w, "herbe", 1.0)
-	b.set_details(Vector2i(6, 6), Image.create_empty(256, 256, false, Image.FORMAT_RGBA8))
+	var bd := DetailChunk.create()
+	bd.palette = PackedStringArray(["fleurs", "ornieres"])
+	b.set_details(Vector2i(6, 6), bd)
 	b.opacity = 0.5
 	w.set_stack([a, b] as Array[LayerData], [] as Array[LayerFolder])
 	# arrays built in another order (layers reordered since): only the indices follow
@@ -55,6 +57,7 @@ func test_tranches_dans_lordre_des_calques_avec_index_des_tableaux():
 	assert_eq(p.slices[1].array_index, 0)
 	assert_eq(p.slices[1].opacity, 0.5)
 	assert_eq(p.slices[1].details_index, 0)
+	assert_eq(p.slices[1].trace_index, -1)
 
 
 func test_au_dela_de_32_tranches_le_bas_est_pre_combine():
@@ -202,3 +205,26 @@ func test_pre_combinaison_reprise_tant_que_le_bas_ne_change_pas():
 	comp._process(0.0)
 	assert_eq(comp.prebake_count, 3)
 	comp.free()
+
+
+func test_palette_de_details_combinee_et_sources():
+	var w := _world()
+	var a := _layer(w, "terre", 1.0)
+	var da := DetailChunk.create()
+	da.palette = PackedStringArray(["cailloux", "pas"])
+	da.image.fill_rect(Rect2i(0, 0, 256, 256), Color8(40, 200, 0, 0))
+	da.trace = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+	a.set_details(Vector2i(6, 6), da)
+	var b := _layer(w, "herbe", 1.0)
+	var db := DetailChunk.create()
+	db.palette = PackedStringArray(["fleurs", "cailloux"])
+	db.image.fill_rect(Rect2i(0, 0, 256, 256), Color8(100, 10, 0, 0))
+	b.set_details(Vector2i(6, 6), db)
+	w.set_stack([a, b] as Array[LayerData], [] as Array[LayerFolder])
+	var p := CompositePlan.build(w, Vector2i(6, 6), PackedInt32Array([a.id, b.id]), {}, PackedStringArray(["pas"]))
+	assert_eq(p.detail_palette, PackedStringArray(["cailloux", "pas", "fleurs"]))
+	assert_eq(p.detail_dir.slice(0, 3), PackedInt32Array([0, 1, 0]))
+	assert_eq(p.slices[0].det_src.slice(0, 3), PackedInt32Array([0, 1, -1]))
+	assert_eq(p.slices[1].det_src.slice(0, 3), PackedInt32Array([1, -1, 0]))
+	assert_eq(p.slices[0].trace_index, 0)
+	assert_eq(p.slices[1].trace_index, -1)

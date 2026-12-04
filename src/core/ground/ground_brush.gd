@@ -21,8 +21,9 @@ var _radius_units: float
 var _hardness: float
 var _strength: float
 var _paints_ground := false # PAINT with a ground type, or the eraser removing the ground
-var _det_channels := PackedInt32Array() # painted detail channels
-var _erase_channels := PackedInt32Array() # eraser: detail channels scaled by the keep product
+var _det_ids := PackedStringArray() # painted detail kinds
+var _det_slots := {} # Vector2i -> PackedInt32Array: their slots in each chunk's details palette
+var _erase_ids := PackedStringArray() # eraser: detail kinds scaled by the keep product
 var _regular := false
 var _det_q := 0 # target density of the painted details (0..127)
 var _needs_keep := false
@@ -53,11 +54,11 @@ func _init(canvas: GroundCanvas, settings: BrushSettings) -> void:
 		var eraser := _ground_id == ChunkData.TRANSPARENT
 		_paints_ground = not _ground_id.is_empty() and (not eraser or settings.erase_ground)
 		if eraser:
-			_erase_channels = _valid_channels(settings.erase_channels)
+			_erase_ids = _unique(settings.erase_ids)
 		else:
-			_det_channels = _valid_channels(settings.detail_channels)
-	_needs_keep = _mode == Mode.SMOOTH or _paints_ground or not _erase_channels.is_empty()
-	_needs_cov = not _det_channels.is_empty()
+			_det_ids = _unique(settings.detail_ids)
+	_needs_keep = _mode == Mode.SMOOTH or _paints_ground or not _erase_ids.is_empty()
+	_needs_cov = not _det_ids.is_empty()
 	_rng.seed = 1
 	_keep_lut.resize(LUT_SIZE + 1)
 	_prof_lut.resize(LUT_SIZE + 1)
@@ -67,11 +68,21 @@ func _init(canvas: GroundCanvas, settings: BrushSettings) -> void:
 		_keep_lut[i] = 1.0 - _strength * STRENGTH_SCALE * p
 
 
-static func _valid_channels(chs: PackedInt32Array) -> PackedInt32Array:
+static func _unique(ids: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	for id in ids:
+		if not id.is_empty() and not out.has(id):
+			out.append(id)
+	return out
+
+
+## Slots of the erased kinds present in c's details palette.
+func _erase_slots(c: Vector2i) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	for ch in chs:
-		if ch >= 0 and ch < 4 and not out.has(ch):
-			out.append(ch)
+	for id in _erase_ids:
+		var s := _canvas.detail_slot_of(c, id)
+		if s >= 0:
+			out.append(s)
 	return out
 
 
@@ -142,6 +153,11 @@ func _apply_dab(pos: Vector2) -> void:
 			var rect := Rect2i(lo - origin, hi - lo).intersection(Rect2i(0, 0, n, n))
 			if not rect.has_area():
 				continue
+			if _needs_cov and not _det_slots.has(c):
+				var ds := _canvas.detail_slots(c, _det_ids)
+				if ds.is_empty():
+					continue # locked, or more than 8 detail kinds: refused for the whole stroke
+				_det_slots[c] = ds
 			if _mode == Mode.PAINT and _paints_ground:
 				if not _slot.has(c):
 					var slot := _canvas.ensure_slot(c, _ground_id)
@@ -224,13 +240,13 @@ func _write_frame() -> void:
 			changed = _write_paint(c, rect, keep)
 		if changed:
 			_canvas.mark_dirty(c, rect)
-		if not _erase_channels.is_empty() or _needs_cov:
+		if not _erase_ids.is_empty() or _needs_cov:
 			var det := _canvas.details_for(c)
 			var det_changed := false
-			if not _erase_channels.is_empty():
-				det_changed = _erase_details(det, rect, keep) or det_changed
+			if not _erase_ids.is_empty():
+				det_changed = _erase_details(det, rect, keep, _erase_slots(c)) or det_changed
 			if _needs_cov:
-				det_changed = _paint_details(det, rect, cov) or det_changed
+				det_changed = _paint_details(det, rect, cov, _det_slots.get(c, PackedInt32Array())) or det_changed
 			if det_changed:
 				_canvas.mark_details_dirty(c, rect, det)
 		for ty in range(rect.position.y, rect.end.y):
@@ -248,7 +264,7 @@ func _write_frame() -> void:
 
 
 ## Each painted channel reaches max(old, q × cov); the distribution follows where the value rose.
-func _paint_details(det: PackedByteArray, rect: Rect2i, cov: PackedFloat32Array) -> bool:
+func _paint_details(det: PackedByteArray, rect: Rect2i, cov: PackedFloat32Array, slots: PackedInt32Array) -> bool:
 	var n := WorldData.TEXELS_PER_CHUNK
 	var reg := int(_regular)
 	var changed := false
@@ -261,8 +277,8 @@ func _paint_details(det: PackedByteArray, rect: Rect2i, cov: PackedFloat32Array)
 			var v := roundi(_det_q * cv)
 			if v <= 0:
 				continue
-			for ch in _det_channels:
-				var idx := i * 4 + ch
+			for s in slots:
+				var idx := DetailMath.index(i, s)
 				if v > (det[idx] >> 1):
 					det[idx] = (v << 1) | reg
 					changed = true
@@ -270,7 +286,7 @@ func _paint_details(det: PackedByteArray, rect: Rect2i, cov: PackedFloat32Array)
 
 
 ## Erased channels are scaled by the keep product (rounded down for strong touches, unbiased for light ones).
-func _erase_details(det: PackedByteArray, rect: Rect2i, keep: PackedFloat32Array) -> bool:
+func _erase_details(det: PackedByteArray, rect: Rect2i, keep: PackedFloat32Array, slots: PackedInt32Array) -> bool:
 	var n := WorldData.TEXELS_PER_CHUNK
 	var changed := false
 	for ty in range(rect.position.y, rect.end.y):
@@ -280,8 +296,8 @@ func _erase_details(det: PackedByteArray, rect: Rect2i, keep: PackedFloat32Array
 			if f >= 1.0:
 				continue
 			var jitter := f > 0.95
-			for ch in _erase_channels:
-				var idx := i * 4 + ch
+			for s in slots:
+				var idx := DetailMath.index(i, s)
 				var b := det[idx]
 				if b == 0:
 					continue

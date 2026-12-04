@@ -11,7 +11,8 @@ const W := WorldData.MAX_CHUNKS
 var _canvas: GroundCanvas
 var _layer: LayerData
 var _ground_id: String
-var _det_channels := PackedInt32Array()
+var _det_ids := PackedStringArray()
+var _det_slots: Dictionary = {} # chunk index -> PackedInt32Array (details slots in that chunk)
 var _det_byte := 0 # encoded detail written (density from the strength, distribution)
 var _threshold_byte: float
 var _dominant := ""
@@ -36,9 +37,9 @@ func _init(canvas: GroundCanvas, start_world_pos: Vector2, settings: BrushSettin
 	_ground_id = settings.ground_id
 	var ground_id := _ground_id
 	if ground_id != ChunkData.TRANSPARENT:
-		for ch in settings.detail_channels:
-			if ch >= 0 and ch < 4 and not _det_channels.has(ch):
-				_det_channels.append(ch)
+		for id in settings.detail_ids:
+			if not _det_ids.has(id):
+				_det_ids.append(id)
 	_det_byte = DetailMath.encode(roundi(clampf(settings.strength, 0.0, 1.0) * 127), settings.regular)
 	_threshold_byte = clampf(threshold, 0.0, 1.0) * 255.0
 	var count := W * W
@@ -153,7 +154,9 @@ func _process_chunk(ci: int, start: int, budget_usec: int) -> bool:
 		var v: int = g0[l * 4 + dch] if d_in_0 else g1[l * 4 + dch]
 		if v > 0 and v >= _threshold_byte:
 			queue.append(l)
-	if not queue.is_empty() and _tslot[ci] == -2:
+	if not queue.is_empty() and not _det_ids.is_empty() and not _dead[ci] and _slots_for(ci, c).is_empty():
+		_dead[ci] = 1 # more than 8 detail kinds: the chunk is left as it is (ADR-0014 §4)
+	if not queue.is_empty() and _tslot[ci] == -2 and not _dead[ci]:
 		if _ground_id.is_empty():
 			_tslot[ci] = -1 # details only: no weight moves
 		else:
@@ -165,7 +168,9 @@ func _process_chunk(ci: int, start: int, budget_usec: int) -> bool:
 	var tch := ts % 4
 	var t_in_0 := ts < 4
 	var det := PackedByteArray()
-	if not _det_channels.is_empty() and not _dead[ci] and not queue.is_empty():
+	var slots := PackedInt32Array()
+	if not _det_ids.is_empty() and not _dead[ci] and not queue.is_empty():
+		slots = _slots_for(ci, c)
 		det = _canvas.details_for(c)
 	var det_q := _det_byte >> 1
 	var det_changed := false
@@ -193,9 +198,10 @@ func _process_chunk(ci: int, start: int, budget_usec: int) -> bool:
 				else:
 					g1[di] = 0
 			if not det.is_empty():
-				for ch in _det_channels:
-					if det_q > (det[l * 4 + ch] >> 1):
-						det[l * 4 + ch] = _det_byte
+				for s in slots:
+					var di := DetailMath.index(l, s)
+					if det_q > (det[di] >> 1):
+						det[di] = _det_byte
 						det_changed = true
 			min_x = mini(min_x, x)
 			max_x = maxi(max_x, x)
@@ -274,10 +280,15 @@ func _count_reachable(c: Vector2i) -> int:
 ## keeps the max with the existing details.
 func _fill_whole(ci: int, c: Vector2i) -> bool:
 	var det := PackedByteArray()
-	if not _det_channels.is_empty():
+	var slots := PackedInt32Array()
+	if not _det_ids.is_empty():
 		det = _canvas.details_for(c)
 		if det.count(0) != det.size():
 			return false
+		slots = _slots_for(ci, c)
+		if slots.is_empty():
+			_dead[ci] = 1
+			return true
 	if _tslot[ci] == -2:
 		_tslot[ci] = -1 if _ground_id.is_empty() else _canvas.ensure_slot(c, _ground_id)
 		if not _ground_id.is_empty() and _tslot[ci] < 0:
@@ -292,7 +303,7 @@ func _fill_whole(ci: int, c: Vector2i) -> bool:
 			b[1] = _solid(PackedInt32Array([ts - 4]) if ts >= 4 else PackedInt32Array(), 255)
 		_canvas.mark_dirty(c, all)
 	if not det.is_empty() and (_det_byte >> 1) > 0:
-		_canvas.mark_details_dirty(c, all, _solid(_det_channels, _det_byte))
+		_canvas.mark_details_dirty(c, all, _solid_details(slots, _det_byte))
 	var visited: PackedByteArray = _visited[ci]
 	visited.fill(1)
 	_visited[ci] = visited
@@ -318,3 +329,21 @@ static func _solid(channels: PackedInt32Array, value: int) -> PackedByteArray:
 	var img := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
 	img.fill(Color8(v[0], v[1], v[2], v[3]))
 	return img.get_data()
+
+
+## 256 × 512 details bytes (DetailChunk) holding value in the given slots, 0 elsewhere.
+static func _solid_details(slots: PackedInt32Array, value: int) -> PackedByteArray:
+	var v := [0, 0, 0, 0, 0, 0, 0, 0]
+	for s in slots:
+		v[s] = value
+	var img := Image.create_empty(N, N * 2, false, Image.FORMAT_RGBA8)
+	img.fill_rect(Rect2i(0, 0, N, N), Color8(v[0], v[1], v[2], v[3]))
+	img.fill_rect(Rect2i(0, N, N, N), Color8(v[4], v[5], v[6], v[7]))
+	return img.get_data()
+
+
+## The details slots of the checked kinds in chunk ci (resolved once; empty when the chunk refused them).
+func _slots_for(ci: int, c: Vector2i) -> PackedInt32Array:
+	if not _det_slots.has(ci):
+		_det_slots[ci] = _canvas.detail_slots(c, _det_ids)
+	return _det_slots[ci]

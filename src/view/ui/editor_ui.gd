@@ -38,7 +38,7 @@ var _tool_buttons: Array[Button] = []
 var _ground_ids := PackedStringArray()
 var _ground_list: OptionButton # item 0 « Aucun sol », then _ground_ids
 var _detail_checks: Array[CheckBox] = []
-var _detail_channels := PackedInt32Array() # channel of each detail check
+var _detail_ids := PackedStringArray() # detail id of each check, in the order of _detail_checks and _erase_checks
 var _distribution: OptionButton
 var _erase_ground: CheckBox
 var _erase_checks: Array[CheckBox] = []
@@ -195,15 +195,10 @@ func _build_settings(col: VBoxContainer) -> void:
 	ground.add_child(_ground_list)
 	_ground_box = ground
 	col.add_child(ground)
-	# Details to paint (brush and fill).
+	# Details to paint (brush and fill), grouped by family.
 	var details := VBoxContainer.new()
 	details.add_child(_label("Détails"))
-	for d in _session.detail_registry.defs():
-		var cb := CheckBox.new()
-		cb.text = d.name
-		details.add_child(cb)
-		_detail_checks.append(cb)
-		_detail_channels.append(d.channel)
+	details.add_child(_detail_list(_detail_checks, false))
 	var dist := HBoxContainer.new()
 	var dist_label := _label("Répartition")
 	dist_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -223,12 +218,7 @@ func _build_settings(col: VBoxContainer) -> void:
 	_erase_ground.text = "Sol"
 	_erase_ground.button_pressed = true
 	erase.add_child(_erase_ground)
-	for d in _session.detail_registry.defs():
-		var cb := CheckBox.new()
-		cb.text = d.name
-		cb.button_pressed = true
-		erase.add_child(cb)
-		_erase_checks.append(cb)
+	erase.add_child(_detail_list(_erase_checks, true))
 	_erase_box = erase
 	col.add_child(erase)
 	# Brush.
@@ -477,13 +467,13 @@ func brush_settings() -> BrushSettings:
 	if _tool == Tool.PAINT or _tool == Tool.FILL:
 		for i in _detail_checks.size():
 			if _detail_checks[i].button_pressed:
-				b.detail_channels.append(_detail_channels[i])
+				b.detail_ids.append(_detail_ids[i])
 		b.regular = _distribution.selected == 1
 	elif _tool == Tool.ERASE:
 		b.erase_ground = _erase_ground.button_pressed
 		for i in _erase_checks.size():
 			if _erase_checks[i].button_pressed:
-				b.erase_channels.append(_detail_channels[i])
+				b.erase_ids.append(_detail_ids[i])
 	return b
 
 
@@ -620,3 +610,31 @@ func _label(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	return l
+
+
+## Scrolling list of one check per detail kind, under the titles of their families (Plantes, Objets posés, Traces
+## au sol, Eau et glace). The checks go into `checks`, in the order of _detail_ids.
+func _detail_list(checks: Array[CheckBox], pressed: bool) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var fill_ids := _detail_ids.is_empty()
+	for f in DetailTypeDef.FAMILIES.size():
+		var defs := _session.detail_registry.by_family(DetailTypeDef.FAMILIES[f])
+		if defs.is_empty():
+			continue
+		var title := _label(DetailTypeDef.FAMILY_TITLES[f])
+		title.add_theme_color_override("font_color", EditorTheme.TITLE)
+		list.add_child(title)
+		for d in defs:
+			var cb := CheckBox.new()
+			cb.text = d.name
+			cb.button_pressed = pressed
+			list.add_child(cb)
+			checks.append(cb)
+			if fill_ids:
+				_detail_ids.append(d.id)
+	return scroll

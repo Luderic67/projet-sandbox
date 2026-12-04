@@ -188,7 +188,7 @@ func test_generer_efface_les_details_du_bloc_et_sannule():
 	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var b := BrushSettings.new()
 	b.ground_id = "herbe"
-	b.detail_channels = PackedInt32Array([1])
+	b.detail_ids = PackedStringArray(["fleurs"])
 	b.diameter = 128.0
 	b.hardness = 1.0
 	b.strength = 1.0
@@ -196,9 +196,9 @@ func test_generer_efface_les_details_du_bloc_et_sannule():
 	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
 	s.end_stroke()
 	var layer := s.active_layer()
-	var before := layer.get_details(Vector2i(6, 6)).get_data()
+	var before := layer.get_details(Vector2i(6, 6)).image.get_data()
 	assert_true(s.generate_at(Vector2(6.5, 6.5) * 1024))
 	assert_eq(layer.get_details(Vector2i(6, 6)), null)
 	s.undo()
 	assert_true(layer.get_details(Vector2i(6, 6)) != null)
-	assert_eq(layer.get_details(Vector2i(6, 6)).get_data(), before)
+	assert_eq(layer.get_details(Vector2i(6, 6)).image.get_data(), before)

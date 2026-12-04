@@ -46,6 +46,7 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	_registry = registry
 	_details = details
 	_ensure_compositor()
+	_compositor.directional = details.directional_ids() if details != null else PackedStringArray()
 	_compositor.bind(world)
 	_ensure_background()
 	_background.rect = _world.world_rect()

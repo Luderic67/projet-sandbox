@@ -1,27 +1,30 @@
 class_name LayerMath
 extends RefCounted
-## Layer combine and merge on the CPU (ADR-0013): the reference the GPU compositor is checked against,
-## the merge of two layers, and the fallback. Rules, from bottom to top, starting from 100 % vierge:
-## a = o × (1 − t); result = result × (1 − a) + o × weights; details × (1 − a), then max with o × details.
+## Layer combine and merge on the CPU (ADR-0013, details palettes ADR-0014): the reference the GPU compositor is
+## checked against, the merge of two layers, and the fallback. Rules, from bottom to top, starting from 100 %
+## vierge: a = o × (1 − t); result = result × (1 − a) + o × weights; details × (1 − a), then max with o × details,
+## kind by kind. The stroke trace comes from the layer giving the max of a kind that follows the stroke.
 
 const N := WorldData.TEXELS_PER_CHUNK
 const SLATE := GroundTypeRegistry.DEFAULT_GROUND_ID
 const MAX_TYPES := ChunkData.MAX_PALETTE
+const MAX_DETAILS := DetailChunk.MAX_SLOTS
 
 
 ## The combined chunk at c: {"palette": vierge then the most present types (8 at most),
-## "bytes": Array[PackedByteArray] (2), "details": PackedByteArray (256² × 4), "dropped": the types left out,
-## least present first}.
-static func composite(world: WorldData, c: Vector2i) -> Dictionary:
+## "bytes": Array[PackedByteArray] (2), "dropped": the types left out, least present first,
+## "detail_palette": the most present detail kinds (8 at most), "details": PackedByteArray (DetailChunk.BYTES),
+## "details_dropped", "trace": PackedByteArray (256² × 4, empty when no layer has a trace)}.
+static func composite(world: WorldData, c: Vector2i, directional := PackedStringArray()) -> Dictionary:
 	var visible: Array[LayerData] = []
 	for l in world.layers:
 		if world.layer_visible(l):
 			visible.append(l)
-	return composite_layers(visible, c)
+	return composite_layers(visible, c, directional)
 
 
 ## Same as composite, over the given layers only (bottom to top; visibility is not checked).
-static func composite_layers(all_layers: Array[LayerData], c: Vector2i) -> Dictionary:
+static func composite_layers(all_layers: Array[LayerData], c: Vector2i, directional := PackedStringArray()) -> Dictionary:
 	var layers: Array[LayerData] = []
 	for l in all_layers:
 		if l.has_chunk(c):
@@ -36,12 +39,9 @@ static func composite_layers(all_layers: Array[LayerData], c: Vector2i) -> Dicti
 	acc.resize(N * N * tcount)
 	for p in N * N:
 		acc[p * tcount] = 1.0
-	var det := PackedFloat32Array()
-	det.resize(N * N * 4)
-	var reg := PackedByteArray()
-	reg.resize(N * N * 4)
+	var st := _DetailState.new(_detail_ids(layers, c), directional)
 	for l in layers:
-		_apply_layer(l, c, ids, acc, det, reg)
+		_apply_layer(l, c, ids, acc, st)
 	# Palette: vierge first, then by presence.
 	var presence := PackedFloat32Array()
 	presence.resize(tcount)
@@ -63,14 +63,17 @@ static func composite_layers(all_layers: Array[LayerData], c: Vector2i) -> Dicti
 	var palette := PackedStringArray()
 	for j in kept:
 		palette.append(ids[j])
-	var bytes := _quantize(acc, tcount, kept)
-	return {"palette": palette, "bytes": bytes, "details": _encode_details(det, reg), "dropped": dropped}
+	var det := st.encode(MAX_DETAILS)
+	return {"palette": palette, "bytes": _quantize(acc, tcount, kept), "dropped": dropped,
+		"detail_palette": det["palette"], "details": det["bytes"], "details_dropped": det["dropped"],
+		"trace": st.trace if st.has_trace else PackedByteArray()}
 
 
 ## lo and hi (hi just above lo) merged into one layer chunk of opacity 1 that looks the same:
-## {"palette" (transparent first, unless one layer chunk is copied as is), "bytes", "details" (empty when
-## neither has details)}, or {} when it would need more than 8 palette entries. An absent chunk counts as fully transparent.
-static func merge(lo: LayerData, hi: LayerData, c: Vector2i) -> Dictionary:
+## {"palette" (transparent first, unless one layer chunk is copied as is), "bytes", "details" (DetailChunk or
+## null)}, or {} when it would need more than 8 ground or detail palette entries. An absent chunk counts as fully
+## transparent.
+static func merge(lo: LayerData, hi: LayerData, c: Vector2i, directional := PackedStringArray()) -> Dictionary:
 	# Only one layer here, fully opaque: the merge is that chunk as it is.
 	for pair in [[lo, hi], [hi, lo]]:
 		var one: LayerData = pair[0]
@@ -78,17 +81,22 @@ static func merge(lo: LayerData, hi: LayerData, c: Vector2i) -> Dictionary:
 			var ch := one.get_chunk(c)
 			var d := one.get_details(c)
 			return {"palette": ch.palette.duplicate(), "bytes": ch.read_bytes(),
-				"details": d.get_data() if d != null else PackedByteArray()}
+				"details": d.duplicate_chunk() if d != null else null}
 	var ids := PackedStringArray([ChunkData.TRANSPARENT])
+	var layers: Array[LayerData] = []
 	for l in [lo, hi]:
 		var ch: ChunkData = l.get_chunk(c)
 		if ch == null:
 			continue
+		layers.append(l)
 		for s in ch.palette.size():
 			var id := ch.palette[s]
 			if id != ChunkData.TRANSPARENT and not ids.has(id) and _present(ch, s):
 				ids.append(id)
 	if ids.size() > MAX_TYPES:
+		return {}
+	var det_ids := _detail_ids(layers, c)
+	if det_ids.size() > MAX_DETAILS:
 		return {}
 	var tcount := ids.size()
 	# Start fully transparent; the same rules as composite, with "transparent" playing the slate.
@@ -96,27 +104,94 @@ static func merge(lo: LayerData, hi: LayerData, c: Vector2i) -> Dictionary:
 	acc.resize(N * N * tcount)
 	for p in N * N:
 		acc[p * tcount] = 1.0
-	var det := PackedFloat32Array()
-	det.resize(N * N * 4)
-	var reg := PackedByteArray()
-	reg.resize(N * N * 4)
-	var any_details := false
-	for l in [lo, hi]:
-		if l.has_chunk(c):
-			_apply_layer(l, c, ids, acc, det, reg)
-		else:
-			continue
-		any_details = any_details or l.get_details(c) != null
+	var st := _DetailState.new(det_ids, directional)
+	for l in layers:
+		_apply_layer(l, c, ids, acc, st)
 	var kept: Array[int] = []
 	for j in tcount:
 		kept.append(j)
-	return {"palette": ids, "bytes": _quantize(acc, tcount, kept),
-		"details": _encode_details(det, reg) if any_details else PackedByteArray()}
+	var details: DetailChunk = null
+	if not det_ids.is_empty():
+		var det := st.encode(MAX_DETAILS)
+		var tr: Image = null
+		if st.has_trace:
+			tr = Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, st.trace)
+		details = DetailChunk.from_bytes(det["palette"], det["bytes"], tr)
+	return {"palette": ids, "bytes": _quantize(acc, tcount, kept), "details": details}
 
 
-## Adds one layer chunk on top of acc (per texel, tcount floats in the order of ids) and det/reg.
+## Detail ids present (non-zero somewhere) in the layers' chunks at c, in order of first appearance.
+static func _detail_ids(layers: Array[LayerData], c: Vector2i) -> PackedStringArray:
+	var out := PackedStringArray()
+	for l in layers:
+		var d := l.get_details(c)
+		if d == null:
+			continue
+		var bytes := d.image.get_data()
+		for s in d.palette.size():
+			if not out.has(d.palette[s]) and DetailChunk.slot_used_in(bytes, s):
+				out.append(d.palette[s])
+	return out
+
+
+## Combined details while the layers are applied: densities (0..1) and distribution bits per texel and kind,
+## the best value of a kind that follows the stroke per texel, and the trace taken from that layer.
+class _DetailState:
+	var ids: PackedStringArray
+	var dir_mask := PackedByteArray() # 1 for the ids that follow the stroke
+	var det := PackedFloat32Array()
+	var reg := PackedByteArray()
+	var best := PackedFloat32Array()
+	var trace := PackedByteArray()
+	var has_trace := false
+
+	func _init(p_ids: PackedStringArray, directional: PackedStringArray) -> void:
+		ids = p_ids
+		dir_mask.resize(ids.size())
+		for j in ids.size():
+			dir_mask[j] = 1 if directional.has(ids[j]) else 0
+		det.resize(N * N * ids.size())
+		reg.resize(N * N * ids.size())
+		best.resize(N * N)
+		trace.resize(N * N * 4)
+
+	## {"palette", "bytes" (DetailChunk.BYTES), "dropped" (least present first)} keeping the `most` most present.
+	func encode(most: int) -> Dictionary:
+		var k := ids.size()
+		var presence := PackedFloat32Array()
+		presence.resize(k)
+		for p in N * N:
+			for j in k:
+				presence[j] += det[p * k + j]
+		var order: Array[int] = []
+		for j in k:
+			order.append(j)
+		order.sort_custom(func(a: int, b: int): return presence[a] > presence[b] or (presence[a] == presence[b] and a < b))
+		var kept: Array[int] = []
+		var dropped := PackedStringArray()
+		for i in order.size():
+			if i < most:
+				kept.append(order[i])
+		kept.sort()
+		for i in range(order.size() - 1, most - 1, -1):
+			dropped.append(ids[order[i]])
+		var palette := PackedStringArray()
+		for j in kept:
+			palette.append(ids[j])
+		var out := PackedByteArray()
+		out.resize(DetailChunk.BYTES)
+		for p in N * N:
+			for i in kept.size():
+				var j := kept[i]
+				var v := roundi(det[p * k + j] * 127.0)
+				if v > 0:
+					out[DetailMath.index(p, i)] = (v << 1) | reg[p * k + j]
+		return {"palette": palette, "bytes": out, "dropped": dropped}
+
+
+## Adds one layer chunk on top of acc (per texel, tcount floats in the order of ids) and the details state.
 static func _apply_layer(l: LayerData, c: Vector2i, ids: PackedStringArray, acc: PackedFloat32Array,
-		det: PackedFloat32Array, reg: PackedByteArray) -> void:
+		st: _DetailState) -> void:
 	var tcount := ids.size()
 	var ch := l.get_chunk(c)
 	var o := clampf(l.opacity, 0.0, 1.0)
@@ -136,14 +211,28 @@ static func _apply_layer(l: LayerData, c: Vector2i, ids: PackedStringArray, acc:
 	for s in k:
 		if map[s] >= 0:
 			used.append(s)
-	var dimg := l.get_details(c)
-	var dd := dimg.get_data() if dimg != null else PackedByteArray()
+	# Details of this layer: slot -> index in st.ids.
+	var dk := st.ids.size()
+	var dd := PackedByteArray()
+	var dslots: Array[int] = []
+	var dmap: Array[int] = []
+	var tr := PackedByteArray()
+	var d := l.get_details(c)
+	if d != null:
+		dd = d.image.get_data()
+		for s in d.palette.size():
+			var j := st.ids.find(d.palette[s])
+			if j >= 0:
+				dslots.append(s)
+				dmap.append(j)
+		if d.trace != null:
+			tr = d.trace.get_data()
 	var o255 := o / 255.0
 	for p in N * N:
 		var t := 0.0
 		if ts >= 0:
 			t = (b0[p * 4 + ts] if ts < 4 else b1[p * 4 + ts - 4]) / 255.0
-		if t >= 1.0 and dd.is_empty():
+		if t >= 1.0 and dslots.is_empty():
 			continue # fully transparent texel without details: nothing changes
 		var keep := 1.0 - o * (1.0 - t)
 		var base := p * tcount
@@ -153,16 +242,30 @@ static func _apply_layer(l: LayerData, c: Vector2i, ids: PackedStringArray, acc:
 			var v: int = b0[p * 4 + s] if s < 4 else b1[p * 4 + s - 4]
 			if v != 0:
 				acc[base + map[s]] += o255 * v
-		var p4 := p * 4
-		for q in 4:
-			det[p4 + q] *= keep
-		if not dd.is_empty():
-			for q in 4:
-				var byte := dd[p4 + q]
-				var dens := o * float(byte >> 1) / 127.0
-				if dens > det[p4 + q]:
-					det[p4 + q] = dens
-					reg[p4 + q] = byte & 1
+		if dk == 0:
+			continue
+		var dbase := p * dk
+		for j in dk:
+			st.det[dbase + j] *= keep
+		st.best[p] *= keep
+		var ldir := 0.0
+		for i in dslots.size():
+			var byte := dd[DetailMath.index(p, dslots[i])]
+			if byte < 2:
+				continue
+			var j := dmap[i]
+			var dens := o * float(byte >> 1) / 127.0
+			if st.dir_mask[j] == 1:
+				ldir = maxf(ldir, dens)
+			if dens > st.det[dbase + j]:
+				st.det[dbase + j] = dens
+				st.reg[dbase + j] = byte & 1
+		if ldir > 0.0 and ldir >= st.best[p]:
+			st.best[p] = ldir
+			if not tr.is_empty():
+				for q in 4:
+					st.trace[p * 4 + q] = tr[p * 4 + q]
+				st.has_trace = true
 
 
 ## Per texel, the kept entries of acc as bytes summing to 255 (largest remainder), in 2 RGBA images.
@@ -182,12 +285,6 @@ static func _quantize(acc: PackedFloat32Array, tcount: int, kept: Array[int]) ->
 	return out
 
 
-static func _encode_details(det: PackedFloat32Array, reg: PackedByteArray) -> PackedByteArray:
-	var out := PackedByteArray()
-	out.resize(det.size())
-	for i in det.size():
-		out[i] = (roundi(det[i] * 127.0) << 1) | reg[i]
-	return out
 
 
 ## The slot has weight somewhere in the chunk (stops at the first texel found).

@@ -1,9 +1,10 @@
 class_name WorldSerializer
 extends RefCounted
 ## Readable save format (ADR-0004): a folder with world.json + layers/<id>/<x>_<y>_ground{0,1}.png and
-## <x>_<y>_details.png (format 2, ADR-0013). Format 1 (chunks/<x>_<y>_ground{0,1}.png) is still read.
+## <x>_<y>_details{0,1}.png and <x>_<y>_trace.png (format 3, ADR-0014). Formats 1 (chunks/<x>_<y>_ground{0,1}.png)
+## and 2 (one <x>_<y>_details.png per chunk, a channel per kind) are still read and converted.
 
-const FORMAT_VERSION := 2
+const FORMAT_VERSION := 3
 const WORLDS_ROOT := "user://worlds"
 const WORLD_FILE := "world.json"
 const CHUNKS_DIR := "chunks" # format 1
@@ -51,9 +52,16 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 			var names: Array[String] = [_chunk_file(c, 0), _chunk_file(c, 1)]
 			var details := l.get_details(c)
 			if details != null:
-				entry["details"] = true
-				images.append(details)
-				names.append(_details_file(c))
+				entry["details"] = Array(details.palette)
+				images.append(details.band(0))
+				names.append(_details_file(c, 0))
+				if details.palette.size() > 4:
+					images.append(details.band(1))
+					names.append(_details_file(c, 1))
+				if details.trace != null:
+					entry["trace"] = true
+					images.append(details.trace)
+					names.append(_trace_file(c))
 			for i in images.size():
 				expected_files[names[i]] = true
 				err = images[i].save_png(lpath.path_join(names[i]))
@@ -104,7 +112,7 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 	world.world_seed = str(data["seed"]).to_int() if typeof(data["seed"]) == TYPE_STRING else int(data["seed"])
 	if version <= 1:
 		return _load_v1(data, dir_path, world, registry)
-	return _load_v2(data, dir_path, world, registry)
+	return _load_v2(data, dir_path, world, registry, version)
 
 
 ## Format 1 (palier 1): one set of chunks becomes the layer "Terrain" (id 1); chunks that are 100 % vierge
@@ -126,9 +134,10 @@ static func _load_v1(data: Dictionary, dir_path: String, world: WorldData, regis
 			if img == null or not world.in_bounds(c) or palette.size() > ChunkData.MAX_PALETTE:
 				return WorldLoadResult.failed(ERR_CHUNK % [c.x, c.y])
 			images.append(img)
-		_warn_unknown(palette, registry, warned, result)
+		_warn_unknown(_migrate(palette), registry, warned, result)
 		world.add_unlocked(c)
-		var chunk := ChunkData.from_images(c, _rename(palette, GroundTypeRegistry.DEFAULT_GROUND_ID, ChunkData.TRANSPARENT), images[0], images[1])
+		var chunk := ChunkData.from_images(c, _migrate(_rename(palette, GroundTypeRegistry.DEFAULT_GROUND_ID, ChunkData.TRANSPARENT)),
+			images[0], images[1])
 		chunk.genere_intact = entry.get("genere_intact", false)
 		if not chunk.is_blank():
 			terrain.set_chunk(chunk)
@@ -138,7 +147,8 @@ static func _load_v1(data: Dictionary, dir_path: String, world: WorldData, regis
 	return result
 
 
-static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, registry: GroundTypeRegistry) -> WorldLoadResult:
+static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, registry: GroundTypeRegistry,
+		version: int) -> WorldLoadResult:
 	if typeof(data.get("unlocked")) != TYPE_ARRAY or typeof(data.get("layers")) != TYPE_ARRAY \
 			or typeof(data.get("folders", [])) != TYPE_ARRAY or not _is_number(data.get("active_layer", -1)):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
@@ -186,7 +196,7 @@ static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, regis
 		l.folder_id = folder
 		var lpath := dir_path.path_join(LAYERS_DIR).path_join(str(id))
 		for ce in e["chunks"]:
-			if not _valid_chunk_entry(ce) or (ce.has("details") and typeof(ce["details"]) != TYPE_BOOL):
+			if not _valid_chunk_entry(ce) or not _valid_details_entry(ce, version):
 				return WorldLoadResult.failed(ERR_UNREADABLE)
 			var c := Vector2i(int(ce["x"]), int(ce["y"]))
 			var palette := PackedStringArray(ce["palette"])
@@ -198,11 +208,18 @@ static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, regis
 				if img == null:
 					return WorldLoadResult.failed(ERR_CHUNK % [c.x, c.y])
 				images.append(img)
-			if ce.get("details", false):
-				var det := _load_chunk_image(lpath.path_join(_details_file(c)))
+			if version >= 3 and ce.has("details"):
+				var det := _load_details_v3(ce, lpath, c)
 				if det == null:
 					return WorldLoadResult.failed(ERR_CHUNK % [c.x, c.y])
 				l.set_details(c, det)
+			elif ce.get("details", false):
+				var det := _load_chunk_image(lpath.path_join("%d_%d_details.png" % [c.x, c.y]))
+				if det == null:
+					return WorldLoadResult.failed(ERR_CHUNK % [c.x, c.y])
+				l.set_details(c, _details_from_v2(det))
+			if version < 3:
+				palette = _migrate(palette)
 			_warn_unknown(palette, registry, warned, result)
 			var chunk := ChunkData.from_images(c, palette, images[0], images[1])
 			chunk.genere_intact = ce.get("genere_intact", false)
@@ -238,8 +255,59 @@ static func _warn_unknown(palette: PackedStringArray, registry: GroundTypeRegist
 			result.warnings.append(WARN_UNKNOWN_GROUND % id)
 
 
-static func _details_file(c: Vector2i) -> String:
-	return "%d_%d_details.png" % [c.x, c.y]
+static func _details_file(c: Vector2i, band: int) -> String:
+	return "%d_%d_details%d.png" % [c.x, c.y, band]
+
+
+static func _trace_file(c: Vector2i) -> String:
+	return "%d_%d_trace.png" % [c.x, c.y]
+
+
+## Format 3: "details" is the list of detail ids (8 at most), "trace" an optional boolean. Format 2: a boolean.
+static func _valid_details_entry(ce: Dictionary, version: int) -> bool:
+	if not ce.has("details"):
+		return not ce.has("trace")
+	if version < 3:
+		return typeof(ce["details"]) == TYPE_BOOL
+	return _is_string_array(ce["details"]) and (ce["details"] as Array).size() <= DetailChunk.MAX_SLOTS \
+		and (not ce.has("trace") or typeof(ce["trace"]) == TYPE_BOOL)
+
+
+static func _load_details_v3(ce: Dictionary, lpath: String, c: Vector2i) -> DetailChunk:
+	var palette := PackedStringArray(ce["details"])
+	var d := DetailChunk.create()
+	d.palette = palette
+	for b in (2 if palette.size() > 4 else 1):
+		var img := _load_chunk_image(lpath.path_join(_details_file(c, b)))
+		if img == null or img.get_size() != Vector2i(DetailChunk.N, DetailChunk.N):
+			return null
+		d.image.blit_rect(img, Rect2i(0, 0, DetailChunk.N, DetailChunk.N), Vector2i(0, b * DetailChunk.N))
+	if ce.get("trace", false):
+		d.trace = _load_chunk_image(lpath.path_join(_trace_file(c)))
+		if d.trace == null or d.trace.get_size() != Vector2i(DetailChunk.N, DetailChunk.N):
+			return null
+	return d
+
+
+## Format 2 details (channels 0-2: small grass, flowers, pebbles; ADR-0013) as a details palette (ADR-0014 §6).
+static func _details_from_v2(img: Image) -> DetailChunk:
+	var bytes := img.get_data()
+	for i in range(3, bytes.size(), 4):
+		bytes[i] = 0 # channel 3 was never used
+	var d := DetailChunk.create()
+	d.palette = PackedStringArray(["petites_herbes", "fleurs", "cailloux"])
+	d.image.blit_rect(Image.create_from_data(DetailChunk.N, DetailChunk.N, false, Image.FORMAT_RGBA8, bytes),
+		Rect2i(0, 0, DetailChunk.N, DetailChunk.N), Vector2i.ZERO)
+	d.free_unused()
+	return d
+
+
+## Ground ids renamed in palier 1c (ADR-0014 §1).
+static func _migrate(palette: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	for id in palette:
+		out.append(GroundTypeRegistry.migrate_id(id))
+	return out
 
 
 ## Removes the .png files of a folder that are not expected.

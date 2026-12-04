@@ -17,7 +17,7 @@ var folder_id := -1
 
 var _world_ref: WeakRef # the world holds its layers: a strong reference back would leak both
 var _chunks: Dictionary = {} # Vector2i -> ChunkData
-var _details: Dictionary = {} # Vector2i -> Image
+var _details: Dictionary = {} # Vector2i -> DetailChunk (ADR-0014)
 
 
 func _init(world: WorldData, p_id: int, p_name: String) -> void:
@@ -79,16 +79,16 @@ func chunk_coords() -> Array[Vector2i]:
 	return out
 
 
-func get_details(c: Vector2i) -> Image:
+func get_details(c: Vector2i) -> DetailChunk:
 	return _details.get(c)
 
 
-## null removes the details image.
-func set_details(c: Vector2i, img: Image) -> void:
-	if img == null:
+## null removes the chunk's details.
+func set_details(c: Vector2i, d: DetailChunk) -> void:
+	if d == null:
 		_details.erase(c)
 	else:
-		_details[c] = img
+		_details[c] = d
 
 
 func props() -> Dictionary:
@@ -114,5 +114,5 @@ func duplicate_as(new_id: int, new_name: String) -> LayerData:
 		ch.genere_intact = src.genere_intact
 		l._chunks[c] = ch
 	for c in _details:
-		l._details[c] = (_details[c] as Image).duplicate()
+		l._details[c] = (_details[c] as DetailChunk).duplicate_chunk()
 	return l

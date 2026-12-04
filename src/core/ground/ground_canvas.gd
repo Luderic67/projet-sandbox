@@ -5,6 +5,7 @@ extends RefCounted
 ## already applied, compressed GroundEditCommand (ADR-0011).
 
 signal palette_full
+signal details_full
 
 var refused: Dictionary = {} # Vector2i -> true: chunks skipped for this operation (palette full)
 var touched: Array[Vector2i] = []
@@ -16,7 +17,9 @@ var _before: Dictionary = {} # Vector2i -> {"bytes", "palette", "genere_intact"}
 var _dirty_frame: Dictionary = {} # Vector2i -> true
 var _dirty_rect: Dictionary = {} # Vector2i -> Rect2i (cumulated)
 var _details: Dictionary = {} # Vector2i -> PackedByteArray (details image being edited)
-var _details_before: Dictionary = {} # Vector2i -> Image or null (copy taken when first edited)
+var _details_before: Dictionary = {} # Vector2i -> DetailChunk or null (copy taken when first edited)
+var _trace: Dictionary = {} # Vector2i -> PackedByteArray (stroke trace being edited)
+var _trace_frame: Dictionary = {} # Vector2i -> true
 var _det_frame: Dictionary = {} # Vector2i -> true
 var _det_rect: Dictionary = {} # Vector2i -> Rect2i (cumulated)
 const ALL_SIDES := 15
@@ -25,6 +28,9 @@ const NEIGHBOR_DIRS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vecto
 		Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]
 
 var _palette_full_sent := false
+var _details_full_sent := false
+## Ids of the detail kinds that follow the stroke: their trace is dropped with the last of them.
+var directional := PackedStringArray()
 var _generator: TerrainGenerator
 var _generated: Dictionary = {} # Vector2i -> true: written by write_generated or a band refresh (stays intact)
 var _state_changed: Dictionary = {} # Vector2i -> sides mask (see _edge_mask)
@@ -86,23 +92,53 @@ func mark_dirty(c: Vector2i, texel_rect: Rect2i) -> void:
 	_dirty_rect[c] = _dirty_rect[c].merge(texel_rect) if _dirty_rect.has(c) else texel_rect
 
 
-## The details bytes (RGBA8 256², ADR-0013) of a chunk for this operation: a copy of its details image,
-## or zeros. Empty when the chunk is locked. Edits are handed back with mark_details_dirty().
+## The details bytes (DetailChunk.BYTES: 2 bands, ADR-0014) of a chunk for this operation: a copy of its details
+## image, or zeros. Empty when the chunk is locked. Edits are handed back with mark_details_dirty().
 func details_for(c: Vector2i) -> PackedByteArray:
 	if _details.has(c):
 		return _details[c]
 	if bytes_for(c).is_empty():
 		return PackedByteArray()
-	var img := _layer.get_details(c)
-	_details_before[c] = img.duplicate() if img != null else null
+	_keep_details_before(c)
+	var d := _layer.get_details(c)
 	var bytes := PackedByteArray()
-	if img != null:
-		bytes = img.get_data()
+	if d != null:
+		bytes = d.image.get_data()
 	else:
-		var n := WorldData.TEXELS_PER_CHUNK
-		bytes.resize(n * n * 4)
+		bytes.resize(DetailChunk.BYTES)
 	_details[c] = bytes
 	return bytes
+
+
+## Slots of the given detail ids in c's details palette, added if needed. Empty when the chunk is locked or
+## when it would need more than 8 kinds: the chunk is then refused for the whole operation, unchanged, and
+## details_full is emitted once per canvas.
+func detail_slots(c: Vector2i, ids: PackedStringArray) -> PackedInt32Array:
+	if details_for(c).is_empty():
+		return PackedInt32Array()
+	var d := _layer.get_details(c)
+	if d == null:
+		d = DetailChunk.create()
+		_layer.set_details(c, d)
+	var old := d.palette.duplicate()
+	var out := PackedInt32Array()
+	for id in ids:
+		var s := d.ensure_slot(id)
+		if s < 0:
+			d.palette = old
+			refused[c] = true
+			if not _details_full_sent:
+				_details_full_sent = true
+				details_full.emit()
+			return PackedInt32Array()
+		out.append(s)
+	return out
+
+
+## Slot of a detail id in c's details palette (-1: absent).
+func detail_slot_of(c: Vector2i, id: String) -> int:
+	var d := _layer.get_details(c)
+	return d.slot_of(id) if d != null else -1
 
 
 ## Stores the edited details bytes of c (from details_for) and the texel rect that changed.
@@ -110,6 +146,36 @@ func mark_details_dirty(c: Vector2i, texel_rect: Rect2i, bytes: PackedByteArray)
 	_details[c] = bytes
 	_det_frame[c] = true
 	_det_rect[c] = _det_rect[c].merge(texel_rect) if _det_rect.has(c) else texel_rect
+
+
+## The stroke trace bytes (256² RGBA8, ADR-0014 §5) of a chunk for this operation: a copy, or zeros. Empty when
+## the chunk is locked. Edits are handed back with mark_trace_dirty().
+func trace_for(c: Vector2i) -> PackedByteArray:
+	if _trace.has(c):
+		return _trace[c]
+	if details_for(c).is_empty():
+		return PackedByteArray()
+	var d := _layer.get_details(c)
+	var bytes := PackedByteArray()
+	if d != null and d.trace != null:
+		bytes = d.trace.get_data()
+	else:
+		bytes.resize(DetailChunk.BAND_BYTES)
+	_trace[c] = bytes
+	return bytes
+
+
+func mark_trace_dirty(c: Vector2i, texel_rect: Rect2i, bytes: PackedByteArray) -> void:
+	_trace[c] = bytes
+	_trace_frame[c] = true
+	_det_rect[c] = _det_rect[c].merge(texel_rect) if _det_rect.has(c) else texel_rect
+
+
+func _keep_details_before(c: Vector2i) -> void:
+	if _details_before.has(c):
+		return
+	var d := _layer.get_details(c)
+	_details_before[c] = d.duplicate_chunk() if d != null else null
 
 
 ## Lets finish() refresh the seam bands of intact generated neighbours (ADR-0008).
@@ -159,15 +225,28 @@ func flush() -> void:
 		if not _det_frame.has(c):
 			_layer.chunk_ground_changed.emit(c)
 	_dirty_frame.clear()
-	var n := WorldData.TEXELS_PER_CHUNK
 	for c in _det_frame:
-		var img := _layer.get_details(c)
-		if img == null:
-			_layer.set_details(c, Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, _details[c]))
+		var d := _layer.get_details(c)
+		if d == null:
+			d = DetailChunk.create()
+			_layer.set_details(c, d)
+		d.image.set_data(DetailChunk.N, DetailChunk.N * 2, false, Image.FORMAT_RGBA8, _details[c])
+	for c in _trace_frame:
+		var d := _layer.get_details(c)
+		if d == null:
+			d = DetailChunk.create()
+			_layer.set_details(c, d)
+		if d.trace == null:
+			d.trace = Image.create_from_data(DetailChunk.N, DetailChunk.N, false, Image.FORMAT_RGBA8, _trace[c])
 		else:
-			img.set_data(n, n, false, Image.FORMAT_RGBA8, _details[c])
+			d.trace.set_data(DetailChunk.N, DetailChunk.N, false, Image.FORMAT_RGBA8, _trace[c])
+	for c in _det_frame:
 		_layer.chunk_ground_changed.emit(c)
+	for c in _trace_frame:
+		if not _det_frame.has(c):
+			_layer.chunk_ground_changed.emit(c)
 	_det_frame.clear()
+	_trace_frame.clear()
 
 
 ## Ends the operation: returns an already applied command, or null when nothing changed.
@@ -191,9 +270,15 @@ func finish() -> GroundEditCommand:
 	for c in touched:
 		var chunk := _layer.get_chunk(c)
 		var b: Dictionary = _before[c]
-		var details_before: Image = _details_before[c] if _details_before.has(c) else _layer.get_details(c)
-		if _details.has(c) and _details[c].count(0) == _details[c].size():
-			_layer.set_details(c, null) # an all-zero details image is not stored
+		var details_before: DetailChunk = _details_before[c] if _details_before.has(c) else _layer.get_details(c)
+		var det_packed := false
+		var dnow := _layer.get_details(c)
+		if _details_before.has(c) and dnow != null:
+			var det_palette := dnow.palette.duplicate()
+			dnow.free_unused(directional)
+			det_packed = not _is_prefix(dnow.palette, det_palette)
+			if dnow.palette.is_empty():
+				_layer.set_details(c, null) # details without any density are not stored
 		var palette_before_cleanup := chunk.palette.duplicate()
 		chunk.free_unused_slots(_neighbor_edge_types(c))
 		var existed: bool = b["existed"]
@@ -205,7 +290,7 @@ func finish() -> GroundEditCommand:
 		var rect: Rect2i = _dirty_rect.get(c, Rect2i())
 		if _det_rect.has(c):
 			rect = rect.merge(_det_rect[c]) if rect.has_area() else _det_rect[c]
-		if not _is_prefix(chunk.palette, palette_before_cleanup) or not existed or not remains:
+		if not _is_prefix(chunk.palette, palette_before_cleanup) or det_packed or not existed or not remains:
 			rect = _full_rect() # channels were packed, or the chunk appears or disappears: the whole chunk changed
 		if existed and remains and not rect.has_area() and chunk.palette == b["palette"] \
 				and chunk.genere_intact == b["genere_intact"]:

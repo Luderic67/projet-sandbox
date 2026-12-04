@@ -8,14 +8,14 @@ var ground_id := ""
 var diameter := 96.0
 var hardness := 0.3
 var strength := 0.45
-## Detail channels to paint.
-var detail_channels := PackedInt32Array()
+## Detail kinds to paint (ids of data/detail_types.json).
+var detail_ids := PackedStringArray()
 ## Distribution of the painted details: regular instead of natural.
 var regular := false
 ## Eraser: removes the ground (paints transparent).
 var erase_ground := true
-## Eraser: detail channels to remove.
-var erase_channels := PackedInt32Array()
+## Eraser: detail kinds to remove.
+var erase_ids := PackedStringArray()
 
 
 ## Settings for a ground-only stroke or fill.

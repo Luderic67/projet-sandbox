@@ -80,7 +80,7 @@ func test_version_future_refusee():
 	var w := _filled("m", 1, "herbe")
 	var dir := tmp_dir().path_join("futur")
 	WorldSerializer.save_world(w, dir)
-	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"format_version": 2', '"format_version": 99')
+	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"format_version": 3', '"format_version": 99')
 	_write(dir.path_join("world.json"), txt)
 	var r := WorldSerializer.load_world(dir, reg)
 	assert_null(r.world)
@@ -213,7 +213,7 @@ func test_aller_retour_v2_a_lidentique():
 	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var b := BrushSettings.new()
 	b.ground_id = "herbe"
-	b.detail_channels = PackedInt32Array([1])
+	b.detail_ids = PackedStringArray(["fleurs"])
 	s.begin_stroke(b)
 	s.stroke_to(Vector2(6600, 6600))
 	s.end_stroke()
@@ -228,7 +228,8 @@ func test_aller_retour_v2_a_lidentique():
 	assert_eq(r.world.layers.size(), 2)
 	var l0 := r.world.layers[0]
 	assert_true(l0.get_chunk(Vector2i(6, 6)).is_equal(s.world.layers[0].get_chunk(Vector2i(6, 6))))
-	assert_eq(l0.get_details(Vector2i(6, 6)).get_data(), s.world.layers[0].get_details(Vector2i(6, 6)).get_data())
+	assert_eq(l0.get_details(Vector2i(6, 6)).image.get_data(), s.world.layers[0].get_details(Vector2i(6, 6)).image.get_data())
+	assert_eq(l0.get_details(Vector2i(6, 6)).palette, PackedStringArray(["fleurs"]))
 	assert_eq(r.world.layers[1].opacity, 0.4)
 	assert_eq(r.world.layers[1].folder_id, f)
 	assert_eq(r.world.layers[1].name, "Haut")
@@ -325,18 +326,58 @@ func test_sauvegarde_v2_supprime_lancien_dossier_chunks_et_les_calques_retires()
 
 func test_details_retires_supprimes_a_la_sauvegarde():
 	var w := _filled("m", 1, "herbe")
-	var img := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
-	img.set_pixel(3, 4, Color8(254, 0, 0, 0))
-	w.layers[0].set_details(Vector2i(6, 6), img)
+	var d := DetailChunk.create()
+	for id in ["k0", "k1", "k2", "k3", "pas"]:
+		d.palette.append(id)
+	d.image.set_pixel(3, 4, Color8(254, 0, 0, 0))
+	d.image.set_pixel(3, 260, Color8(200, 0, 0, 0))
+	d.trace = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+	d.trace.set_pixel(5, 5, Color8(10, 140, 200, 255))
+	w.layers[0].set_details(Vector2i(6, 6), d)
 	var dir := tmp_dir().path_join("d")
 	WorldSerializer.save_world(w, dir)
-	assert_true(FileAccess.file_exists(dir.path_join("layers/1/6_6_details.png")))
+	for name in ["6_6_details0.png", "6_6_details1.png", "6_6_trace.png"]:
+		assert_true(FileAccess.file_exists(dir.path_join("layers/1/" + name)), name)
 	var r := WorldSerializer.load_world(dir, reg)
-	assert_eq(r.world.layers[0].get_details(Vector2i(6, 6)).get_data(), img.get_data())
+	var l := r.world.layers[0].get_details(Vector2i(6, 6))
+	assert_eq(l.palette, d.palette)
+	assert_eq(l.image.get_data(), d.image.get_data())
+	assert_eq(l.trace.get_data(), d.trace.get_data())
 	assert_null(r.world.layers[0].get_details(Vector2i(7, 6)))
 	w.layers[0].set_details(Vector2i(6, 6), null)
 	WorldSerializer.save_world(w, dir)
-	assert_false(FileAccess.file_exists(dir.path_join("layers/1/6_6_details.png")))
+	assert_false(FileAccess.file_exists(dir.path_join("layers/1/6_6_details0.png")))
+	assert_false(FileAccess.file_exists(dir.path_join("layers/1/6_6_trace.png")))
+
+
+func test_monde_version_2_converti():
+	var w := _filled("m", 1, "herbe")
+	w.layers[0].get_chunk(Vector2i(6, 6)).ensure_slot("terre_battue")
+	var d := DetailChunk.create()
+	d.palette = PackedStringArray(["fleurs"])
+	d.image.set_pixel(3, 4, Color8(DetailMath.encode(77, true), 0, 0, 0))
+	w.layers[0].set_details(Vector2i(6, 6), d)
+	var dir := tmp_dir().path_join("v2c")
+	WorldSerializer.save_world(w, dir)
+	# Rewritten as a palier 1b world: format 2, a details image with flowers in channel 1, the old dirt id.
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
+	data["format_version"] = 2
+	for ce in data["layers"][0]["chunks"]:
+		if ce.has("details"):
+			ce["details"] = true
+		if ce["x"] == 6 and ce["y"] == 6:
+			ce["palette"] = (ce["palette"] as Array).map(func(id): return "terre" if id == "terre_battue" else id)
+	_write(dir.path_join("world.json"), JSON.stringify(data))
+	var old := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+	old.set_pixel(3, 4, Color8(0, DetailMath.encode(77, true), 0, 9))
+	old.save_png(dir.path_join("layers/1/6_6_details.png"))
+	var r := WorldSerializer.load_world(dir, reg)
+	assert_eq(r.error, "")
+	assert_eq(r.warnings.size(), 0, str(r.warnings))
+	assert_true(r.world.layers[0].get_chunk(Vector2i(6, 6)).slot_of("terre_battue") >= 0)
+	var l := r.world.layers[0].get_details(Vector2i(6, 6))
+	assert_eq(l.palette, PackedStringArray(["fleurs"]))
+	assert_eq(l.image.get_data()[DetailMath.index(4 * 256 + 3, 0)], DetailMath.encode(77, true))
 
 
 func _load_v2_layers(layers_json: String, folders_json: String) -> WorldLoadResult:

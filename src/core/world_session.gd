@@ -14,6 +14,7 @@ enum UnlockMode { VIERGE, GENERE }
 enum Template { EXEMPLE, VIERGE }
 
 const MSG_PALETTE_FULL := "Ce bloc contient déjà 8 types de sol. Retirez-en un pour en peindre un nouveau."
+const MSG_DETAILS_FULL := "Ce bloc contient déjà 8 sortes de détails sur ce calque. Gommez-en une pour en peindre une nouvelle."
 const MSG_BUSY := "Une opération est en cours."
 const MSG_LAYER_HIDDEN := "Ce calque est caché."
 const MSG_LAYER_LOCKED := "Ce calque est verrouillé."
@@ -311,7 +312,8 @@ func merge_layer_down(id: int) -> bool:
 	var coord_list: Array = coords.keys()
 	var outs := []
 	outs.resize(coord_list.size())
-	var task := WorkerThreadPool.add_group_task(func(i: int): outs[i] = LayerMath.merge(lo, hi, coord_list[i]),
+	var dirs := detail_registry.directional_ids()
+	var task := WorkerThreadPool.add_group_task(func(i: int): outs[i] = LayerMath.merge(lo, hi, coord_list[i], dirs),
 			coord_list.size(), -1, true, "Fusionner des calques")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var results := {}
@@ -352,17 +354,16 @@ func merge_layer_down(id: int) -> bool:
 		before_snaps.append(ChunkSnapshot.capture(old, full, lo.get_details(c)) if old != null else ChunkSnapshot.capture_absent(c))
 		var m: Dictionary = results[c]
 		var chunk: ChunkData = merged[c]
-		var details: PackedByteArray = m["details"]
-		var details_img: Image = null
-		if not details.is_empty() and details.count(0) != details.size():
-			details_img = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, details)
-		if chunk.palette == PackedStringArray([ChunkData.TRANSPARENT]) and details_img == null:
+		var details_d: DetailChunk = m["details"]
+		if details_d != null and details_d.is_empty():
+			details_d = null
+		if chunk.palette == PackedStringArray([ChunkData.TRANSPARENT]) and details_d == null:
 			lo.remove_chunk(c)
 			after_snaps.append(ChunkSnapshot.capture_absent(c))
 		else:
 			lo.set_chunk(chunk)
-			lo.set_details(c, details_img)
-			after_snaps.append(ChunkSnapshot.capture(chunk, full, details_img))
+			lo.set_details(c, details_d)
+			after_snaps.append(ChunkSnapshot.capture(chunk, full, details_d))
 		lo.chunk_ground_changed.emit(c)
 	var ground := GroundEditCommand.new(lo, label, before_snaps, after_snaps)
 	var before := LayerStackCommand.capture(world)
@@ -618,6 +619,8 @@ func _new_canvas(layer: LayerData, label: String) -> GroundCanvas:
 	var canvas := GroundCanvas.new(layer, label)
 	canvas.set_generator(generator)
 	canvas.palette_full.connect(func(): notice.emit(MSG_PALETTE_FULL))
+	canvas.details_full.connect(func(): notice.emit(MSG_DETAILS_FULL))
+	canvas.directional = detail_registry.directional_ids()
 	return canvas
 
 

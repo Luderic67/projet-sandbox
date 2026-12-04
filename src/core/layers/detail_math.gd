@@ -14,3 +14,8 @@ static func density(byte: int) -> int:
 
 static func regular(byte: int) -> bool:
 	return (byte & 1) == 1
+
+
+## Byte of slot s (0..7) at texel p (y × 256 + x) in a layer chunk's 256 × 512 details image (ADR-0014 §4).
+static func index(p: int, s: int) -> int:
+	return p * 4 + (s & 3) + (s >> 2) * 262144

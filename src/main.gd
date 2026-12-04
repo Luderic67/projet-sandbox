@@ -178,7 +178,7 @@ func _check_composite() -> void:
 			var s2 := ch.ensure_slot("sable_fin")
 			var b := ch.read_bytes()
 			var det := PackedByteArray()
-			det.resize(256 * 256 * 4)
+			det.resize(DetailChunk.BYTES)
 			for t in 256 * 256:
 				var x := t % 256
 				var y := t / 256
@@ -190,7 +190,7 @@ func _check_composite() -> void:
 				det[t * 4 + 1] = DetailMath.encode(rng.randi_range(0, 127), rng.randf() < 0.5)
 			ch.write_bytes(b)
 			if spec[0] == "herbe":
-				l.set_details(c, Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, det))
+				l.set_details(c, DetailChunk.from_bytes(PackedStringArray(["petites_herbes", "fleurs"]), det))
 		layers.append(l)
 	w.set_stack(layers, [] as Array[LayerFolder])
 	for i in 10:
@@ -216,8 +216,12 @@ func _check_composite() -> void:
 				if absi(v - expected) > worst:
 					worst = absi(v - expected)
 					worst_at = c
-			for q in 4:
-				var d := absi(data[((2 * 258 + y) * 258 + x) * 4 + q] - ref_det[t * 4 + q])
+			var gpu_det := world_view._compositor.result_detail_palette(c)
+			var ref_det_palette: PackedStringArray = ref["detail_palette"]
+			for j in ref_det_palette.size():
+				var g := gpu_det.find(ref_det_palette[j])
+				var v := 0 if g < 0 else data[(((2 + g / 4) * 258 + y) * 258 + x) * 4 + g % 4]
+				var d := absi(v - ref_det[DetailMath.index(t, j)])
 				if d > worst:
 					worst = d
 					worst_at = c
@@ -241,10 +245,10 @@ func _demo_layers() -> void:
 		session.end_stroke()
 	session.add_layer("Fleurs")
 	var nat := BrushSettings.of(GroundBrush.Mode.PAINT, "", 96.0, 0.3, 0.8)
-	nat.detail_channels = PackedInt32Array([0, 1, 2])
+	nat.detail_ids = PackedStringArray(["petites_herbes", "fleurs", "cailloux"])
 	_demo_fill(nat, Vector2(6.5, 6.5) * o)
 	var band := BrushSettings.of(GroundBrush.Mode.PAINT, "", 200.0, 0.8, 1.0)
-	band.detail_channels = PackedInt32Array([0, 1, 2])
+	band.detail_ids = PackedStringArray(["petites_herbes", "fleurs", "cailloux"])
 	band.regular = true
 	session.begin_stroke(band)
 	session.stroke_to(Vector2(6.2, 7.75) * o)
@@ -350,10 +354,11 @@ func _bench_layers() -> void:
 func _bench_layer(ground: String, coords: Array, with_details: bool) -> LayerData:
 	var w := session.world
 	var l := LayerData.new(w, w.new_layer_id(), "Banc %d" % w.layers.size())
-	var det: Image = null
+	var det: DetailChunk = null
 	if with_details:
-		det = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
-		det.fill(Color8(DetailMath.encode(60, false), DetailMath.encode(30, false), DetailMath.encode(20, true), 0))
+		det = DetailChunk.create()
+		det.palette = PackedStringArray(["petites_herbes", "fleurs", "cailloux"])
+		det.image.fill_rect(Rect2i(0, 0, 256, 256), Color8(DetailMath.encode(60, false), DetailMath.encode(30, false), DetailMath.encode(20, true), 0))
 	for c in coords:
 		var ch := l.ensure_chunk(c)
 		var s := ch.ensure_slot(ground)
@@ -366,7 +371,7 @@ func _bench_layer(ground: String, coords: Array, with_details: bool) -> LayerDat
 		b[0] = img.get_data()
 		ch.write_bytes(b)
 		if det != null:
-			l.set_details(c, det.duplicate())
+			l.set_details(c, det.duplicate_chunk())
 	return l
 
 

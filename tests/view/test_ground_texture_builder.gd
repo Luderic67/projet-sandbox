@@ -72,19 +72,27 @@ func test_bordure_lue_dans_le_meme_calque_seulement():
 	assert_eq(imgs[0].get_pixel(257, 60).r, 1.0) # terre, not the other layer's value
 
 
-func test_details_et_leur_bordure():
+func test_details_deux_bandes_et_trace_avec_bordure():
 	var w := layer_world()
 	w.ensure_chunk(Vector2i(6, 6))
 	w.ensure_chunk(Vector2i(7, 6))
-	var d := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
-	d.set_pixel(0, 9, Color8(0, 200, 0, 0))
+	var d := DetailChunk.create()
+	d.trace = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+	d.trace.set_pixel(0, 9, Color8(0, 200, 0, 255))
 	w.set_details(Vector2i(7, 6), d)
-	var own := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
-	own.set_pixel(0, 40, Color8(100, 0, 0, 0))
+	var own := DetailChunk.create()
+	own.image.set_pixel(0, 40, Color8(100, 0, 0, 0))
+	own.image.set_pixel(5, 256 + 7, Color8(0, 0, 60, 0))
+	own.trace = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
+	own.trace.set_pixel(0, 40, Color8(100, 0, 0, 255))
 	w.set_details(Vector2i(6, 6), own)
 	var img := GroundTextureBuilder.build_details(w, Vector2i(6, 6))
-	assert_eq(img.get_size(), Vector2i(258, 258))
-	assert_eq(img.get_pixel(257, 10).g8, 200) # from the neighbour on this layer
-	assert_eq(img.get_pixel(1, 41).r8, 100) # interior
-	assert_eq(img.get_pixel(0, 41).r8, 100) # (5, 6) locked: own edge repeated
-	assert_eq(img.get_pixel(128, 0), Color(0, 0, 0, 0)) # (6, 5) unlocked, absent: no details
+	assert_eq(img.get_size(), Vector2i(258, 516))
+	assert_eq(img.get_pixel(1, 41).r8, 100) # band 0 interior
+	assert_eq(img.get_pixel(6, 258 + 8).b8, 60) # band 1 interior
+	var tr := GroundTextureBuilder.build_trace(w, Vector2i(6, 6))
+	assert_eq(tr.get_size(), Vector2i(258, 258))
+	assert_eq(tr.get_pixel(257, 10).g8, 200) # from the neighbour on this layer
+	assert_eq(tr.get_pixel(1, 41).r8, 100) # interior
+	assert_eq(tr.get_pixel(0, 41).r8, 100) # (5, 6) locked: own edge repeated
+	assert_eq(tr.get_pixel(128, 0), Color(0, 0, 0, 0)) # (6, 5) unlocked, absent: no trace

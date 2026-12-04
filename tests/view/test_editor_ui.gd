@@ -127,8 +127,13 @@ func test_uniformes_de_details_chargees():
 	_nodes.append(view)
 	view.bind_world(s.world, s.registry, s.detail_registry)
 	var v: ChunkView = view._views[Vector2i(6, 6)]
-	assert_eq(v.material.get_shader_parameter("detail_motif"), PackedInt32Array([0, 1, 2, -1]))
-	assert_eq(v.material.get_shader_parameter("detail_quantite"), PackedFloat32Array([1, 1, 1, 0]))
+	var none := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1])
+	assert_eq(v.material.get_shader_parameter("detail_motif"), none) # blank world: no details anywhere
+	assert_eq(v.material.get_shader_parameter("detail_order"), none)
+	assert_eq((v.material.get_shader_parameter("tex_marks") as Array).size(), 8)
+	v._set_detail_uniforms(PackedStringArray(["cailloux", "flaques", "inconnu"]))
+	assert_eq(v.material.get_shader_parameter("detail_motif"), PackedInt32Array([7, 20, -1, -1, -1, -1, -1, -1]))
+	assert_eq(v.material.get_shader_parameter("detail_order"), PackedInt32Array([1, 0, -1, -1, -1, -1, -1, -1]))
 	assert_true(v.material.get_shader_parameter("result_nearest") is Texture2D)
 
 
@@ -141,10 +146,12 @@ func test_reglages_de_details_et_gomme():
 	assert_eq(ui.brush_settings().ground_id, "herbe") # first ground selected by default
 	ui._ground_list.select(0)
 	assert_eq(ui.brush_settings().ground_id, "")
-	assert_eq(ui.brush_settings().detail_channels, PackedInt32Array())
-	assert_eq(ui._detail_checks.map(func(c): return c.text), ["Petites herbes", "Fleurs", "Cailloux"])
+	assert_eq(ui.brush_settings().detail_ids, PackedStringArray())
+	assert_eq(ui._detail_checks.size(), 22)
+	assert_eq(ui._detail_checks.slice(0, 3).map(func(c): return c.text), ["Petites herbes", "Fleurs", "Herbes sèches"])
+	assert_eq(ui._detail_ids[14], "pas") # « Traces au sol » after the plants and the objects
 	ui._detail_checks[1].button_pressed = true
-	assert_eq(ui.brush_settings().detail_channels, PackedInt32Array([1]))
+	assert_eq(ui.brush_settings().detail_ids, PackedStringArray(["fleurs"]))
 	assert_false(ui.brush_settings().regular)
 	ui._distribution.select(1)
 	assert_true(ui.brush_settings().regular)
@@ -157,7 +164,7 @@ func test_reglages_de_details_et_gomme():
 	var g: BrushSettings = ui.brush_settings()
 	assert_eq(g.ground_id, ChunkData.TRANSPARENT)
 	assert_true(g.erase_ground)
-	assert_eq(g.erase_channels, PackedInt32Array([0, 1, 2]))
+	assert_eq(g.erase_ids.size(), 22)
 	assert_true(ui._erase_box.visible)
 	assert_false(ui._details_box.visible)
 

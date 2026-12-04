@@ -31,9 +31,7 @@ static func apply(session: WorldSession) -> void:
 	# Fleurs: small grass, flowers and pebbles, natural distribution, in two zones, without ground.
 	session.set_active_layer(session.add_layer("Fleurs"))
 	var details := BrushSettings.of(GroundBrush.Mode.PAINT, "", 512.0, 0.3, 0.7)
-	details.detail_channels = PackedInt32Array()
-	for d in session.detail_registry.defs():
-		details.detail_channels.append(d.channel)
+	details.detail_ids = PackedStringArray(["petites_herbes", "fleurs", "cailloux"])
 	for zone in [[Vector2(0.3, 0.3), Vector2(0.45, 0.4)], [Vector2(0.62, 0.68), Vector2(0.8, 0.75)]]:
 		session.begin_stroke(details)
 		session.stroke_to((first + zone[0] * span) * o)

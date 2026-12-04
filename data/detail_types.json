@@ -1,5 +1,24 @@
 { "detail_types": [
-  { "id": "petites_herbes", "name": "Petites herbes", "channel": 0, "motif": "brins",    "quantite": 1.0, "taille": 1.0 },
-  { "id": "fleurs",         "name": "Fleurs",         "channel": 1, "motif": "fleurs",   "quantite": 1.0, "taille": 1.0 },
-  { "id": "cailloux",       "name": "Cailloux",       "channel": 2, "motif": "cailloux", "quantite": 1.0, "taille": 1.0 }
+  { "id": "petites_herbes", "name": "Petites herbes",   "famille": "plantes", "motif": "brins" },
+  { "id": "fleurs",         "name": "Fleurs",           "famille": "plantes", "motif": "fleurs" },
+  { "id": "herbes_seches",  "name": "Herbes sèches",    "famille": "plantes", "motif": "herbes_seches" },
+  { "id": "herbes_dunes",   "name": "Herbes des dunes", "famille": "plantes", "motif": "herbes_dunes" },
+  { "id": "mousse",         "name": "Mousse",           "famille": "plantes", "motif": "mousse" },
+  { "id": "racines",        "name": "Racines",          "famille": "plantes", "motif": "racines" },
+  { "id": "algues",         "name": "Algues séchées",   "famille": "plantes", "motif": "algues" },
+  { "id": "cailloux",       "name": "Cailloux",         "famille": "objets",  "motif": "cailloux" },
+  { "id": "gravillons",     "name": "Gravillons",       "famille": "objets",  "motif": "gravillons" },
+  { "id": "galets",         "name": "Galets polis",     "famille": "objets",  "motif": "galets" },
+  { "id": "blocs",          "name": "Blocs",            "famille": "objets",  "motif": "blocs" },
+  { "id": "coquillages",    "name": "Coquillages",      "famille": "objets",  "motif": "coquillages" },
+  { "id": "bois_flotte",    "name": "Bois flotté",      "famille": "objets",  "motif": "bois_flotte" },
+  { "id": "feuilles",       "name": "Feuilles mortes",  "famille": "objets",  "motif": "feuilles" },
+  { "id": "pas",            "name": "Pas de voyageurs", "famille": "traces",  "motif": "pas", "suit_le_trait": true },
+  { "id": "sabots",         "name": "Sabots de cheval", "famille": "traces",  "motif": "sabots", "suit_le_trait": true },
+  { "id": "ornieres",       "name": "Ornières",         "famille": "traces",  "motif": "ornieres", "suit_le_trait": true },
+  { "id": "traces_animaux", "name": "Traces d'animaux", "famille": "traces",  "motif": "traces_animaux" },
+  { "id": "fractures",      "name": "Fractures",        "famille": "traces",  "motif": "fractures" },
+  { "id": "fissures",       "name": "Fissures",         "famille": "traces",  "motif": "fissures" },
+  { "id": "flaques",        "name": "Flaques",          "famille": "eau",     "motif": "flaques" },
+  { "id": "glace",          "name": "Plaques de glace", "famille": "eau",     "motif": "glace" }
 ] }
