@@ -53,6 +53,16 @@ func ensure_slot(c: Vector2i, id: String) -> int:
 	return s
 
 
+## Current palette of a chunk of this operation (empty when locked).
+func palette_of(c: Vector2i) -> PackedStringArray:
+	var chunk := _world.get_chunk(c)
+	return chunk.palette if chunk != null else PackedStringArray()
+
+
+func palette_size(c: Vector2i) -> int:
+	return palette_of(c).size()
+
+
 func mark_dirty(c: Vector2i, texel_rect: Rect2i) -> void:
 	_dirty_frame[c] = true
 	_dirty_rect[c] = _dirty_rect[c].merge(texel_rect) if _dirty_rect.has(c) else texel_rect
