@@ -1,0 +1,672 @@
+<h2>Neige : texture de base et détails</h2>
+<p class="subtitle">Même principe. 1) Choisis une ou plusieurs bases. 2) Coche les détails qui te plaisent : ils s'affichent sur la dernière base cliquée. 3) En bas, la neige qui fond en plaques vers la prairie, avec deux mannequins pour l'échelle. Les ombres de la neige sont bleutées : regarde de près puis de loin.</p>
+
+<style>
+  .sp-controls { display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin:10px 0 16px; }
+  .sp-controls label { display:flex; gap:8px; align-items:center; font-size:14px; }
+  .sp-controls button { padding:4px 10px; border-radius:6px; border:1px solid #888; background:transparent; color:inherit; cursor:pointer; }
+  .sp-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; margin-bottom:22px; }
+  .sp-grid .card-image { padding:0; background:#222; position:relative; overflow:hidden; aspect-ratio:auto; display:block; }
+  .sp-grid canvas { width:100%; height:230px; display:block; cursor:grab; border-radius:6px 6px 0 0; }
+  .sp-grid canvas:active { cursor:grabbing; }
+  .sp-grid .wide { grid-column: span 2; }
+  .sp-grid .wide canvas { height:420px; }
+  .sp-val { min-width:52px; display:inline-block; font-variant-numeric:tabular-nums; }
+  .sp-pawn { position:absolute; pointer-events:none; }
+  .sp-step { margin:18px 0 8px; }
+</style>
+
+<div class="sp-controls">
+  <label>Zoom <input id="sp-zoom" type="range" min="25" max="400" step="5" value="300"> <span class="sp-val" id="sp-zoomval">300 %</span></label>
+  <button data-z="40">Loin (40 %)</button>
+  <button data-z="100">Normal (100 %)</button>
+  <button data-z="300">Près (300 %)</button>
+  <label>Quantité de détails <input id="sp-dens" type="range" min="0" max="200" step="10" value="100"> <span class="sp-val" id="sp-densval">× 1,0</span></label>
+</div>
+
+<h3 class="sp-step">1. La base</h3>
+<div class="cards sp-grid" id="sp-bases" data-multiselect>
+  <div class="card" data-choice="base-actuelle" data-base="0" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="0" data-base="0"></canvas></div>
+    <div class="card-body"><h3>Actuel</h3><p>La neige du jeu aujourd'hui : blanc-gris uni à grain fin. Pour comparer.</p></div>
+  </div>
+  <div class="card" data-choice="base-a-poudreuse" data-base="1" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="0" data-base="1"></canvas></div>
+    <div class="card-body"><h3>A · Neige poudreuse</h3><p>Fraîche et moelleuse : de douces bosses aux ombres bleutées, et de petits cristaux qui scintillent par endroits.</p></div>
+  </div>
+  <div class="card" data-choice="base-b-soufflee" data-base="2" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="0" data-base="2"></canvas></div>
+    <div class="card-body"><h3>B · Neige soufflée</h3><p>Sculptée par le vent : vagues aux crêtes nettes, face au vent éclairée, ombre bleue derrière chaque crête, traînées de neige fine.</p></div>
+  </div>
+  <div class="card" data-choice="base-c-tassee" data-base="3" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="0" data-base="3"></canvas></div>
+    <div class="card-body"><h3>C · Neige tassée et verglas</h3><p>Neige damée un peu grise, en plaques compactes, avec des zones de glace bleu-gris lisses et brillantes, rayées et fendillées.</p></div>
+  </div>
+</div>
+
+<h3 class="sp-step">2. Les détails <span style="font-weight:normal;font-size:14px;opacity:.75">montrés sur : <span id="sp-baselabel">A · Neige poudreuse</span></span></h3>
+<div class="cards sp-grid" id="sp-dets" data-multiselect>
+  <div class="card" data-choice="det-pas" data-bit="1" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="0"></canvas></div>
+    <div class="card-body"><h3>Pas dans la neige</h3><p>Empreintes profondes de voyageurs, paroi éclairée d'un côté, ombre bleue de l'autre. Elles suivraient le sens du pinceau.</p></div>
+  </div>
+  <div class="card" data-choice="det-animaux" data-bit="2" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="1"></canvas></div>
+    <div class="card-body"><h3>Traces d'animaux</h3><p>Lièvres (deux longues traces devant, deux petites derrière) et renards (une ligne de petits pas bien droite).</p></div>
+  </div>
+  <div class="card" data-choice="det-glace" data-bit="4" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="2"></canvas></div>
+    <div class="card-body"><h3>Plaques de glace</h3><p>Flaques gelées bleu-gris, lisses et brillantes, avec des fêlures blanches et un bord de givre.</p></div>
+  </div>
+  <div class="card" data-choice="det-pierres" data-bit="8" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="3"></canvas></div>
+    <div class="card-body"><h3>Pierres affleurantes</h3><p>Rochers sombres qui percent la neige, coiffés de blanc sur le dessus, avec un creux d'ombre autour.</p></div>
+  </div>
+  <div class="card" data-choice="det-herbes" data-bit="16" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="4"></canvas></div>
+    <div class="card-body"><h3>Herbes gelées</h3><p>Touffes d'herbe sèche jaune pâle qui dépassent, pointes givrées.</p></div>
+  </div>
+  <div class="card" data-choice="det-brindilles" data-bit="32" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="5"></canvas></div>
+    <div class="card-body"><h3>Brindilles et aiguilles</h3><p>Petites branches sombres et bouquets d'aiguilles de pin tombés sur la neige.</p></div>
+  </div>
+</div>
+
+<h3 class="sp-step">3. En situation</h3>
+<div class="cards sp-grid">
+  <div class="card wide" data-choice="situation" onclick="toggleSelect(this)">
+    <div class="card-image" id="sp-situ"><canvas data-mode="2"></canvas></div>
+    <div class="card-body"><h3>La neige fond vers la prairie</h3><p>La dernière base cliquée, avec les détails cochés (tous si aucun n'est coché). Vers la prairie, la neige se défait en plaques. Mannequins = taille d'un aventurier.</p></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 u_res;
+uniform vec2 u_off;
+uniform float u_upp;
+uniform float u_dens;
+uniform int u_mode;   // 0 base only, 1 one detail, 2 snow melting into grass
+uniform int u_base;   // 0 current, 1 powder, 2 wind-blown, 3 packed and ice
+uniform int u_mask;   // details: 1 steps, 2 animals, 4 ice, 8 stones, 16 frozen grass, 32 twigs
+out vec4 o;
+
+const vec2 WIND = vec2(0.55, -0.35);
+const vec2 LIGHT = vec2(0.6097, 0.7926); // pointing away from the light (top left)
+const vec3 L3 = vec3(-0.45, -0.58, 0.68);  // towards the light, from above
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 x, float s) {
+  vec2 i = floor(x); vec2 f = x - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  vec2 of = vec2(s * 17.13, s * 31.71);
+  float a = hash12(i + of), b = hash12(i + vec2(1.0, 0.0) + of);
+  float c = hash12(i + vec2(0.0, 1.0) + of), d = hash12(i + vec2(1.0, 1.0) + of);
+  return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
+}
+float fbm(vec2 x, float s, int oct) {
+  float f = 0.0, amp = 0.5;
+  for (int i = 0; i < 6; i++) {
+    if (i >= oct) break;
+    f += amp * vnoise(x, s + float(i) * 13.0);
+    x *= 2.03; amp *= 0.5;
+  }
+  return f / (1.0 - pow(0.5, float(oct)));
+}
+float spot(vec2 p, float cell, float seed, float density) {
+  vec2 q = p / cell; vec2 c = floor(q); vec2 f = q - c;
+  if (hash12(c + seed) > density) return 0.0;
+  vec2 center = vec2(hash12(c + seed + 7.1), hash12(c + seed + 3.3)) * 0.5 + 0.25;
+  return 1.0 - smoothstep(0.08, 0.32, length(f - center));
+}
+vec3 voroR(vec2 x, out vec2 rn) {
+  vec2 n = floor(x), f = fract(x);
+  float F1 = 8.0, F2 = 8.0, id = 0.0; rn = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j)); vec2 c = n + g;
+    vec2 r = g + vec2(hash12(c + 3.1), hash12(c + 9.7)) * 0.8 + 0.1 - f;
+    float d = dot(r, r);
+    if (d < F1) { F2 = F1; F1 = d; id = hash12(c + 5.5); rn = r; } else if (d < F2) { F2 = d; }
+  }
+  return vec3(sqrt(F1), sqrt(F2), id);
+}
+vec3 voro(vec2 x) { vec2 r; return voroR(x, r); }
+float segDist(vec2 p, vec2 a, vec2 b, out float t) {
+  vec2 pa = p - a, ba = b - a;
+  t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * t);
+}
+vec3 tint(vec3 c, float teinte) { float t = (teinte - 0.5) * 0.12; return c * vec3(1.0 + t, 1.0, 1.0 - t); }
+vec2 rot(vec2 p, float a) { return vec2(cos(a) * p.x + sin(a) * p.y, -sin(a) * p.x + cos(a) * p.y); }
+
+// ---- Snow bases ----
+const vec3 SNOW_LIT = vec3(0.95, 0.95, 0.93);
+const vec3 SNOW_SHADOW = vec3(0.64, 0.71, 0.83);
+vec3 snowShade(vec3 nrm) {
+  float lit = clamp(dot(nrm, normalize(L3)), 0.0, 1.0);
+  return mix(SNOW_SHADOW, SNOW_LIT, smoothstep(0.3, 0.85, lit));
+}
+float specOf(vec3 nrm, float power) {
+  vec3 hv = normalize(normalize(L3) + vec3(0.0, 0.0, 1.0));
+  return pow(clamp(dot(nrm, hv), 0.0, 1.0), power);
+}
+vec3 neigeActuelle(vec2 wp, float B, float F, float detail) {
+  vec3 base = vec3(216.0, 220.0, 216.0) / 255.0;
+  float nu = 0.4, gr = 0.4 * detail, de = 0.4, co = 0.5 * detail;
+  float k = 0.90 + B * 0.12 * nu + 0.06 * (1.0 - nu) + (F - 0.5) * 0.12 * gr
+    + spot(wp, 2.5, 51.0, 0.20 * de) * 0.08 * co - spot(wp, 3.0, 57.0, 0.12 * de) * 0.08 * co;
+  return tint(base * k, 0.3);
+}
+float powderH(vec2 wp) { return fbm(wp / 16.0, 1501.0, 3) * 0.9 + vnoise(wp / 5.0, 1502.0) * 0.1; }
+float sparkle(vec2 wp, float detail) {
+  float g = spot(wp, 0.55, 1505.0, 0.05) * smoothstep(0.55, 0.8, vnoise(wp / 6.0, 1506.0));
+  return g * detail;
+}
+vec3 neigePoudreuse(vec2 wp, float B, float F, float detail) {
+  float h = powderH(wp);
+  float e = 0.5;
+  vec2 g = vec2(powderH(wp + vec2(e, 0.0)) - h, powderH(wp + vec2(0.0, e)) - h) / e;
+  vec3 nrm = normalize(vec3(-g * 5.0 * (0.4 + 0.6 * detail), 1.0));
+  float D = fbm(wp / 180.0, 1503.0, 4);
+  vec3 c = snowShade(nrm) * (0.98 + (D - 0.5) * 0.05 + (B - 0.5) * 0.04)
+    * (1.0 + (vnoise(wp / 0.6, 1504.0) - 0.5) * 0.025 * detail);
+  c += vec3(0.08, 0.08, 0.1) * sparkle(wp, detail) * 3.0;
+  return c;
+}
+vec3 neigeSoufflee(vec2 wp, float B, float F, float detail) {
+  vec2 dir = normalize(vec2(0.85, 0.53));
+  float ph = dot(wp, dir) / 6.5 + (fbm(wp / 80.0, 1511.0, 3) - 0.5) * 12.0
+    + (fbm(wp / 22.0, 1512.0, 3) - 0.5) * 1.4;
+  float t = fract(ph);
+  // gentle rise on the wind side, sharp crest, shadowed lee
+  float lee = smoothstep(0.74, 0.80, t) * (1.0 - smoothstep(0.80, 1.0, t));
+  float crest = smoothstep(0.45, 0.74, t) * (1.0 - smoothstep(0.74, 0.77, t));
+  float sl0 = dot(dir, LIGHT);
+  float sl = sign(sl0) * max(abs(sl0), 0.6);
+  float rp = clamp(smoothstep(0.25, 0.7, fbm(wp / 50.0, 1513.0, 3)) * 1.1, 0.0, 1.0);
+  float rf = 1.0 - smoothstep(0.2, 0.45, fwidth(ph));
+  float shadow = clamp(lee * sl * 1.6, 0.0, 1.0) * rp * rf;
+  float litUp = clamp(-lee * sl * 1.2, 0.0, 1.0) * rp * rf + crest * 0.4 * rp * rf;
+  vec3 c = mix(SNOW_LIT * 0.97, SNOW_SHADOW, shadow * 0.55);
+  c = mix(c, vec3(1.0), litUp * 0.3);
+  vec2 pd = vec2(-dir.y, dir.x);
+  float streak = fbm(vec2(dot(wp, dir) / 1.2, dot(wp, pd) / 18.0), 1514.0, 3);
+  float D = fbm(wp / 150.0, 1515.0, 4);
+  c *= 0.99 + (D - 0.5) * 0.08 + (B - 0.5) * 0.04 + (streak - 0.5) * 0.06 * detail;
+  c = mix(c, c * vec3(0.92, 0.95, 1.0), (1.0 - smoothstep(0.3, 0.45, D)) * 0.6);
+  c += vec3(0.07, 0.07, 0.09) * sparkle(wp, detail) * 2.0;
+  return c;
+}
+vec3 neigeTassee(vec2 wp, float B, float F, float detail) {
+  vec3 packed = vec3(0.84, 0.85, 0.85);
+  float D = fbm(wp / 140.0, 1521.0, 4);
+  packed *= 0.97 + (D - 0.5) * 0.1 + (B - 0.5) * 0.05;
+  packed = mix(packed, packed * vec3(0.96, 0.94, 0.90), smoothstep(0.55, 0.75, fbm(wp / 50.0, 1522.0, 3)) * 0.7);
+  vec2 wq = wp / 6.0 + (vec2(vnoise(wp / 9.0, 1523.0), vnoise(wp / 9.0, 1524.0)) - 0.5) * 1.0;
+  vec3 vr = voro(wq);
+  float edge = vr.y - vr.x;
+  float seam = (1.0 - smoothstep(0.0, 0.06 + fwidth(edge), edge));
+  vec3 c = packed * (1.0 + (vr.z - 0.5) * 0.025 * detail - seam * 0.025 * detail + (vnoise(wp / 0.6, 1525.0) - 0.5) * 0.04 * detail);
+  c *= 1.0 - spot(wp, 1.3, 1526.0, 0.05) * 0.25 * detail;
+  // ice
+  float iceF = fbm(wp / 26.0, 1527.0, 4);
+  float fw = fwidth(iceF);
+  float ice = smoothstep(0.6 - fw, 0.6 + fw, iceF);
+  float frost = smoothstep(0.55, 0.6, iceF) * (1.0 - ice);
+  vec3 iceCol = mix(vec3(0.55, 0.63, 0.70), vec3(0.72, 0.79, 0.85), vnoise(wp / vec2(14.0, 5.0), 1528.0));
+  float scratch = 1.0 - smoothstep(0.0, 0.025 + fwidth(vnoise(rot(wp, 0.6) / vec2(1.2, 14.0), 1529.0)), abs(vnoise(rot(wp, 0.6) / vec2(1.2, 14.0), 1529.0) - 0.5));
+  iceCol += scratch * 0.06 * detail;
+  float gl = smoothstep(0.5, 0.9, vnoise(wp / vec2(18.0, 6.0) + 3.0, 1530.0)) * 0.18;
+  iceCol += gl;
+  c = mix(c, iceCol, ice);
+  c = mix(c, vec3(0.95, 0.96, 0.97), frost * 0.6);
+  return c;
+}
+vec3 neige(int b, vec2 wp, float B, float F, float detail) {
+  if (b == 1) return neigePoudreuse(wp, B, F, detail);
+  if (b == 2) return neigeSoufflee(wp, B, F, detail);
+  if (b == 3) return neigeTassee(wp, B, F, detail);
+  return neigeActuelle(wp, B, F, detail);
+}
+
+// ---- Grass (the game's prairie) ----
+vec3 herbe(vec2 wp, float B, float F, float S, float detail) {
+  vec3 base = vec3(95.0, 112.0, 64.0) / 255.0;
+  float nu = 1.2, gr = 0.7 * detail, co = 1.0 * detail;
+  float D = fbm(wp / 260.0, 71.0, 4);
+  base = mix(base, base * vec3(1.34, 1.07, 1.08), smoothstep(0.55, 0.75, D) * 0.6);
+  base = mix(base, base * vec3(0.72, 0.87, 0.80), (1.0 - smoothstep(0.22, 0.42, D)) * 0.45);
+  float tuft = smoothstep(0.58, 0.75, S);
+  float k = 0.78 + B * 0.38 * nu + 0.19 * (1.0 - nu) + (F - 0.5) * 0.22 * gr
+    + tuft * 0.05 * co - spot(wp, 5.0, 11.0, 0.05) * 0.14 * co;
+  vec2 wq = wp / 9.0 + (vec2(vnoise(wp / 14.0, 3.0), vnoise(wp / 14.0, 4.0)) - 0.5) * 1.4;
+  vec3 vr = voro(wq);
+  float gap = (1.0 - smoothstep(0.0, 0.12, vr.y - vr.x)) * smoothstep(0.35, 0.65, vnoise(wp / 7.0, 8.0));
+  k += (vr.z - 0.5) * 0.16 * smoothstep(0.0, 0.35, vr.y - vr.x) - gap * 0.06 * co + (0.5 - vr.x) * 0.05 * co;
+  k += (hash12(floor(wp / 1.3) + 7.0) - 0.5) * 0.08 * detail;
+  k += (vnoise(wp / 2.2, 19.0) - 0.5) * 0.08 * detail;
+  vec3 c = vec3(base.r * (0.95 + B * 0.1), base.g, base.b * (1.05 - B * 0.2)) * k;
+  return tint(c, 0.4);
+}
+
+// ---- Snow details ----
+// A hollow in the snow: blue shadow on the side facing the light, lit wall on the far side.
+vec3 snowHollow(vec3 c, float m, vec2 pw, float depth) {
+  float wall = clamp(dot(normalize(pw + 1e-4), LIGHT) * 1.2, -1.0, 1.0);
+  vec3 dark = c * (SNOW_SHADOW / SNOW_LIT) * 0.92;
+  vec3 lit = min(c * 1.04, vec3(1.0));
+  return mix(c, mix(dark, lit, clamp(wall * 0.5 + 0.35, 0.0, 1.0)), m * depth);
+}
+float ell(vec2 q, vec2 r) { return (length(q / r) - 1.0) * min(r.x, r.y); }
+vec3 steps(vec3 c, vec2 wp, float dens, float aa) {
+  float cell = 34.0; vec2 n0 = floor(wp / cell);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 cc = n0 + vec2(float(i), float(j));
+    if (hash12(cc + 1611.0) > dens * 0.45) continue;
+    vec2 o = (cc + vec2(hash12(cc + 1612.0), hash12(cc + 1613.0)) * 0.6 + 0.2) * cell;
+    float ang = hash12(cc + 1614.0) * 6.2832;
+    vec2 T = vec2(cos(ang), sin(ang)), N = vec2(-T.y, T.x);
+    vec2 p = wp - o;
+    float u = dot(p, T);
+    float v = dot(p, N) - sin(u / 17.0 + cc.x) * 2.0;
+    float half_ = 22.0 + hash12(cc + 1615.0) * 8.0;
+    if (abs(u) > half_ + 6.0) continue;
+    float sp = 11.0;
+    float s = floor(u / sp + 0.5);
+    if (abs(s * sp) > half_) continue;
+    float side = mod(s, 2.0) < 0.5 ? -1.0 : 1.0;
+    vec2 q = vec2(u - s * sp, v - side * 3.8) / 2.4;
+    float d = min(ell(q - vec2(0.8, 0.0), vec2(1.5, 0.9)), ell(q + vec2(1.3, 0.0), vec2(0.85, 0.75)));
+    float e = aa / 2.4 + 0.04;
+    float m = 1.0 - smoothstep(-e, e, d);
+    vec2 pw = q.x * T + q.y * N;
+    float rim = (1.0 - smoothstep(0.0, 0.5, d)) * (1.0 - m);
+    c = mix(c, min(c * 1.05, vec3(1.0)), rim * 0.5);
+    c = snowHollow(c, m, pw, 0.85);
+  }
+  return c;
+}
+vec3 animals(vec3 c, vec2 wp, float dens, float aa) {
+  float cell = 30.0; vec2 n0 = floor(wp / cell);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 cc = n0 + vec2(float(i), float(j));
+    if (hash12(cc + 1621.0) > dens * 0.8) continue;
+    vec2 o = (cc + vec2(hash12(cc + 1622.0), hash12(cc + 1623.0)) * 0.6 + 0.2) * cell;
+    float ang = hash12(cc + 1624.0) * 6.2832;
+    vec2 T = vec2(cos(ang), sin(ang)), N = vec2(-T.y, T.x);
+    vec2 p = wp - o;
+    float u = dot(p, T);
+    float v = dot(p, N) - sin(u / 13.0 + cc.y) * 2.5;
+    float half_ = 20.0 + hash12(cc + 1625.0) * 10.0;
+    if (abs(u) > half_ + 5.0) continue;
+    float d; float sc; vec2 pl;
+    if (hash12(cc + 1626.0) < 0.5) { // hare: two long hind prints ahead, two small fore prints behind
+      sc = 1.5;
+      float sp = 10.0;
+      float s = floor(u / sp + 0.5);
+      if (abs(s * sp) > half_) continue;
+      vec2 q = vec2(u - s * sp, v) / sc;
+      d = 1e3; pl = q;
+      for (int f = 0; f < 4; f++) {
+        vec2 fc = f == 0 ? vec2(1.7, 0.85) : (f == 1 ? vec2(1.7, -0.85) : (f == 2 ? vec2(-1.0, 0.2) : vec2(-2.3, -0.15)));
+        vec2 fr = f < 2 ? vec2(1.15, 0.45) : vec2(0.45, 0.4);
+        float df = ell(q - fc, fr);
+        if (df < d) { d = df; pl = q - fc; }
+      }
+    } else { // fox: one straight line of small prints
+      sc = 1.5;
+      float sp = 3.6;
+      float s = floor(u / sp + 0.5);
+      if (abs(s * sp) > half_) continue;
+      float side = mod(s, 2.0) < 0.5 ? -1.0 : 1.0;
+      vec2 q = vec2(u - s * sp, v - side * 0.25) / sc;
+      d = ell(q, vec2(0.6, 0.45)); pl = q;
+    }
+    float e = aa / sc + 0.03;
+    float m = 1.0 - smoothstep(-e, e, d);
+    c = snowHollow(c, m, T * pl.x + N * pl.y, 0.75);
+  }
+  return c;
+}
+vec3 icePatches(vec3 c, vec2 wp, float dens, float aa) {
+  float f = fbm(wp / 15.0, 1631.0, 4) + (vnoise(wp / 3.0, 1632.0) - 0.5) * 0.05;
+  float th = 0.74 - 0.1 * dens;
+  float fw = fwidth(f);
+  float m = smoothstep(th - fw, th + fw, f);
+  float rim = smoothstep(th - 0.05, th, f) * (1.0 - m);
+  vec3 iceCol = mix(vec3(0.52, 0.61, 0.69), vec3(0.72, 0.79, 0.85), vnoise(wp / vec2(12.0, 5.0), 1633.0));
+  iceCol += smoothstep(0.55, 0.9, vnoise(wp / vec2(16.0, 6.0) + 3.0, 1634.0)) * 0.16;
+  vec3 vr = voro(wp / 3.5 + (vec2(vnoise(wp / 5.0, 1635.0), vnoise(wp / 5.0, 1636.0)) - 0.5));
+  float ed = vr.y - vr.x;
+  float crack = (1.0 - smoothstep(0.0, 0.03 + fwidth(ed), ed)) * smoothstep(0.4, 0.6, vnoise(wp / 4.0, 1637.0));
+  iceCol = mix(iceCol, vec3(0.90, 0.94, 0.97), crack * 0.7);
+  c = mix(c, vec3(0.97, 0.98, 1.0), rim * 0.7);
+  return mix(c, iceCol, m);
+}
+vec4 stones(vec2 wp, float dens, float aa, inout float shadow) {
+  float cell = 20.0; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    if (hash12(c + 1641.0) > dens * 0.35) continue;
+    vec2 ctr = (c + vec2(hash12(c + 1642.0), hash12(c + 1643.0)) * 0.5 + 0.25) * cell;
+    float R = 2.6 + hash12(c + 1644.0) * 3.6;
+    vec2 p = wp - ctr;
+    float a = atan(p.y, p.x);
+    float rr = R * (0.82 + 0.18 * vnoise(vec2(a * 1.6, c.x + c.y * 3.0), 1645.0) + 0.08 * cos(a * 3.0 + c.y));
+    float d = length(p);
+    shadow = max(shadow, (1.0 - smoothstep(rr * 0.9, rr * 1.5, length(p - vec2(0.5, 0.65) * R * 0.4))) * 1.4);
+    float m = 1.0 - smoothstep(rr - aa, rr + aa, d);
+    if (m <= acc.a) continue;
+    vec3 nrm = normalize(vec3(p / R * 1.2, max(1.0 - d / rr, 0.0) + 0.35));
+    float lit = clamp(dot(nrm, normalize(L3)), 0.0, 1.0);
+    vec3 rock = vec3(0.30, 0.30, 0.31) * (0.55 + 0.75 * lit) * (0.9 + 0.2 * vnoise(wp / 0.7, 1646.0));
+    float cap = smoothstep(-0.05, 0.12, -dot(p / R, LIGHT) * 0.9 + 0.02 + (vnoise(wp / 0.9, 1647.0) - 0.5) * 0.5 - 0.35 * (1.0 - d / rr));
+    vec3 snowC = mix(SNOW_SHADOW, SNOW_LIT, smoothstep(0.3, 0.85, lit));
+    acc = vec4(mix(rock, snowC, cap * 0.95), m);
+  }
+  return acc;
+}
+vec4 frozenGrass(vec2 wp, float dens, float aa, inout float shadow) {
+  float zone = smoothstep(0.5, 0.68, fbm(wp / 40.0, 1651.0, 3));
+  float cell = 6.0; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    float h = hash12(c + 1652.0);
+    if (h > dens * (0.03 + 0.55 * zone)) continue;
+    vec2 root = (c + vec2(hash12(c + 1653.0), hash12(c + 1654.0)) * 0.6 + 0.2) * cell;
+    float size = 2.2 + hash12(c + 1655.0) * 2.2;
+    float nb = 5.0 + floor(hash12(c + 1656.0) * 4.0);
+    float rt = hash12(c + 1657.0) * 6.2832;
+    shadow = max(shadow, (1.0 - smoothstep(0.0, size * 0.7, length(wp - root - vec2(0.4, 0.55)))) * 0.5);
+    for (int k = 0; k < 9; k++) {
+      if (float(k) >= nb) break;
+      float hk = hash12(c + float(k) * 7.3 + 1658.0);
+      float ang = rt + float(k) * 6.2832 / nb + (hk - 0.5) * 0.9;
+      float L = size * (0.55 + 0.45 * hk);
+      vec2 tip = root + vec2(cos(ang), sin(ang)) * L + WIND * L * 0.3;
+      float t;
+      float d = segDist(wp, root, tip, t);
+      float w = 0.24 * (1.0 - t * 0.7);
+      float m = 1.0 - smoothstep(w - aa, w + aa, d);
+      vec3 col = mix(vec3(0.55, 0.48, 0.30), vec3(0.78, 0.72, 0.52), t) * (0.88 + 0.22 * h);
+      col = mix(col, vec3(0.94, 0.96, 0.98), smoothstep(0.72, 0.9, t));
+      if (m > acc.a) acc = vec4(col, m);
+    }
+  }
+  return acc;
+}
+vec4 twigs(vec2 wp, float dens, float aa, inout float shadow) {
+  float zone = smoothstep(0.45, 0.65, fbm(wp / 30.0, 1661.0, 3));
+  float cell = 6.0; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    if (hash12(c + 1662.0) > dens * (0.03 + 0.4 * zone)) continue;
+    vec2 a = (c + vec2(hash12(c + 1663.0), hash12(c + 1664.0)) * 0.6 + 0.2) * cell;
+    float ang = hash12(c + 1665.0) * 6.2832;
+    if (hash12(c + 1666.0) < 0.5) { // a twig with a side branch
+      float L = 3.0 + hash12(c + 1667.0) * 3.0;
+      vec2 b = a + vec2(cos(ang), sin(ang)) * L;
+      vec2 mid = mix(a, b, 0.45);
+      vec2 sb = mid + vec2(cos(ang + 0.7), sin(ang + 0.7)) * L * 0.4;
+      float t1, t2;
+      float d = min(segDist(wp, a, b, t1) - 0.26 * (1.0 - t1 * 0.5), segDist(wp, mid, sb, t2) - 0.15);
+      float ts;
+      float dsh = segDist(wp - vec2(0.15, 0.2), a, b, ts);
+      shadow = max(shadow, (1.0 - smoothstep(0.1, 0.4, dsh)) * 0.6);
+      float m = 1.0 - smoothstep(-aa, aa, d);
+      if (m > acc.a) acc = vec4(vec3(0.30, 0.22, 0.15) * (0.85 + 0.3 * vnoise(wp / 0.4, 1668.0)), m);
+    } else { // a cluster of pine needles
+      float nb = 6.0 + floor(hash12(c + 1669.0) * 4.0);
+      for (int k = 0; k < 10; k++) {
+        if (float(k) >= nb) break;
+        float hk = hash12(c + float(k) * 5.1 + 1670.0);
+        float aa2 = ang + (float(k) / nb - 0.5) * 1.4 + (hk - 0.5) * 0.3;
+        vec2 tip = a + vec2(cos(aa2), sin(aa2)) * (1.7 + hk * 0.7);
+        float t;
+        float d = segDist(wp, a, tip, t) - 0.12;
+        float m = 1.0 - smoothstep(-aa, aa, d);
+        if (m > acc.a) acc = vec4(mix(vec3(0.16, 0.24, 0.14), vec3(0.30, 0.36, 0.20), hk), m);
+      }
+    }
+  }
+  return acc;
+}
+
+// ---- Grass details (as in the game) ----
+vec4 sprigs(vec2 wp, float dens, float aa, inout float shadow) {
+  float cell = 5.0; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    float h = hash12(c + 101.0);
+    float zone = smoothstep(0.5, 0.68, fbm(c * cell / 60.0, 97.0, 3));
+    if (h > dens * (0.03 + 0.55 * zone)) continue;
+    vec2 root = (c + vec2(hash12(c + 103.0), hash12(c + 107.0))) * cell;
+    float size = 1.6 + hash12(c + 109.0) * 1.6;
+    float nb = 3.0 + floor(hash12(c + 113.0) * 3.0);
+    float rt = hash12(c + 127.0) * 6.2832;
+    shadow = max(shadow, (1.0 - smoothstep(0.0, size * 0.7, length(wp - root - vec2(0.25, 0.35)))) * 0.3);
+    for (int k = 0; k < 5; k++) {
+      if (float(k) >= nb) break;
+      float hk = hash12(c + float(k) * 7.3 + 131.0);
+      float ang = rt + float(k) * 6.2832 / nb + (hk - 0.5) * 0.8;
+      float L = size * (0.6 + 0.4 * hk);
+      vec2 tip = root + vec2(cos(ang), sin(ang)) * L + WIND * L * 0.45;
+      float t;
+      float d = segDist(wp, root, tip, t);
+      float w = 0.26 * (1.0 - t * 0.7);
+      float m = 1.0 - smoothstep(w - aa, w + aa, d);
+      if (m > acc.a) acc = vec4(mix(vec3(0.33, 0.43, 0.19), vec3(0.64, 0.73, 0.35), t) * (0.88 + 0.24 * h), m);
+    }
+  }
+  return acc;
+}
+vec4 flowers(vec2 wp, float dens, float aa, inout float shadow) {
+  float fz = smoothstep(0.45, 0.62, fbm(wp / 45.0, 83.0, 3));
+  if (fz <= 0.0) return vec4(0.0);
+  float cell = 3.5; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  float species = hash12(floor(wp / 40.0) + 211.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    if (hash12(c + 61.0) > dens * 0.38 * fz) continue;
+    vec2 ctr = (c + vec2(hash12(c + 63.0), hash12(c + 67.0))) * cell;
+    float R = 0.55 + hash12(c + 73.0) * 0.4;
+    vec2 q = wp - ctr;
+    float r = length(q);
+    if (r > R * 1.6) continue;
+    shadow = max(shadow, (1.0 - smoothstep(0.0, R * 1.3, length(q - vec2(0.2, 0.3)))) * 0.4);
+    float a = atan(q.y, q.x) + hash12(c + 79.0) * 6.2832;
+    float rr = R * (0.72 + 0.28 * cos(5.0 * a));
+    float m = 1.0 - smoothstep(rr - aa, rr + aa, r);
+    if (m <= 0.0) continue;
+    float pick = hash12(c + 71.0) < 0.75 ? species : hash12(c + 83.0);
+    vec3 petal = pick < 0.35 ? vec3(0.93, 0.92, 0.86) : (pick < 0.6 ? vec3(0.90, 0.80, 0.32)
+      : (pick < 0.82 ? vec3(0.70, 0.58, 0.82) : vec3(0.55, 0.66, 0.88)));
+    petal *= 0.92 + 0.12 * (1.0 - r / R);
+    float heart = 1.0 - smoothstep(R * 0.26 - aa, R * 0.26 + aa, r);
+    if (m > acc.a) acc = vec4(mix(petal, vec3(0.95, 0.72, 0.20), heart), m);
+  }
+  return acc;
+}
+
+vec3 compose(vec2 wp) {
+  float upp = u_upp;
+  float detail = clamp(2.5 - upp * 0.5, 0.0, 1.0);
+  float B = fbm(wp / 140.0, 91.0, 4);
+  float F = fbm(wp / 9.0, 37.0, 3);
+  float S = fbm(vec2(wp.x / 5.0 + wp.y / 16.0, wp.y / 22.0), 55.0, 3);
+  vec3 c = neige(u_base, wp, B, F, detail);
+  if (u_mode == 0) return c;
+  float st = 1.0;
+  if (u_mode == 2) {
+    float x = wp.x - 6490.0 + sin(wp.y / 40.0) * 18.0 + (fbm(wp / 22.0, 5.0, 3) - 0.5) * 30.0;
+    float wt = 1.0 - smoothstep(-30.0, 30.0, x);
+    float a1 = pow(wt * (0.45 + fbm(wp / 26.0, 15.0, 4) * 1.1), 3.0);
+    float a2 = pow((1.0 - wt) * (0.45 + fbm(wp / 26.0, 6.0, 4) * 1.1), 3.0);
+    float s0 = a1 / (a1 + a2 + 1e-6);
+    float fw = fwidth(s0);
+    st = smoothstep(0.5 - 0.06 - fw, 0.5 + 0.06 + fw, s0);
+    vec3 g = herbe(wp, B, F, S, detail);
+    float wetG = smoothstep(0.2, 0.5, s0) * (1.0 - st);
+    g *= 1.0 - wetG * 0.25;
+    c = mix(g, c, st);
+  }
+  float vis = clamp(2.2 - upp * 0.8, 0.0, 1.0);
+  float aa = max(upp * 0.7, 0.03);
+  float ds = u_dens * st;
+  float inSnow = smoothstep(0.3, 0.7, st);
+  if ((u_mask & 4) != 0) c = mix(c, icePatches(c, wp, u_dens, aa), inSnow);
+  if ((u_mask & 1) != 0 && vis > 0.0) c = mix(c, steps(c, wp, u_dens, aa), inSnow * vis);
+  if ((u_mask & 2) != 0 && vis > 0.0) c = mix(c, animals(c, wp, u_dens, aa), inSnow * vis);
+  if (vis <= 0.0) return c;
+  float sh = 0.0;
+  vec4 stn = vec4(0.0), fg = vec4(0.0), tw = vec4(0.0), hs = vec4(0.0), hf = vec4(0.0);
+  if ((u_mask & 32) != 0) tw = twigs(wp, ds, aa, sh);
+  if ((u_mask & 16) != 0) fg = frozenGrass(wp, ds, aa, sh);
+  if ((u_mask & 8) != 0) stn = stones(wp, ds, aa, sh);
+  if (u_mode == 2) {
+    hs = sprigs(wp, 1.0 - st, aa, sh);
+    hf = flowers(wp, (1.0 - st) * 0.6, aa, sh);
+  }
+  vec3 shadeCol = mix(vec3(1.0), SNOW_SHADOW / SNOW_LIT, st);
+  c *= mix(vec3(1.0), shadeCol * 0.92, sh * 0.35 * vis);
+  c = mix(c, tw.rgb, tw.a * vis);
+  c = mix(c, hs.rgb, hs.a * vis);
+  c = mix(c, hf.rgb, hf.a * vis);
+  c = mix(c, fg.rgb, fg.a * vis);
+  c = mix(c, stn.rgb, stn.a * vis);
+  return c;
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
+  o = vec4(compose(u_off + px * u_upp), 1.0);
+}`;
+  const VERT = `#version 300 es
+in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+
+  const BASE_NAMES = ['Actuel', 'A · Neige poudreuse', 'B · Neige soufflée', 'C · Neige tassée et verglas'];
+  const state = { zoom: 300, dens: 1.0, centre: [6470, 6440], base: 1, mask: 0 };
+  const views = [];
+  const pawns = [];
+
+  function viewOff(canvas) {
+    const u = 100 / state.zoom;
+    return [state.centre[0] - canvas.clientWidth * u / 2, state.centre[1] - canvas.clientHeight * u / 2];
+  }
+
+  function makeView(canvas) {
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+    if (!gl) { canvas.replaceWith(Object.assign(document.createElement('p'), { textContent: 'WebGL2 indisponible' })); return; }
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const u = n => gl.getUniformLocation(prog, n);
+    views.push({ canvas, gl, prog, buf, loc: gl.getAttribLocation(prog, 'p'), res: u('u_res'), off: u('u_off'),
+      upp: u('u_upp'), dens: u('u_dens'), umode: u('u_mode'), ubase: u('u_base'), umask: u('u_mask'),
+      mode: parseInt(canvas.dataset.mode, 10),
+      fixedBase: canvas.dataset.base !== undefined ? parseInt(canvas.dataset.base, 10) : null,
+      det: canvas.dataset.det !== undefined ? parseInt(canvas.dataset.det, 10) : null });
+
+    let drag = null, moved = false;
+    canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; moved = false; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const uppCss = 100 / state.zoom;
+      state.centre[0] -= (e.clientX - drag[0]) * uppCss;
+      state.centre[1] -= (e.clientY - drag[1]) * uppCss;
+      if (Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]) > 0) moved = true;
+      drag = [e.clientX, e.clientY];
+      drawAll();
+    });
+    canvas.addEventListener('pointerup', () => { drag = null; });
+    canvas.addEventListener('click', e => { if (moved) e.stopPropagation(); });
+  }
+
+  function draw(vw) {
+    const { canvas, gl } = vw;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(vw.prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vw.buf);
+    gl.enableVertexAttribArray(vw.loc);
+    gl.vertexAttribPointer(vw.loc, 2, gl.FLOAT, false, 0, 0);
+    const off = viewOff(canvas);
+    gl.uniform2f(vw.res, w, h);
+    gl.uniform2f(vw.off, off[0], off[1]);
+    gl.uniform1f(vw.upp, 100 / state.zoom / dpr);
+    gl.uniform1f(vw.dens, state.dens);
+    gl.uniform1i(vw.umode, vw.mode);
+    gl.uniform1i(vw.ubase, vw.fixedBase !== null ? vw.fixedBase : state.base);
+    let mask = 0;
+    if (vw.mode === 1) mask = 1 << vw.det;
+    if (vw.mode === 2) mask = state.mask || 63;
+    gl.uniform1i(vw.umask, mask);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  const PAWN = '<svg viewBox="-10 -15 22 27" width="100%" height="100%">'
+    + '<ellipse cx="2" cy="7" rx="8" ry="4" fill="rgba(0,0,0,.35)"/>'
+    + '<rect x="-8" y="-5" width="16" height="13" rx="5" fill="#15130f"/>'
+    + '<rect x="-6.5" y="-3.5" width="13" height="10" rx="4" fill="#56687a"/>'
+    + '<rect x="-6" y="2" width="12" height="4" fill="rgba(0,0,0,.25)"/>'
+    + '<circle cx="0" cy="-8" r="6.5" fill="#15130f"/><circle cx="0" cy="-8" r="5" fill="#d2a986"/>'
+    + '<path d="M -5 -9 A 5 5 0 0 1 5 -9 Z" fill="#3a2a1c"/><rect x="-5" y="-10" width="10" height="2" fill="#3a2a1c"/></svg>';
+  const situ = document.getElementById('sp-situ');
+  [[6430, 6425], [6545, 6470]].forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'sp-pawn'; el.innerHTML = PAWN; situ.appendChild(el); pawns.push({ el, x: p[0], y: p[1] });
+  });
+  function placePawns() {
+    const off = viewOff(situ.querySelector('canvas'));
+    const s = state.zoom / 100;
+    pawns.forEach(p => {
+      const sx = (p.x - off[0]) * s, sy = (p.y - off[1]) * s;
+      Object.assign(p.el.style, { left: (sx - 10 * s) + 'px', top: (sy - 15 * s) + 'px', width: (22 * s) + 'px', height: (27 * s) + 'px' });
+    });
+  }
+
+  function drawAll() { views.forEach(draw); placePawns(); }
+
+  document.querySelectorAll('.sp-grid canvas').forEach(makeView);
+  document.getElementById('sp-bases').addEventListener('click', e => {
+    const card = e.target.closest('.card');
+    if (!card || !card.classList.contains('selected')) return;
+    state.base = parseInt(card.dataset.base, 10);
+    document.getElementById('sp-baselabel').textContent = BASE_NAMES[state.base];
+    drawAll();
+  });
+  document.getElementById('sp-dets').addEventListener('click', () => {
+    state.mask = 0;
+    document.querySelectorAll('#sp-dets .card.selected').forEach(c => { state.mask |= parseInt(c.dataset.bit, 10); });
+    drawAll();
+  });
+  const zoom = document.getElementById('sp-zoom'), zval = document.getElementById('sp-zoomval');
+  const dens = document.getElementById('sp-dens'), dval = document.getElementById('sp-densval');
+  function setZoom(z) { state.zoom = z; zoom.value = z; zval.textContent = z + ' %'; drawAll(); }
+  zoom.addEventListener('input', () => setZoom(parseInt(zoom.value, 10)));
+  dens.addEventListener('input', () => { state.dens = parseInt(dens.value, 10) / 100; dval.textContent = '× ' + state.dens.toFixed(1).replace('.', ','); drawAll(); });
+  document.querySelectorAll('.sp-controls button').forEach(b => b.addEventListener('click', () => setZoom(parseInt(b.dataset.z, 10))));
+  window.addEventListener('resize', drawAll);
+  requestAnimationFrame(drawAll);
+})();
+</script>

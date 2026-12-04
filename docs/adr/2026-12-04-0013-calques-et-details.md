@@ -1,6 +1,6 @@
 # ADR-0013 (2026-12-04) — Calques de paysage et détails, combinés par bloc
 
-- **Statut :** Accepté le 2026-12-04
+- **Statut :** Accepté le 2026-12-04 · 2026-12-04 : remplacement du stockage des détails proposé par l'[ADR-0014](2026-12-04-0014-sols-enrichis-et-catalogue-de-details.md)
 - **Décidé le :** 2026-12-04
 - **Spec liée :** [Le monde — Calques et détails](../specs/world/README.md#calques-et-détails-palier-1b)
 

@@ -1,0 +1,575 @@
+<h2>Roche : texture de base et détails</h2>
+<p class="subtitle">Même principe que la terre. 1) Choisis une ou plusieurs bases. 2) Coche les détails qui te plaisent : ils s'affichent sur la base choisie. 3) En bas, un affleurement rocheux dans la prairie, avec deux mannequins pour l'échelle. Fais glisser une vue pour te déplacer, et regarde aussi de loin.</p>
+
+<style>
+  .rp-controls { display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin:10px 0 16px; }
+  .rp-controls label { display:flex; gap:8px; align-items:center; font-size:14px; }
+  .rp-controls button { padding:4px 10px; border-radius:6px; border:1px solid #888; background:transparent; color:inherit; cursor:pointer; }
+  .rp-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; margin-bottom:22px; }
+  .rp-grid .card-image { padding:0; background:#222; position:relative; overflow:hidden; aspect-ratio:auto; display:block; }
+  .rp-grid canvas { width:100%; height:230px; display:block; cursor:grab; border-radius:6px 6px 0 0; }
+  .rp-grid canvas:active { cursor:grabbing; }
+  .rp-grid .wide { grid-column: span 2; }
+  .rp-grid .wide canvas { height:420px; }
+  .rp-val { min-width:52px; display:inline-block; font-variant-numeric:tabular-nums; }
+  .rp-pawn { position:absolute; pointer-events:none; }
+  .rp-step { margin:18px 0 8px; }
+</style>
+
+<div class="rp-controls">
+  <label>Zoom <input id="rp-zoom" type="range" min="25" max="400" step="5" value="300"> <span class="rp-val" id="rp-zoomval">300 %</span></label>
+  <button data-z="40">Loin (40 %)</button>
+  <button data-z="100">Normal (100 %)</button>
+  <button data-z="300">Près (300 %)</button>
+  <label>Quantité de détails <input id="rp-dens" type="range" min="0" max="200" step="10" value="100"> <span class="rp-val" id="rp-densval">× 1,0</span></label>
+</div>
+
+<h3 class="rp-step">1. La base</h3>
+<div class="cards rp-grid" id="rp-bases" data-multiselect>
+  <div class="card" data-choice="base-actuelle" data-base="0" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="0" data-base="0"></canvas></div>
+    <div class="card-body"><h3>Actuelle</h3><p>La roche du jeu aujourd'hui : gris uni, quelques longues fissures, taches claires. Pour comparer.</p></div>
+  </div>
+  <div class="card" data-choice="base-a-dalles" data-base="1" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="0" data-base="1"></canvas></div>
+    <div class="card-body"><h3>A · Dalles</h3><p>Roche affleurante découpée en grandes dalles par des joints sombres. Chaque dalle a sa teinte, ses bords en haut à gauche prennent la lumière. Petites cavités, zones plus vertes ou plus chaudes.</p></div>
+  </div>
+  <div class="card" data-choice="base-b-strates" data-base="2" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="0" data-base="2"></canvas></div>
+    <div class="card-body"><h3>B · Roche en strates</h3><p>Couches empilées comme un grès : bandes de teintes chaudes et froides qui ondulent, petites marches (une arête claire, une ombre), fentes en travers des couches.</p></div>
+  </div>
+  <div class="card" data-choice="base-c-eboulis" data-base="3" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="0" data-base="3"></canvas></div>
+    <div class="card-body"><h3>C · Éboulis</h3><p>Sol couvert de pierres anguleuses serrées, de tailles variées, éclairées en haut à gauche, avec du gravier sombre entre elles.</p></div>
+  </div>
+</div>
+
+<h3 class="rp-step">2. Les détails <span style="font-weight:normal;font-size:14px;opacity:.75">montrés sur : <span id="rp-baselabel">A · Dalles</span></span></h3>
+<div class="cards rp-grid" id="rp-dets" data-multiselect>
+  <div class="card" data-choice="det-lichens" data-bit="1" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="0"></canvas></div>
+    <div class="card-body"><h3>Lichens</h3><p>Taches plates aux bords festonnés : jaune orangé, vert-de-gris ou blanc cassé, plus pâles au centre. Par colonies.</p></div>
+  </div>
+  <div class="card" data-choice="det-mousse" data-bit="2" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="1"></canvas></div>
+    <div class="card-body"><h3>Mousse</h3><p>Coussins vert sombre et bosselés qui s'étalent en plaques, avec de minuscules tiges rousses.</p></div>
+  </div>
+  <div class="card" data-choice="det-blocs" data-bit="4" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="2"></canvas></div>
+    <div class="card-body"><h3>Blocs</h3><p>Rochers à facettes, de la taille d'un mouton à celle d'un aventurier accroupi, avec une ombre portée marquée. Rares.</p></div>
+  </div>
+  <div class="card" data-choice="det-quartz" data-bit="8" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="3"></canvas></div>
+    <div class="card-body"><h3>Veines de quartz</h3><p>Fines lignes blanc crème qui traversent la roche, avec quelques éclats brillants. Elles apparaissent par tronçons.</p></div>
+  </div>
+  <div class="card" data-choice="det-coussins" data-bit="16" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-mode="1" data-det="4"></canvas></div>
+    <div class="card-body"><h3>Coussins fleuris</h3><p>Petites plantes de rocaille en boule serrée, couvertes de fleurs minuscules (rose, blanc, jaune ou mauve, une couleur par coussin).</p></div>
+  </div>
+</div>
+
+<h3 class="rp-step">3. En situation</h3>
+<div class="cards rp-grid">
+  <div class="card wide" data-choice="situation" onclick="toggleSelect(this)">
+    <div class="card-image" id="rp-situ"><canvas data-mode="2"></canvas></div>
+    <div class="card-body"><h3>Affleurement rocheux dans la prairie</h3><p>La dernière base cliquée, avec les détails cochés (tous si aucun n'est coché), et l'herbe autour. Mannequins = taille d'un aventurier.</p></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 u_res;
+uniform vec2 u_off;
+uniform float u_upp;
+uniform float u_dens;
+uniform int u_mode;   // 0 base only, 1 one detail, 2 outcrop in grass
+uniform int u_base;   // 0 current, 1 slabs, 2 strata, 3 scree
+uniform int u_mask;   // details: 1 lichens, 2 moss, 4 boulders, 8 quartz, 16 cushions
+out vec4 o;
+
+const vec2 WIND = vec2(0.55, -0.35);
+const vec2 LIGHT = vec2(0.6097, 0.7926); // pointing away from the light (top left)
+const vec3 L3 = vec3(-0.45, -0.58, 0.68);  // towards the light, from above
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 x, float s) {
+  vec2 i = floor(x); vec2 f = x - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  vec2 of = vec2(s * 17.13, s * 31.71);
+  float a = hash12(i + of), b = hash12(i + vec2(1.0, 0.0) + of);
+  float c = hash12(i + vec2(0.0, 1.0) + of), d = hash12(i + vec2(1.0, 1.0) + of);
+  return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
+}
+float fbm(vec2 x, float s, int oct) {
+  float f = 0.0, amp = 0.5;
+  for (int i = 0; i < 6; i++) {
+    if (i >= oct) break;
+    f += amp * vnoise(x, s + float(i) * 13.0);
+    x *= 2.03; amp *= 0.5;
+  }
+  return f / (1.0 - pow(0.5, float(oct)));
+}
+float spot(vec2 p, float cell, float seed, float density) {
+  vec2 q = p / cell; vec2 c = floor(q); vec2 f = q - c;
+  if (hash12(c + seed) > density) return 0.0;
+  vec2 center = vec2(hash12(c + seed + 7.1), hash12(c + seed + 3.3)) * 0.5 + 0.25;
+  return 1.0 - smoothstep(0.08, 0.32, length(f - center));
+}
+vec3 voroR(vec2 x, out vec2 rn) {
+  vec2 n = floor(x), f = fract(x);
+  float F1 = 8.0, F2 = 8.0, id = 0.0; rn = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j)); vec2 c = n + g;
+    vec2 r = g + vec2(hash12(c + 3.1), hash12(c + 9.7)) * 0.8 + 0.1 - f;
+    float d = dot(r, r);
+    if (d < F1) { F2 = F1; F1 = d; id = hash12(c + 5.5); rn = r; } else if (d < F2) { F2 = d; }
+  }
+  return vec3(sqrt(F1), sqrt(F2), id);
+}
+vec3 voro(vec2 x) { vec2 r; return voroR(x, r); }
+float segDist(vec2 p, vec2 a, vec2 b, out float t) {
+  vec2 pa = p - a, ba = b - a;
+  t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * t);
+}
+vec3 tint(vec3 c, float teinte) { float t = (teinte - 0.5) * 0.12; return c * vec3(1.0 + t, 1.0, 1.0 - t); }
+
+// ---- Rock bases ----
+vec3 rocheActuelle(vec2 wp, float B, float S, float detail) {
+  vec3 base = vec3(125.0, 122.0, 114.0) / 255.0;
+  float nu = 0.7, gr = 0.8 * detail, de = 1.0, co = 1.2 * detail;
+  float Fc = fbm(wp / 30.0, 63.0, 3);
+  float w = 0.012 * de + fwidth(Fc);
+  float crack = 1.0 - smoothstep(0.0, w, abs(Fc - 0.5));
+  float k = 0.82 + B * 0.22 * nu + 0.11 * (1.0 - nu) + (S - 0.5) * 0.20 * gr - crack * 0.26 * co
+    + spot(wp, 7.0, 41.0, 0.08 * de) * 0.15 * co;
+  return base * k;
+}
+vec3 rocheDalles(vec2 wp, float B, float F, float detail) {
+  vec3 base = vec3(128.0, 124.0, 116.0) / 255.0;
+  float L = fbm(wp / 90.0, 801.0, 3);
+  base = mix(base, base * vec3(0.94, 1.02, 0.92), smoothstep(0.5, 0.7, L) * 0.6);
+  base = mix(base, base * vec3(1.07, 1.02, 0.94), (1.0 - smoothstep(0.3, 0.45, L)) * 0.5);
+  vec2 rn;
+  vec2 wq = wp / 26.0 + (vec2(vnoise(wp / 20.0, 803.0), vnoise(wp / 20.0, 804.0)) - 0.5) * 0.9;
+  vec3 vr = voroR(wq, rn);
+  float edge = vr.y - vr.x;
+  float jm = smoothstep(0.3, 0.55, vnoise(wp / 12.0, 809.0));
+  float joint = (1.0 - smoothstep(0.0, 0.012 + 0.02 * vnoise(wp / 5.0, 810.0) + fwidth(edge), edge)) * jm;
+  float bevel = (1.0 - smoothstep(0.0, 0.12, edge)) * jm;
+  float lit = dot(normalize(rn + 1e-5), LIGHT);
+  base *= mix(vec3(1.03, 1.0, 0.96), vec3(0.97, 1.0, 1.03), vr.z);
+  float k = 0.86 + (B - 0.5) * 0.18 + (vr.z - 0.5) * 0.10 * jm + (fbm(wp / 6.0, 812.0, 3) - 0.5) * 0.14 + bevel * lit * 0.12 * detail
+    + (F - 0.5) * 0.12 * detail + (vnoise(wp / 1.6, 806.0) - 0.5) * 0.07 * detail
+    + (hash12(floor(wp / 0.8) + 807.0) - 0.5) * 0.05 * detail
+    - spot(wp, 2.2, 805.0, 0.10) * 0.14 * detail - joint * 0.45;
+  return tint(base * k, 0.5);
+}
+vec3 rocheStrates(vec2 wp, float B, float F, float detail) {
+  vec3 base = vec3(140.0, 126.0, 108.0) / 255.0;
+  vec2 dip = normalize(vec2(0.3, 1.0));
+  vec2 along = vec2(dip.y, -dip.x);
+  float v = dot(wp, dip) / 7.0 + (fbm(wp / 55.0, 811.0, 3) - 0.5) * 6.0 + (vnoise(wp / 9.0, 815.0) - 0.5) * 0.35;
+  float layer = floor(v);
+  float t = fract(v);
+  float h = hash12(vec2(layer, 813.0));
+  vec3 tone = mix(vec3(1.06, 1.0, 0.92), vec3(0.92, 0.96, 1.02), h) * (0.9 + 0.18 * hash12(vec2(layer, 817.0)));
+  float fw = fwidth(v);
+  float riser = 1.0 - smoothstep(0.0, 0.07 + fw, t);
+  float lip = 1.0 - smoothstep(0.0, 0.06 + fw, 1.0 - t);
+  float u = dot(wp, along) / 13.0 + h * 7.0 + (vnoise(wp / 5.0, 819.0) - 0.5) * 0.3;
+  float du = 0.5 - abs(fract(u) - 0.5);
+  float jcrack = (1.0 - smoothstep(0.0, 0.02 + fwidth(u), du)) * step(0.72, hash12(vec2(floor(u + 0.5), layer)))
+    * smoothstep(0.06, 0.12, t) * smoothstep(0.06, 0.12, 1.0 - t);
+  float k = 0.86 + (B - 0.5) * 0.16 + (F - 0.5) * 0.12 * detail - riser * 0.22 + lip * 0.10 - t * 0.06
+    + (vnoise(vec2(dot(wp, along) / 3.0, v * 6.0), 821.0) - 0.5) * 0.08 * detail
+    + (hash12(floor(wp / 0.8) + 823.0) - 0.5) * 0.05 * detail - jcrack * 0.32 * detail;
+  return tint(base * tone * k, 0.6);
+}
+vec3 rocheEboulis(vec2 wp, float B, float F, float detail) {
+  vec3 base = vec3(118.0, 114.0, 106.0) / 255.0;
+  vec2 rn;
+  vec2 wq = wp / 3.2 + (vec2(vnoise(wp / 6.0, 831.0), vnoise(wp / 6.0, 832.0)) - 0.5) * 0.7;
+  vec3 vr = voroR(wq, rn);
+  vec2 rn2;
+  vec3 vb = voroR(wp / 8.5 + 3.7, rn2);
+  float big = 0.0;
+  if (vb.z < 0.16 && vb.y - vb.x > 0.1) { vr = vb; rn = rn2; big = 1.0; } // a few larger stones
+  float edge = vr.y - vr.x;
+  float gap = 1.0 - smoothstep(0.04, 0.12 + fwidth(edge), edge);
+  float lit = clamp(dot(rn, LIGHT) * 1.6, -1.0, 1.0) * smoothstep(0.0, 0.25, edge);
+  float id = vr.z;
+  vec3 tone = id < 0.5 ? vec3(1.0) : (id < 0.75 ? vec3(1.08, 1.0, 0.88) : (id < 0.9 ? vec3(0.78) : vec3(1.15, 1.13, 1.08)));
+  float ao = smoothstep(0.0, 0.35, edge);
+  float k = (0.72 + 0.28 * ao) * (0.95 + (B - 0.5) * 0.14 + lit * 0.22 * detail) + (F - 0.5) * 0.08 * detail
+    + (hash12(floor(wp / 0.7) + 833.0) - 0.5) * 0.05 * detail;
+  k *= 1.0 - big * 0.3 * smoothstep(0.15, 0.65, vr.x);
+  k += big * lit * 0.12 * detail;
+  vec3 stone = base * tone * k * (1.0 - big * 0.12);
+  vec3 grit = base * 0.5 * (0.8 + 0.4 * hash12(floor(wp / 0.45) + 835.0));
+  return tint(mix(stone, grit, gap), 0.5);
+}
+vec3 roche(int b, vec2 wp, float B, float F, float S, float detail) {
+  if (b == 1) return rocheDalles(wp, B, F, detail);
+  if (b == 2) return rocheStrates(wp, B, F, detail);
+  if (b == 3) return rocheEboulis(wp, B, F, detail);
+  return rocheActuelle(wp, B, S, detail);
+}
+
+// ---- Grass (the game's prairie) ----
+vec3 herbe(vec2 wp, float B, float F, float S, float detail) {
+  vec3 base = vec3(95.0, 112.0, 64.0) / 255.0;
+  float nu = 1.2, gr = 0.7 * detail, co = 1.0 * detail;
+  float D = fbm(wp / 260.0, 71.0, 4);
+  base = mix(base, base * vec3(1.34, 1.07, 1.08), smoothstep(0.55, 0.75, D) * 0.6);
+  base = mix(base, base * vec3(0.72, 0.87, 0.80), (1.0 - smoothstep(0.22, 0.42, D)) * 0.45);
+  float tuft = smoothstep(0.58, 0.75, S);
+  float k = 0.78 + B * 0.38 * nu + 0.19 * (1.0 - nu) + (F - 0.5) * 0.22 * gr
+    + tuft * 0.05 * co - spot(wp, 5.0, 11.0, 0.05) * 0.14 * co;
+  vec2 wq = wp / 9.0 + (vec2(vnoise(wp / 14.0, 3.0), vnoise(wp / 14.0, 4.0)) - 0.5) * 1.4;
+  vec3 vr = voro(wq);
+  float gap = (1.0 - smoothstep(0.0, 0.12, vr.y - vr.x)) * smoothstep(0.35, 0.65, vnoise(wp / 7.0, 8.0));
+  k += (vr.z - 0.5) * 0.16 * smoothstep(0.0, 0.35, vr.y - vr.x) - gap * 0.06 * co + (0.5 - vr.x) * 0.05 * co;
+  k += (hash12(floor(wp / 1.3) + 7.0) - 0.5) * 0.08 * detail;
+  k += (vnoise(wp / 2.2, 19.0) - 0.5) * 0.08 * detail;
+  vec3 c = vec3(base.r * (0.95 + B * 0.1), base.g, base.b * (1.05 - B * 0.2)) * k;
+  return tint(c, 0.4);
+}
+
+// ---- Rock details ----
+vec4 lichens(vec2 wp, float dens, float aa) {
+  float zone = smoothstep(0.4, 0.62, fbm(wp / 30.0, 701.0, 3));
+  float cell = 6.0; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    float h = hash12(c + 703.0);
+    if (h > dens * (0.08 + 0.55 * zone)) continue;
+    vec2 ctr = (c + vec2(hash12(c + 704.0), hash12(c + 705.0)) * 0.6 + 0.2) * cell;
+    float R = 1.0 + hash12(c + 706.0) * 2.4;
+    vec2 p = wp - ctr; float r = length(p);
+    float a = atan(p.y, p.x);
+    float edge = R * (0.8 + 0.05 * sin(a * 9.0 + h * 20.0) + (vnoise(wp / 0.9, 707.0) - 0.5) * 0.45 + (vnoise(wp / 0.3, 708.0) - 0.5) * 0.12);
+    float m = 1.0 - smoothstep(edge - aa, edge + aa, r);
+    if (m <= 0.0) continue;
+    float pk = hash12(c + 709.0);
+    vec3 col = pk < 0.4 ? vec3(0.74, 0.60, 0.28) : (pk < 0.8 ? vec3(0.58, 0.63, 0.52) : vec3(0.74, 0.73, 0.67));
+    col *= 0.85 + 0.25 * vnoise(wp / 0.35, 711.0);
+    col = mix(col, col * 1.1 + 0.03, 1.0 - smoothstep(0.0, R * 0.5, r));
+    col *= 1.0 - 0.15 * smoothstep(edge * 0.7, edge, r);
+    if (m > acc.a) acc = vec4(col, m * 0.8);
+  }
+  return acc;
+}
+vec4 moss(vec2 wp, float dens, float aa, inout float shadow) {
+  float th = 0.70 - 0.16 * dens;
+  float f = fbm(wp / 22.0, 721.0, 4) + (vnoise(wp / 1.2, 723.0) - 0.5) * 0.12 + (vnoise(wp / 0.5, 727.0) - 0.5) * 0.05;
+  float fw = fwidth(f);
+  float m = smoothstep(th - fw, th + fw, f) * smoothstep(0.05, 0.4, dens);
+  float fs = fbm((wp - vec2(0.35, 0.45)) / 22.0, 721.0, 4);
+  shadow = max(shadow, smoothstep(th - 0.05, th, fs) * 0.7 * smoothstep(0.05, 0.4, dens));
+  if (m <= 0.0) return vec4(0.0);
+  float lump = vnoise(wp / 1.8, 729.0) * 0.7 + vnoise(wp / 0.6, 730.0) * 0.3;
+  float lit = (lump - vnoise((wp + LIGHT * 0.5) / 1.8, 729.0) * 0.7 - vnoise((wp + LIGHT * 0.5) / 0.6, 730.0) * 0.3) * 2.0;
+  float depth = smoothstep(th, th + 0.08, f);
+  vec3 col = mix(vec3(0.22, 0.29, 0.13), vec3(0.38, 0.46, 0.21), lump) * (0.88 + lit * 0.4) * (0.8 + 0.2 * depth);
+  col = mix(col, vec3(0.58, 0.40, 0.20), spot(wp, 0.7, 731.0, 0.18) * 0.8);
+  return vec4(col, m);
+}
+vec4 boulders(vec2 wp, float dens, float aa, inout float shadow) {
+  float cell = 24.0; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    if (hash12(c + 741.0) > dens * 0.35) continue;
+    vec2 ctr = (c + vec2(hash12(c + 742.0), hash12(c + 743.0)) * 0.5 + 0.25) * cell;
+    float R = 4.0 + hash12(c + 744.0) * 5.0;
+    float nf = 6.0 + floor(hash12(c + 745.0) * 4.0);
+    float seg = 6.2832 / nf;
+    float ph = hash12(c + 746.0) * 6.2832;
+    vec2 p = wp - ctr; float r = length(p);
+    float a = atan(p.y, p.x) + ph;
+    float poly = R * cos(3.1416 / nf) / cos(mod(a, seg) - seg * 0.5);
+    float rr = mix(R, poly, 0.7) * (1.0 + (hash12(vec2(floor(a / seg), c.x + 747.0)) - 0.5) * 0.12);
+    vec2 ps = p - vec2(0.3, 0.4) * R;
+    float rs = length(ps);
+    shadow = max(shadow, (1.0 - smoothstep(rr * 0.85, rr * 1.25, rs)) * 2.0);
+    float m = 1.0 - smoothstep(rr - aa, rr + aa, r);
+    if (m <= 0.0) continue;
+    float q = min(r / rr, 1.0);
+    float facet = hash12(vec2(floor(a / seg), c.y + 748.0));
+    vec2 fdir = vec2(cos(floor(a / seg) * seg + seg * 0.5 - ph), sin(floor(a / seg) * seg + seg * 0.5 - ph));
+    vec3 nrm = normalize(vec3(mix(p / rr, fdir * q, 0.5), max(sqrt(1.0 - q * q), 0.2) + 0.25));
+    float lit = clamp(dot(nrm, normalize(L3)), 0.0, 1.0);
+    vec3 tone = mix(vec3(0.55, 0.53, 0.49), vec3(0.60, 0.56, 0.48), hash12(c + 749.0));
+    vec3 col = tone * (0.35 + 0.85 * lit) * (0.92 + 0.16 * facet) * (0.92 + 0.12 * vnoise(wp / 0.6, 750.0));
+    if (m > acc.a) acc = vec4(col, m);
+  }
+  return acc;
+}
+vec3 quartz(vec3 c, vec2 wp, float dens) {
+  vec2 jw = wp + (vec2(vnoise(wp / 2.0, 751.0), vnoise(wp / 2.0, 752.0)) - 0.5) * 0.8;
+  float f = fbm(jw / 70.0, 753.0, 3);
+  float seg = smoothstep(0.5 - 0.2 * dens, 0.62 - 0.2 * dens, vnoise(wp / 30.0, 755.0));
+  if (seg <= 0.0) return c;
+  float w = 0.003 + 0.005 * vnoise(wp / 12.0, 757.0);
+  float v = (1.0 - smoothstep(w * 0.5, w + fwidth(f), abs(f - 0.5))) * seg;
+  float f2 = fbm(jw / 30.0, 759.0, 2);
+  float v2 = (1.0 - smoothstep(0.002, 0.004 + fwidth(f2), abs(f2 - 0.5))) * seg * smoothstep(0.5, 0.7, vnoise(wp / 8.0, 760.0));
+  vec3 q = vec3(0.86, 0.84, 0.78) * (0.92 + 0.12 * vnoise(wp / 0.5, 761.0)) + spot(wp, 0.6, 763.0, 0.1) * 0.15;
+  return mix(c, q, max(v, v2 * 0.8));
+}
+vec4 cushions(vec2 wp, float dens, float aa, inout float shadow) {
+  float zone = smoothstep(0.45, 0.65, fbm(wp / 40.0, 771.0, 3));
+  float cell = 7.0; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    if (hash12(c + 772.0) > dens * (0.04 + 0.45 * zone)) continue;
+    vec2 ctr = (c + vec2(hash12(c + 773.0), hash12(c + 774.0)) * 0.6 + 0.2) * cell;
+    float R = 1.5 + hash12(c + 775.0) * 1.5;
+    vec2 p = wp - ctr; float r = length(p);
+    float edge = R * (0.88 + (vnoise(wp / 0.35, 776.0) - 0.5) * 0.3);
+    shadow = max(shadow, (1.0 - smoothstep(R * 0.6, R * 1.25, length(p - vec2(0.35, 0.45)))) * 0.9);
+    float m = 1.0 - smoothstep(edge - aa, edge + aa, r);
+    if (m <= 0.0) continue;
+    float q = min(r / R, 1.0);
+    float lit = clamp(dot(normalize(vec3(p / R, sqrt(max(1.0 - q * q, 0.0)) + 0.3)), normalize(L3)), 0.0, 1.0);
+    vec3 col = mix(vec3(0.28, 0.40, 0.19), vec3(0.50, 0.62, 0.30), vnoise(wp / 0.25, 777.0)) * (0.5 + 0.7 * lit);
+    float pk = hash12(c + 778.0);
+    vec3 fl = pk < 0.35 ? vec3(0.92, 0.62, 0.74) : (pk < 0.6 ? vec3(0.95, 0.94, 0.90) : (pk < 0.8 ? vec3(0.95, 0.85, 0.35) : vec3(0.72, 0.56, 0.86)));
+    float dots = min(spot(wp, 0.6, 779.0 + pk * 50.0, 0.9) * 1.6, 1.0) * (1.0 - smoothstep(R * 0.7, R * 0.9, r));
+    col = mix(col, fl * (0.8 + 0.3 * lit), dots);
+    if (m > acc.a) acc = vec4(col, m);
+  }
+  return acc;
+}
+
+// ---- Grass details (as in the game) ----
+vec4 sprigs(vec2 wp, float dens, float aa, inout float shadow) {
+  float cell = 5.0; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    float h = hash12(c + 101.0);
+    float zone = smoothstep(0.5, 0.68, fbm(c * cell / 60.0, 97.0, 3));
+    if (h > dens * (0.03 + 0.55 * zone)) continue;
+    vec2 root = (c + vec2(hash12(c + 103.0), hash12(c + 107.0))) * cell;
+    float size = 1.6 + hash12(c + 109.0) * 1.6;
+    float nb = 3.0 + floor(hash12(c + 113.0) * 3.0);
+    float rt = hash12(c + 127.0) * 6.2832;
+    shadow = max(shadow, (1.0 - smoothstep(0.0, size * 0.7, length(wp - root - vec2(0.25, 0.35)))) * 0.3);
+    for (int k = 0; k < 5; k++) {
+      if (float(k) >= nb) break;
+      float hk = hash12(c + float(k) * 7.3 + 131.0);
+      float ang = rt + float(k) * 6.2832 / nb + (hk - 0.5) * 0.8;
+      float L = size * (0.6 + 0.4 * hk);
+      vec2 tip = root + vec2(cos(ang), sin(ang)) * L + WIND * L * 0.45;
+      float t;
+      float d = segDist(wp, root, tip, t);
+      float w = 0.26 * (1.0 - t * 0.7);
+      float m = 1.0 - smoothstep(w - aa, w + aa, d);
+      if (m > acc.a) acc = vec4(mix(vec3(0.33, 0.43, 0.19), vec3(0.64, 0.73, 0.35), t) * (0.88 + 0.24 * h), m);
+    }
+  }
+  return acc;
+}
+vec4 flowers(vec2 wp, float dens, float aa, inout float shadow) {
+  float fz = smoothstep(0.45, 0.62, fbm(wp / 45.0, 83.0, 3));
+  if (fz <= 0.0) return vec4(0.0);
+  float cell = 3.5; vec2 n = floor(wp / cell);
+  vec4 acc = vec4(0.0);
+  float species = hash12(floor(wp / 40.0) + 211.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = n + vec2(float(i), float(j));
+    if (hash12(c + 61.0) > dens * 0.38 * fz) continue;
+    vec2 ctr = (c + vec2(hash12(c + 63.0), hash12(c + 67.0))) * cell;
+    float R = 0.55 + hash12(c + 73.0) * 0.4;
+    vec2 q = wp - ctr;
+    float r = length(q);
+    if (r > R * 1.6) continue;
+    shadow = max(shadow, (1.0 - smoothstep(0.0, R * 1.3, length(q - vec2(0.2, 0.3)))) * 0.4);
+    float a = atan(q.y, q.x) + hash12(c + 79.0) * 6.2832;
+    float rr = R * (0.72 + 0.28 * cos(5.0 * a));
+    float m = 1.0 - smoothstep(rr - aa, rr + aa, r);
+    if (m <= 0.0) continue;
+    float pick = hash12(c + 71.0) < 0.75 ? species : hash12(c + 83.0);
+    vec3 petal = pick < 0.35 ? vec3(0.93, 0.92, 0.86) : (pick < 0.6 ? vec3(0.90, 0.80, 0.32)
+      : (pick < 0.82 ? vec3(0.70, 0.58, 0.82) : vec3(0.55, 0.66, 0.88)));
+    petal *= 0.92 + 0.12 * (1.0 - r / R);
+    float heart = 1.0 - smoothstep(R * 0.26 - aa, R * 0.26 + aa, r);
+    if (m > acc.a) acc = vec4(mix(petal, vec3(0.95, 0.72, 0.20), heart), m);
+  }
+  return acc;
+}
+
+vec3 compose(vec2 wp) {
+  float upp = u_upp;
+  float detail = clamp(2.5 - upp * 0.5, 0.0, 1.0);
+  float B = fbm(wp / 140.0, 91.0, 4);
+  float F = fbm(wp / 9.0, 37.0, 3);
+  float S = fbm(vec2(wp.x / 5.0 + wp.y / 16.0, wp.y / 22.0), 55.0, 3);
+  vec3 c = roche(u_base, wp, B, F, S, detail);
+  if (u_mode == 0) return c;
+  float st = 1.0;
+  if (u_mode == 2) {
+    float d = length((wp - vec2(6470.0, 6440.0)) / vec2(1.4, 1.0));
+    float wt = 1.0 - smoothstep(30.0, 50.0, d + (fbm(wp / 20.0, 5.0, 3) - 0.5) * 26.0);
+    float a1 = pow(wt * (0.45 + fbm(wp / 34.0, 13.0, 4) * 1.1), 3.0);
+    float a2 = pow((1.0 - wt) * (0.45 + fbm(wp / 34.0, 6.0, 4) * 1.1), 3.0);
+    st = a1 / (a1 + a2 + 1e-6);
+  }
+  if ((u_mask & 8) != 0) c = quartz(c, wp, u_dens);
+  if (u_mode == 2) c = mix(herbe(wp, B, F, S, detail), c, st);
+  float vis = clamp(2.2 - upp * 0.8, 0.0, 1.0);
+  if (vis <= 0.0) return c;
+  float aa = max(upp * 0.7, 0.03);
+  float sh = 0.0;
+  vec4 li = vec4(0.0), mo = vec4(0.0), bo = vec4(0.0), cu = vec4(0.0), hs = vec4(0.0), hf = vec4(0.0);
+  float dr = u_dens * st;
+  if ((u_mask & 1) != 0) li = lichens(wp, dr, aa);
+  if ((u_mask & 2) != 0) mo = moss(wp, dr, aa, sh);
+  if ((u_mask & 16) != 0) cu = cushions(wp, dr, aa, sh);
+  if ((u_mask & 4) != 0) bo = boulders(wp, dr, aa, sh);
+  if (u_mode == 2) {
+    hs = sprigs(wp, u_dens * (1.0 - st), aa, sh);
+    hf = flowers(wp, u_dens * (1.0 - st), aa, sh);
+  }
+  c = mix(c, li.rgb, li.a * vis);
+  c *= 1.0 - sh * 0.22 * vis;
+  c = mix(c, mo.rgb, mo.a * vis);
+  c = mix(c, hs.rgb, hs.a * vis);
+  c = mix(c, hf.rgb, hf.a * vis);
+  c = mix(c, cu.rgb, cu.a * vis);
+  c = mix(c, bo.rgb, bo.a * vis);
+  return c;
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
+  o = vec4(compose(u_off + px * u_upp), 1.0);
+}`;
+  const VERT = `#version 300 es
+in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+
+  const BASE_NAMES = ['Actuelle', 'A · Dalles', 'B · Roche en strates', 'C · Éboulis'];
+  const state = { zoom: 300, dens: 1.0, centre: [6470, 6440], base: 1, mask: 0 };
+  const views = [];
+  const pawns = [];
+
+  function viewOff(canvas) {
+    const u = 100 / state.zoom;
+    return [state.centre[0] - canvas.clientWidth * u / 2, state.centre[1] - canvas.clientHeight * u / 2];
+  }
+
+  function makeView(canvas) {
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+    if (!gl) { canvas.replaceWith(Object.assign(document.createElement('p'), { textContent: 'WebGL2 indisponible' })); return; }
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const u = n => gl.getUniformLocation(prog, n);
+    views.push({ canvas, gl, prog, buf, loc: gl.getAttribLocation(prog, 'p'), res: u('u_res'), off: u('u_off'),
+      upp: u('u_upp'), dens: u('u_dens'), umode: u('u_mode'), ubase: u('u_base'), umask: u('u_mask'),
+      mode: parseInt(canvas.dataset.mode, 10),
+      fixedBase: canvas.dataset.base !== undefined ? parseInt(canvas.dataset.base, 10) : null,
+      det: canvas.dataset.det !== undefined ? parseInt(canvas.dataset.det, 10) : null });
+
+    let drag = null, moved = false;
+    canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; moved = false; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const uppCss = 100 / state.zoom;
+      state.centre[0] -= (e.clientX - drag[0]) * uppCss;
+      state.centre[1] -= (e.clientY - drag[1]) * uppCss;
+      if (Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]) > 0) moved = true;
+      drag = [e.clientX, e.clientY];
+      drawAll();
+    });
+    canvas.addEventListener('pointerup', () => { drag = null; });
+    canvas.addEventListener('click', e => { if (moved) e.stopPropagation(); });
+  }
+
+  function draw(vw) {
+    const { canvas, gl } = vw;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(vw.prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vw.buf);
+    gl.enableVertexAttribArray(vw.loc);
+    gl.vertexAttribPointer(vw.loc, 2, gl.FLOAT, false, 0, 0);
+    const off = viewOff(canvas);
+    gl.uniform2f(vw.res, w, h);
+    gl.uniform2f(vw.off, off[0], off[1]);
+    gl.uniform1f(vw.upp, 100 / state.zoom / dpr);
+    gl.uniform1f(vw.dens, state.dens);
+    gl.uniform1i(vw.umode, vw.mode);
+    gl.uniform1i(vw.ubase, vw.fixedBase !== null ? vw.fixedBase : state.base);
+    let mask = 0;
+    if (vw.mode === 1) mask = 1 << vw.det;
+    if (vw.mode === 2) mask = state.mask || 31;
+    gl.uniform1i(vw.umask, mask);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  const PAWN = '<svg viewBox="-10 -15 22 27" width="100%" height="100%">'
+    + '<ellipse cx="2" cy="7" rx="8" ry="4" fill="rgba(0,0,0,.35)"/>'
+    + '<rect x="-8" y="-5" width="16" height="13" rx="5" fill="#15130f"/>'
+    + '<rect x="-6.5" y="-3.5" width="13" height="10" rx="4" fill="#56687a"/>'
+    + '<rect x="-6" y="2" width="12" height="4" fill="rgba(0,0,0,.25)"/>'
+    + '<circle cx="0" cy="-8" r="6.5" fill="#15130f"/><circle cx="0" cy="-8" r="5" fill="#d2a986"/>'
+    + '<path d="M -5 -9 A 5 5 0 0 1 5 -9 Z" fill="#3a2a1c"/><rect x="-5" y="-10" width="10" height="2" fill="#3a2a1c"/></svg>';
+  const situ = document.getElementById('rp-situ');
+  [[6462, 6436], [6540, 6470]].forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'rp-pawn'; el.innerHTML = PAWN; situ.appendChild(el); pawns.push({ el, x: p[0], y: p[1] });
+  });
+  function placePawns() {
+    const off = viewOff(situ.querySelector('canvas'));
+    const s = state.zoom / 100;
+    pawns.forEach(p => {
+      const sx = (p.x - off[0]) * s, sy = (p.y - off[1]) * s;
+      Object.assign(p.el.style, { left: (sx - 10 * s) + 'px', top: (sy - 15 * s) + 'px', width: (22 * s) + 'px', height: (27 * s) + 'px' });
+    });
+  }
+
+  function drawAll() { views.forEach(draw); placePawns(); }
+
+  document.querySelectorAll('.rp-grid canvas').forEach(makeView);
+  document.getElementById('rp-bases').addEventListener('click', e => {
+    const card = e.target.closest('.card');
+    if (!card || !card.classList.contains('selected')) return;
+    state.base = parseInt(card.dataset.base, 10);
+    document.getElementById('rp-baselabel').textContent = BASE_NAMES[state.base];
+    drawAll();
+  });
+  document.getElementById('rp-dets').addEventListener('click', () => {
+    state.mask = 0;
+    document.querySelectorAll('#rp-dets .card.selected').forEach(c => { state.mask |= parseInt(c.dataset.bit, 10); });
+    drawAll();
+  });
+  const zoom = document.getElementById('rp-zoom'), zval = document.getElementById('rp-zoomval');
+  const dens = document.getElementById('rp-dens'), dval = document.getElementById('rp-densval');
+  function setZoom(z) { state.zoom = z; zoom.value = z; zval.textContent = z + ' %'; drawAll(); }
+  zoom.addEventListener('input', () => setZoom(parseInt(zoom.value, 10)));
+  dens.addEventListener('input', () => { state.dens = parseInt(dens.value, 10) / 100; dval.textContent = '× ' + state.dens.toFixed(1).replace('.', ','); drawAll(); });
+  document.querySelectorAll('.rp-controls button').forEach(b => b.addEventListener('click', () => setZoom(parseInt(b.dataset.z, 10))));
+  window.addEventListener('resize', drawAll);
+  requestAnimationFrame(drawAll);
+})();
+</script>

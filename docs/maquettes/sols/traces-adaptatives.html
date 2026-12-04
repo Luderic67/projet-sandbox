@@ -1,0 +1,488 @@
+<h2>Traces qui s'adaptent au sol</h2>
+<p class="subtitle">Chaque détail est dessiné une seule fois, puis posé sur quatre sols. Les mêmes marques, au même endroit : seule la façon dont le sol les reçoit change (profondeur, couleur de l'ombre, netteté des bords, eau au fond). Choisis en bas quels détails afficher (ornières, fractures et fissures sont cochées), ou aucun pour voir le sol nu.</p>
+
+<style>
+  .sp-controls { display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin:10px 0 16px; }
+  .sp-controls label { display:flex; gap:8px; align-items:center; font-size:14px; }
+  .sp-controls button { padding:4px 10px; border-radius:6px; border:1px solid #888; background:transparent; color:inherit; cursor:pointer; }
+  .sp-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; margin-bottom:22px; }
+  .sp-grid .card-image { padding:0; background:#222; position:relative; overflow:hidden; aspect-ratio:auto; display:block; }
+  .sp-grid canvas { width:100%; height:260px; display:block; cursor:grab; border-radius:6px 6px 0 0; }
+  .sp-grid canvas:active { cursor:grabbing; }
+  .sp-val { min-width:52px; display:inline-block; font-variant-numeric:tabular-nums; }
+  .sp-pawn { position:absolute; pointer-events:none; }
+  .sp-step { margin:18px 0 8px; }
+</style>
+
+<div class="sp-controls">
+  <label>Zoom <input id="sp-zoom" type="range" min="25" max="400" step="5" value="300"> <span class="sp-val" id="sp-zoomval">300 %</span></label>
+  <button data-z="40">Loin (40 %)</button>
+  <button data-z="100">Normal (100 %)</button>
+  <button data-z="300">Près (300 %)</button>
+  <label>Quantité de détails <input id="sp-dens" type="range" min="0" max="200" step="10" value="100"> <span class="sp-val" id="sp-densval">× 1,0</span></label>
+</div>
+
+<h3 class="sp-step">Les mêmes marques sur quatre sols</h3>
+<div class="cards sp-grid" id="sp-grounds">
+  <div class="card" data-choice="sol-terre" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-ground="0"></canvas></div>
+    <div class="card-body"><h3>Terre battue</h3><p>Creux nets et peu profonds, ombre brun chaud, petit bourrelet de terre. Fentes fines et sombres.</p></div>
+  </div>
+  <div class="card" data-choice="sol-boue" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-ground="1"></canvas></div>
+    <div class="card-body"><h3>Boue retournée</h3><p>Creux profonds au gros bourrelet ; environ un pas sur deux et des tronçons d'ornière se remplissent d'eau. Fentes plus sombres et plus profondes.</p></div>
+  </div>
+  <div class="card" data-choice="sol-sable" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-ground="2"></canvas></div>
+    <div class="card-body"><h3>Sable ridé</h3><p>Le sable s'effondre : bords flous, creux plus doux, fentes larges et molles.</p></div>
+  </div>
+  <div class="card" data-choice="sol-neige" onclick="toggleSelect(this)">
+    <div class="card-image"><canvas data-ground="3"></canvas></div>
+    <div class="card-body"><h3>Neige poudreuse</h3><p>Creux profonds aux bords nets, ombre bleue d'un côté, paroi éclairée de l'autre. Les fentes deviennent des cassures bleues dans la croûte.</p></div>
+  </div>
+</div>
+
+<h3 class="sp-step">Les détails affichés</h3>
+<div class="cards sp-grid" id="sp-dets" data-multiselect>
+  <div class="card" data-choice="det-pas" data-bit="1" onclick="toggleSelect(this)">
+    <div class="card-body"><h3>Pas</h3><p>Voyageurs, une piste par trace, dans le sens du pinceau.</p></div>
+  </div>
+  <div class="card" data-choice="det-animaux" data-bit="2" onclick="toggleSelect(this)">
+    <div class="card-body"><h3>Traces d'animaux</h3><p>Lièvres (deux longues traces devant, deux petites derrière) et renards (une ligne droite de petits pas).</p></div>
+  </div>
+  <div class="card selected" data-choice="det-ornieres" data-bit="4" onclick="toggleSelect(this)">
+    <div class="card-body"><h3>Ornières de charrette</h3><p>Deux sillons parallèles, parfois doublés par un autre passage, avec la terre repoussée sur les bords.</p></div>
+  </div>
+  <div class="card selected" data-choice="det-fractures" data-bit="8" onclick="toggleSelect(this)">
+    <div class="card-body"><h3>Fractures</h3><p>Grandes fentes isolées qui serpentent, avec quelques petites branches.</p></div>
+  </div>
+  <div class="card selected" data-choice="det-fissures" data-bit="16" onclick="toggleSelect(this)">
+    <div class="card-body"><h3>Fissures</h3><p>Réseau de petites fentes par plaques. Écartées pour la terre (la terre craquelée le fait déjà), montrées ici pour les autres sols.</p></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 u_res;
+uniform vec2 u_off;
+uniform float u_upp;
+uniform float u_dens;
+uniform int u_ground; // 0 terre battue, 1 boue retournee, 2 sable ride, 3 neige poudreuse
+uniform int u_mask;   // 1 steps, 2 animals, 4 ruts, 8 fractures, 16 fissures
+out vec4 o;
+
+const vec2 WIND = vec2(0.55, -0.35);
+const vec2 LIGHT = vec2(0.6097, 0.7926); // pointing away from the light (top left)
+const vec3 L3 = vec3(-0.45, -0.58, 0.68);  // towards the light, from above
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 x, float s) {
+  vec2 i = floor(x); vec2 f = x - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  vec2 of = vec2(s * 17.13, s * 31.71);
+  float a = hash12(i + of), b = hash12(i + vec2(1.0, 0.0) + of);
+  float c = hash12(i + vec2(0.0, 1.0) + of), d = hash12(i + vec2(1.0, 1.0) + of);
+  return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
+}
+float fbm(vec2 x, float s, int oct) {
+  float f = 0.0, amp = 0.5;
+  for (int i = 0; i < 6; i++) {
+    if (i >= oct) break;
+    f += amp * vnoise(x, s + float(i) * 13.0);
+    x *= 2.03; amp *= 0.5;
+  }
+  return f / (1.0 - pow(0.5, float(oct)));
+}
+float spot(vec2 p, float cell, float seed, float density) {
+  vec2 q = p / cell; vec2 c = floor(q); vec2 f = q - c;
+  if (hash12(c + seed) > density) return 0.0;
+  vec2 center = vec2(hash12(c + seed + 7.1), hash12(c + seed + 3.3)) * 0.5 + 0.25;
+  return 1.0 - smoothstep(0.08, 0.32, length(f - center));
+}
+vec3 voroR(vec2 x, out vec2 rn) {
+  vec2 n = floor(x), f = fract(x);
+  float F1 = 8.0, F2 = 8.0, id = 0.0; rn = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j)); vec2 c = n + g;
+    vec2 r = g + vec2(hash12(c + 3.1), hash12(c + 9.7)) * 0.8 + 0.1 - f;
+    float d = dot(r, r);
+    if (d < F1) { F2 = F1; F1 = d; id = hash12(c + 5.5); rn = r; } else if (d < F2) { F2 = d; }
+  }
+  return vec3(sqrt(F1), sqrt(F2), id);
+}
+vec3 voro(vec2 x) { vec2 r; return voroR(x, r); }
+float segDist(vec2 p, vec2 a, vec2 b, out float t) {
+  vec2 pa = p - a, ba = b - a;
+  t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * t);
+}
+vec3 tint(vec3 c, float teinte) { float t = (teinte - 0.5) * 0.12; return c * vec3(1.0 + t, 1.0, 1.0 - t); }
+vec2 rot(vec2 p, float a) { return vec2(cos(a) * p.x + sin(a) * p.y, -sin(a) * p.x + cos(a) * p.y); }
+vec3 terreBattue(vec2 wp, float B, float F, float detail) {
+  vec3 base = vec3(124.0, 102.0, 74.0) / 255.0;
+  float D = fbm(wp / 220.0, 71.0, 4);
+  base = mix(base, base * vec3(1.16, 1.12, 1.04), smoothstep(0.55, 0.75, D) * 0.7);
+  base = mix(base, base * vec3(0.80, 0.76, 0.74), (1.0 - smoothstep(0.25, 0.45, D)) * 0.6);
+  float trod = smoothstep(0.55, 0.72, fbm(wp / 38.0, 44.0, 3));
+  float g = detail * (1.0 - 0.6 * trod);
+  float k = 0.86 + (B - 0.5) * 0.28 - trod * 0.06 + (F - 0.5) * 0.18 * g
+    + (vnoise(wp / 2.4, 19.0) - 0.5) * 0.07 * g + (hash12(floor(wp / 0.9) + 3.0) - 0.5) * 0.07 * g
+    + spot(wp, 1.7, 31.0, 0.22) * 0.10 * g - spot(wp, 2.3, 37.0, 0.16) * 0.11 * g;
+  return tint(base * k, 0.6);
+}
+float specOf(vec3 nrm, float power) {
+  vec3 hv = normalize(normalize(L3) + vec3(0.0, 0.0, 1.0));
+  return pow(clamp(dot(nrm, hv), 0.0, 1.0), power);
+}
+float churnH(vec2 wp) {
+  float r1 = 1.0 - abs(vnoise(wp / 4.0, 1121.0) * 2.0 - 1.0);
+  float r2 = 1.0 - abs(vnoise(wp / 2.0 + 7.0, 1122.0) * 2.0 - 1.0);
+  return r1 * 0.65 + r2 * 0.35;
+}
+vec3 boueRetournee(vec2 wp, float B, float F, float detail) {
+  vec3 base = vec3(98.0, 78.0, 56.0) / 255.0;
+  float D = fbm(wp / 140.0, 1125.0, 4);
+  float churn = 0.25 + 0.75 * smoothstep(0.38, 0.6, fbm(wp / 35.0, 1127.0, 3));
+  vec2 w = wp + (vec2(vnoise(wp / 6.0, 1128.0), vnoise(wp / 6.0, 1129.0)) - 0.5) * 3.0;
+  float h = churnH(w);
+  float e = 0.25;
+  vec2 g = vec2(churnH(w + vec2(e, 0.0)) - h, churnH(w + vec2(0.0, e)) - h) / e;
+  vec3 nrm = normalize(vec3(-g * 0.9 * churn * detail, 1.0));
+  float lit = dot(nrm, normalize(L3)) - 0.70;
+  float trough = (1.0 - smoothstep(0.25, 0.55, h)) * churn;
+  float k = 0.86 + (D - 0.5) * 0.22 + (B - 0.5) * 0.1 + lit * 0.8 - trough * 0.14 * detail
+    + (F - 0.5) * 0.08 * detail + (vnoise(wp / 0.5, 1131.0) - 0.5) * 0.05 * detail;
+  vec3 c = base * k;
+  c = mix(c, c * vec3(0.82, 0.80, 0.80), trough * 0.6);
+  c += vec3(0.45, 0.47, 0.48) * specOf(nrm, 30.0) * trough * 0.35 * detail;
+  return tint(c, 0.42);
+}
+vec3 sableRides(vec2 wp, float B, float F, float detail) {
+  vec3 base = vec3(190.0, 170.0, 128.0) / 255.0;
+  float D = fbm(wp / 160.0, 901.0, 4);
+  vec2 dir = vec2(cos(0.5), sin(0.5));
+  float ph = dot(wp, dir) / 3.2 + (fbm(wp / 70.0, 903.0, 3) - 0.5) * 14.0
+    + (fbm(wp / 25.0, 905.0, 3) - 0.5) * 1.6 + (vnoise(wp / 6.0, 907.0) - 0.5) * 0.35;
+  float t = fract(ph);
+  float lee = smoothstep(0.72, 0.8, t) * (1.0 - smoothstep(0.96, 1.0, t));
+  float wind = 1.0 - lee;
+  float sl0 = dot(dir, LIGHT);
+  float sl = sign(sl0) * max(abs(sl0), 0.6);
+  float shade = wind * sl * 0.07 - lee * sl * 0.2;
+  float rp = clamp(smoothstep(0.3, 0.6, vnoise(wp / 40.0, 909.0)) + 0.35, 0.0, 1.0);
+  float rf = 1.0 - smoothstep(0.2, 0.45, fwidth(ph));
+  float trough = (1.0 - smoothstep(0.0, 0.12, t)) * rp * rf;
+  float k = 0.9 + (D - 0.5) * 0.22 + (B - 0.5) * 0.08 + shade * rp * rf - trough * 0.04
+    + (vnoise(wp / 0.5, 917.0) - 0.5) * 0.06 * detail
+    - spot(wp, 0.9, 911.0, 0.10 + 0.25 * trough) * 0.18 * detail + spot(wp, 0.7, 913.0, 0.2) * 0.07 * detail;
+  return tint(base * k, 0.6);
+}
+const vec3 SNOW_LIT = vec3(0.95, 0.95, 0.93);
+const vec3 SNOW_SHADOW = vec3(0.64, 0.71, 0.83);
+vec3 snowShade(vec3 nrm) {
+  float lit = clamp(dot(nrm, normalize(L3)), 0.0, 1.0);
+  return mix(SNOW_SHADOW, SNOW_LIT, smoothstep(0.3, 0.85, lit));
+}
+float powderH(vec2 wp) { return fbm(wp / 16.0, 1501.0, 3) * 0.9 + vnoise(wp / 5.0, 1502.0) * 0.1; }
+float sparkle(vec2 wp, float detail) {
+  float g = spot(wp, 0.55, 1505.0, 0.05) * smoothstep(0.55, 0.8, vnoise(wp / 6.0, 1506.0));
+  return g * detail;
+}
+vec3 neigePoudreuse(vec2 wp, float B, float F, float detail) {
+  float h = powderH(wp);
+  float e = 0.5;
+  vec2 g = vec2(powderH(wp + vec2(e, 0.0)) - h, powderH(wp + vec2(0.0, e)) - h) / e;
+  vec3 nrm = normalize(vec3(-g * 5.0 * (0.4 + 0.6 * detail), 1.0));
+  float D = fbm(wp / 180.0, 1503.0, 4);
+  vec3 c = snowShade(nrm) * (0.98 + (D - 0.5) * 0.05 + (B - 0.5) * 0.04)
+    * (1.0 + (vnoise(wp / 0.6, 1504.0) - 0.5) * 0.025 * detail);
+  c += vec3(0.08, 0.08, 0.1) * sparkle(wp, detail) * 3.0;
+  return c;
+}
+
+vec3 ground(int g, vec2 wp, float B, float F, float detail) {
+  if (g == 0) return terreBattue(wp, B, F, detail);
+  if (g == 1) return boueRetournee(wp, B, F, detail);
+  if (g == 2) return sableRides(wp, B, F, detail);
+  return neigePoudreuse(wp, B, F, detail);
+}
+
+// ---- How a ground receives a mark: the only per-ground part ----
+struct GP { float depth; vec3 tint; float soft; float rim; float water; };
+GP groundP(int g) {
+  if (g == 0) return GP(0.68, vec3(0.74, 0.67, 0.62), 0.05, 0.10, 0.0);   // terre battue
+  if (g == 1) return GP(0.70, vec3(0.68, 0.62, 0.60), 0.08, 0.16, 0.5);   // boue
+  if (g == 2) return GP(0.62, vec3(0.78, 0.71, 0.64), 0.30, 0.12, 0.0);   // sable
+  return GP(0.85, vec3(0.64, 0.71, 0.83) / vec3(0.95, 0.95, 0.93), 0.08, 0.05, 0.0); // neige
+}
+vec3 skyCol(vec2 wp) { return mix(vec3(0.30, 0.35, 0.38), vec3(0.50, 0.55, 0.58), vnoise(wp / vec2(10.0, 4.0), 1203.0)); }
+// One hollow: rim pushed up around it, shadow on the side facing the light, lit far wall, maybe water.
+vec3 markHollow(vec3 c, float d, float e, vec2 pw, GP g, vec2 wp, float wet) {
+  float m = 1.0 - smoothstep(-e - g.soft, e + g.soft, d);
+  float rim = (1.0 - smoothstep(0.0, 0.5 + g.soft, d)) * (1.0 - m);
+  c = mix(c, min(c * (1.0 + g.rim), vec3(1.0)), rim);
+  float wall = clamp(dot(normalize(pw + 1e-4), LIGHT) * 1.2, -1.0, 1.0);
+  vec3 dark = c * g.tint * 0.92;
+  vec3 lit = min(c * 1.05, vec3(1.0));
+  c = mix(c, mix(dark, lit, clamp(wall * 0.5 + 0.35, 0.0, 1.0)), m * g.depth);
+  float inner = 1.0 - smoothstep(-0.35 - e, -0.35 + e, d);
+  return mix(c, mix(c * 0.7, skyCol(wp), 0.5), inner * wet * 0.9);
+}
+float ell(vec2 q, vec2 r) { return (length(q / r) - 1.0) * min(r.x, r.y); }
+
+// ---- The marks: shapes only, the same on every ground ----
+vec3 steps(vec3 c, vec2 wp, float dens, float aa, GP g) {
+  float cell = 34.0; vec2 n0 = floor(wp / cell);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 cc = n0 + vec2(float(i), float(j));
+    if (hash12(cc + 1611.0) > dens * 0.5) continue;
+    vec2 o = (cc + vec2(hash12(cc + 1612.0), hash12(cc + 1613.0)) * 0.6 + 0.2) * cell;
+    float ang = hash12(cc + 1614.0) * 6.2832;
+    vec2 T = vec2(cos(ang), sin(ang)), N = vec2(-T.y, T.x);
+    vec2 p = wp - o;
+    float u = dot(p, T);
+    float v = dot(p, N) - sin(u / 17.0 + cc.x) * 2.0;
+    float half_ = 22.0 + hash12(cc + 1615.0) * 8.0;
+    if (abs(u) > half_ + 6.0) continue;
+    float sp = 11.0;
+    float s = floor(u / sp + 0.5);
+    if (abs(s * sp) > half_) continue;
+    float side = mod(s, 2.0) < 0.5 ? -1.0 : 1.0;
+    vec2 q = vec2(u - s * sp, v - side * 3.8) / 2.4;
+    float d = min(ell(q - vec2(0.8, 0.0), vec2(1.5, 0.9)), ell(q + vec2(1.3, 0.0), vec2(0.85, 0.75)));
+    float wet = hash12(vec2(s, cc.y) + 1617.0) < g.water ? 1.0 : 0.0;
+    c = markHollow(c, d, aa / 2.4 + 0.03, q.x * T + q.y * N, g, wp, wet);
+  }
+  return c;
+}
+vec3 animals(vec3 c, vec2 wp, float dens, float aa, GP g) {
+  float cell = 30.0; vec2 n0 = floor(wp / cell);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 cc = n0 + vec2(float(i), float(j));
+    if (hash12(cc + 1621.0) > dens * 0.7) continue;
+    vec2 o = (cc + vec2(hash12(cc + 1622.0), hash12(cc + 1623.0)) * 0.6 + 0.2) * cell;
+    float ang = hash12(cc + 1624.0) * 6.2832;
+    vec2 T = vec2(cos(ang), sin(ang)), N = vec2(-T.y, T.x);
+    vec2 p = wp - o;
+    float u = dot(p, T);
+    float v = dot(p, N) - sin(u / 13.0 + cc.y) * 2.5;
+    float half_ = 20.0 + hash12(cc + 1625.0) * 10.0;
+    if (abs(u) > half_ + 5.0) continue;
+    float d; vec2 pl; float s;
+    float sc = 1.5;
+    if (hash12(cc + 1626.0) < 0.5) { // hare
+      float sp = 10.0;
+      s = floor(u / sp + 0.5);
+      if (abs(s * sp) > half_) continue;
+      vec2 q = vec2(u - s * sp, v) / sc;
+      d = 1e3; pl = q;
+      for (int f = 0; f < 4; f++) {
+        vec2 fc = f == 0 ? vec2(1.7, 0.85) : (f == 1 ? vec2(1.7, -0.85) : (f == 2 ? vec2(-1.0, 0.2) : vec2(-2.3, -0.15)));
+        vec2 fr = f < 2 ? vec2(1.15, 0.45) : vec2(0.45, 0.4);
+        float df = ell(q - fc, fr);
+        if (df < d) { d = df; pl = q - fc; }
+      }
+    } else { // fox
+      float sp = 3.6;
+      s = floor(u / sp + 0.5);
+      if (abs(s * sp) > half_) continue;
+      float side = mod(s, 2.0) < 0.5 ? -1.0 : 1.0;
+      vec2 q = vec2(u - s * sp, v - side * 0.25) / sc;
+      d = ell(q, vec2(0.6, 0.45)); pl = q;
+    }
+    float wet = hash12(vec2(s, cc.x) + 1627.0) < g.water * 0.6 ? 1.0 : 0.0;
+    c = markHollow(c, d, aa / sc + 0.03, T * pl.x + N * pl.y, g, wp, wet);
+  }
+  return c;
+}
+
+// ---- Ruts, fractures, fissures: same shapes on every ground, received through GP ----
+float yc(float x) { return 6440.0 + sin(x / 70.0) * 28.0 + sin(x / 23.0) * 4.0; }
+float ycd(float x) { return cos(x / 70.0) * 0.4 + cos(x / 23.0) * 0.17391; }
+vec2 tang(float x) { return normalize(vec2(1.0, ycd(x))); }
+float across(vec2 wp) { float s = ycd(wp.x); return (wp.y - yc(wp.x)) / sqrt(1.0 + s * s); }
+float rutOff(float fp, float x) { return (hash12(vec2(fp, 3.0)) - 0.5) * 3.0 + sin(x / (31.0 + fp * 7.0) + fp * 2.0) * 1.0; }
+vec3 rutsA(vec3 c, vec2 wp, float dens, float aa, GP g) {
+  float n = across(wp);
+  vec2 T = tang(wp.x); vec2 N = vec2(-T.y, T.x);
+  for (int p = 0; p < 3; p++) {
+    float fp = float(p);
+    float pres = p == 0 ? 1.0 : smoothstep(0.45, 0.65, vnoise(vec2(wp.x / 40.0, fp * 7.0), 61.0 + fp));
+    pres *= min(dens, 1.5);
+    if (pres <= 0.0) continue;
+    for (int side = 0; side < 2; side++) {
+      float sgn = side == 0 ? -1.0 : 1.0;
+      float d = n - (sgn * 9.5 + rutOff(fp, wp.x));
+      float ad = abs(d);
+      float w = 1.1 + 0.35 * vnoise(vec2(wp.x / 6.0, fp + float(side) * 3.0), 67.0);
+      float s = g.soft * 2.0;
+      float m = (1.0 - smoothstep(w - aa - s, w + aa + s, ad)) * pres;
+      float berm = (smoothstep(w, w + 0.3 + s, ad) - smoothstep(w + 0.4 + s, w + 1.3 + 2.0 * s, ad)) * pres;
+      float e = smoothstep(0.2, 0.9, ad / w);
+      float lit = sign(d) * dot(N, LIGHT) * e;
+      c = mix(c, min(c * (1.0 + g.rim), vec3(1.0)), berm * 0.7);
+      vec3 dark = c * g.tint * 0.92;
+      vec3 lt = min(c * 1.05, vec3(1.0));
+      c = mix(c, mix(dark, lt, clamp(lit * 0.5 + 0.35, 0.0, 1.0)), m * g.depth * 0.85);
+      float wetS = g.water > 0.0 ? smoothstep(0.5, 0.62, vnoise(vec2(wp.x / 12.0, fp * 5.0 + float(side)), 191.0)) : 0.0;
+      float inner = (1.0 - smoothstep(w * 0.6 - aa, w * 0.6 + aa, ad)) * pres;
+      c = mix(c, mix(c * 0.7, skyCol(wp), 0.5), inner * wetS * 0.9);
+    }
+  }
+  return c;
+}
+vec3 fracturesA(vec3 c, vec2 wp, float dens, GP g) {
+  vec2 jw = wp + (vec2(vnoise(wp / 1.5, 31.0), vnoise(wp / 1.5, 32.0)) - 0.5) * 0.9;
+  float f = fbm(jw / 45.0, 181.0, 3);
+  float along = vnoise(wp / 25.0, 183.0);
+  float seg = smoothstep(0.55 - 0.2 * dens, 0.7 - 0.2 * dens, along);
+  float w = (0.004 + 0.01 * smoothstep(0.5, 1.0, along)) * (1.0 + g.soft * 3.0);
+  float dd = abs(f - 0.5);
+  float fw = fwidth(f);
+  float core = (1.0 - smoothstep(w * 0.4, w + fw, dd)) * seg;
+  float halo = (1.0 - smoothstep(w, w * 2.6 + fw, dd)) * seg - core;
+  vec2 gr = vec2(dFdx(f), -dFdy(f));
+  float lit = dot(sign(f - 0.5) * normalize(gr + 1e-6), LIGHT);
+  float f2 = fbm(jw / 14.0, 187.0, 2);
+  float br = (1.0 - smoothstep(0.0, 0.012 * (1.0 + g.soft * 3.0) + fwidth(f2), abs(f2 - 0.5))) * (1.0 - smoothstep(0.0, 0.05, dd)) * seg;
+  if (seg <= 0.0) return c;
+  c = lit > 0.0 ? mix(c, min(c * (1.0 + g.rim * 0.7), vec3(1.0)), halo * 0.7)
+                : mix(c, c * g.tint, halo * g.depth * 0.5);
+  return mix(c, c * g.tint * 0.55, max(core, br * 0.6) * g.depth);
+}
+vec3 fissuresA(vec3 c, vec2 wp, float dens, GP g) {
+  float zone = smoothstep(0.58 - dens * 0.1, 0.7 - dens * 0.1, fbm(wp / 28.0, 171.0, 3));
+  if (zone <= 0.0) return c;
+  vec2 wq = wp / 4.5 + (vec2(vnoise(wp / 7.0, 13.0), vnoise(wp / 7.0, 14.0)) - 0.5) * 1.0;
+  vec3 vr = voro(wq);
+  float e = vr.y - vr.x;
+  float cr = 1.0 - smoothstep(0.0, 0.035 * (1.0 + g.soft * 3.0) + fwidth(e), e);
+  cr *= smoothstep(0.3, 0.7, zone + (vnoise(wp / 3.0, 15.0) - 0.5) * 0.8);
+  c = mix(c, min(c * (1.0 + g.rim * 0.5), vec3(1.0)), (1.0 - smoothstep(0.0, 0.15, e)) * zone * 0.5);
+  return mix(c, c * g.tint * 0.6, cr * g.depth * 0.8);
+}
+
+vec3 compose(vec2 wp) {
+  float upp = u_upp;
+  float detail = clamp(2.5 - upp * 0.5, 0.0, 1.0);
+  float B = fbm(wp / 140.0, 91.0, 4);
+  float F = fbm(wp / 9.0, 37.0, 3);
+  vec3 c = ground(u_ground, wp, B, F, detail);
+  float vis = clamp(2.2 - upp * 0.8, 0.0, 1.0);
+  if (vis <= 0.0) return c;
+  float aa = max(upp * 0.7, 0.03);
+  GP g = groundP(u_ground);
+  if ((u_mask & 1) != 0) c = mix(c, steps(c, wp, u_dens, aa, g), vis);
+  if ((u_mask & 16) != 0) c = mix(c, fissuresA(c, wp, u_dens, g), vis);
+  if ((u_mask & 8) != 0) c = mix(c, fracturesA(c, wp, u_dens, g), vis);
+  if ((u_mask & 4) != 0) c = mix(c, rutsA(c, wp, u_dens, aa, g), vis);
+  if ((u_mask & 2) != 0) c = mix(c, animals(c, wp, u_dens, aa, g), vis);
+  return c;
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
+  o = vec4(compose(u_off + px * u_upp), 1.0);
+}`;
+  const VERT = `#version 300 es
+in vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+
+  const state = { zoom: 300, dens: 1.0, centre: [6470, 6440], mask: 28 };
+  const views = [];
+
+  function viewOff(canvas) {
+    const u = 100 / state.zoom;
+    return [state.centre[0] - canvas.clientWidth * u / 2, state.centre[1] - canvas.clientHeight * u / 2];
+  }
+
+  const PAWN = '<svg viewBox="-10 -15 22 27" width="100%" height="100%">'
+    + '<ellipse cx="2" cy="7" rx="8" ry="4" fill="rgba(0,0,0,.35)"/>'
+    + '<rect x="-8" y="-5" width="16" height="13" rx="5" fill="#15130f"/>'
+    + '<rect x="-6.5" y="-3.5" width="13" height="10" rx="4" fill="#56687a"/>'
+    + '<rect x="-6" y="2" width="12" height="4" fill="rgba(0,0,0,.25)"/>'
+    + '<circle cx="0" cy="-8" r="6.5" fill="#15130f"/><circle cx="0" cy="-8" r="5" fill="#d2a986"/>'
+    + '<path d="M -5 -9 A 5 5 0 0 1 5 -9 Z" fill="#3a2a1c"/><rect x="-5" y="-10" width="10" height="2" fill="#3a2a1c"/></svg>';
+  const PAWN_AT = [6500, 6455];
+
+  function makeView(canvas) {
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+    if (!gl) { canvas.replaceWith(Object.assign(document.createElement('p'), { textContent: 'WebGL2 indisponible' })); return; }
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const u = n => gl.getUniformLocation(prog, n);
+    const pawn = document.createElement('div');
+    pawn.className = 'sp-pawn'; pawn.innerHTML = PAWN; canvas.parentElement.appendChild(pawn);
+    views.push({ canvas, gl, prog, buf, pawn, loc: gl.getAttribLocation(prog, 'p'), res: u('u_res'), off: u('u_off'),
+      upp: u('u_upp'), dens: u('u_dens'), ground: u('u_ground'), umask: u('u_mask'),
+      g: parseInt(canvas.dataset.ground, 10) });
+
+    let drag = null, moved = false;
+    canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; moved = false; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const uppCss = 100 / state.zoom;
+      state.centre[0] -= (e.clientX - drag[0]) * uppCss;
+      state.centre[1] -= (e.clientY - drag[1]) * uppCss;
+      if (Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]) > 0) moved = true;
+      drag = [e.clientX, e.clientY];
+      drawAll();
+    });
+    canvas.addEventListener('pointerup', () => { drag = null; });
+    canvas.addEventListener('click', e => { if (moved) e.stopPropagation(); });
+  }
+
+  function draw(vw) {
+    const { canvas, gl } = vw;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(vw.prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vw.buf);
+    gl.enableVertexAttribArray(vw.loc);
+    gl.vertexAttribPointer(vw.loc, 2, gl.FLOAT, false, 0, 0);
+    const off = viewOff(canvas);
+    gl.uniform2f(vw.res, w, h);
+    gl.uniform2f(vw.off, off[0], off[1]);
+    gl.uniform1f(vw.upp, 100 / state.zoom / dpr);
+    gl.uniform1f(vw.dens, state.dens);
+    gl.uniform1i(vw.ground, vw.g);
+    gl.uniform1i(vw.umask, state.mask);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const s = state.zoom / 100;
+    const sx = (PAWN_AT[0] - off[0]) * s, sy = (PAWN_AT[1] - off[1]) * s;
+    Object.assign(vw.pawn.style, { left: (sx - 10 * s) + 'px', top: (sy - 15 * s) + 'px', width: (22 * s) + 'px', height: (27 * s) + 'px' });
+  }
+
+  function drawAll() { views.forEach(draw); }
+
+  document.querySelectorAll('.sp-grid canvas').forEach(makeView);
+  document.getElementById('sp-dets').addEventListener('click', () => {
+    state.mask = 0;
+    document.querySelectorAll('#sp-dets .card.selected').forEach(c => { state.mask |= parseInt(c.dataset.bit, 10); });
+    drawAll();
+  });
+  const zoom = document.getElementById('sp-zoom'), zval = document.getElementById('sp-zoomval');
+  const dens = document.getElementById('sp-dens'), dval = document.getElementById('sp-densval');
+  function setZoom(z) { state.zoom = z; zoom.value = z; zval.textContent = z + ' %'; drawAll(); }
+  zoom.addEventListener('input', () => setZoom(parseInt(zoom.value, 10)));
+  dens.addEventListener('input', () => { state.dens = parseInt(dens.value, 10) / 100; dval.textContent = '× ' + state.dens.toFixed(1).replace('.', ','); drawAll(); });
+  document.querySelectorAll('.sp-controls button').forEach(b => b.addEventListener('click', () => setZoom(parseInt(b.dataset.z, 10))));
+  window.addEventListener('resize', drawAll);
+  requestAnimationFrame(drawAll);
+})();
+</script>

@@ -7,6 +7,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | **A. Le monde** | 0 · Socle (caméra, blocs, nouveau monde, sauvegarde) | [Le monde](../world/README.md) | **Fait (2026-12-04)** ¹ |
 | | 1 · Terrain et terraforming | [Le monde](../world/README.md) | **En vérification** |
 | | 1b · Calques et détails (petites herbes, fleurs, cailloux) | [Le monde](../world/README.md#calques-et-détails-palier-1b) | **En vérification** |
+| | 1c · Sols et détails enrichis (11 sols, 22 détails, traces qui s'adaptent au sol) | [Le monde](../world/README.md#sols-et-détails-enrichis-palier-1c) | **En conception** |
 | | 2 · Eau et chemins | [Le monde](../world/README.md) | **À construire** |
 | | 3 · Décor | [Le monde](../world/README.md) | **À construire** |
 | | Bâtiments | — | Reporté |

@@ -58,6 +58,8 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible sur
 
 ### Les sols
 
+*Au palier 1c, la liste des sols et leur aspect changent : voir [Sols et détails enrichis](#sols-et-détails-enrichis-palier-1c).*
+
 - **Types de sol de départ :** l'espace vierge (ardoise), herbe, terre, roche, sable, boue, neige.
   - Leur nombre n'est **pas limité**, et de nouveaux types pourront s'ajouter sans toucher au jeu.
   - Chaque type a son **grain** propre, dans l'esprit « texturé peint » validé sur maquette : nuances de prairie et touffes pour l'herbe, cailloux pour la terre, fissures pour la roche, grain fin pour le sable… Ce grain est calculé : aucun motif ne se répète en carreaux.
@@ -172,6 +174,84 @@ Le paysage se construit en **calques empilés**, comme dans un logiciel de dessi
 - la peinture reste fluide avec 20 calques superposés au même endroit, et l'affichage ne ralentit pas avec le nombre de calques ;
 - un monde sauvegardé puis rechargé garde ses calques et ses détails à l'identique ;
 - un monde du palier 1 s'ouvre sans changement visible.
+
+## Sols et détails enrichis (palier 1c)
+
+Chaque sol gagne un aspect propre, plus riche, et la liste des détails s'agrandit. **Tout détail peut se peindre sur n'importe quel sol.** Les traces au sol (pas, ornières, fissures…) **s'adaptent au sol** qui les reçoit : il n'existe pas de « pas dans la neige » ni de « pas dans la boue », seulement des pas, que chaque sol reçoit à sa façon.
+
+L'aspect de référence est celui validé sur maquette, sol par sol (copies dans `docs/maquettes/sols/`).
+
+### Les sols
+
+Les types de sol deviennent :
+
+| Sol | Aspect |
+|---|---|
+| **Herbe** | inchangée (prairie du palier 1b) |
+| **Terre battue** | terre tassée par le passage, zones plus foulées, grains et petits cailloux |
+| **Terre craquelée** | terre sèche découpée en plaques par des fentes, bords légèrement relevés |
+| **Roche** | grandes dalles aux joints qui s'estompent, arêtes éclairées, petits creux |
+| **Sable ridé** | rides parallèles qui ondulent, ombre derrière chaque ride, grandes ombres de dunes de loin |
+| **Sable fin** | clair et presque lisse, traînées dans le sens du vent, grains colorés, plages humides plus foncées |
+| **Boue retournée** | boue brassée : bourrelets et sillons emmêlés, creux sombres et mouillés |
+| **Boue argileuse** | gris-ocre, lisse, traînées glissantes ; elle s'éclaircit et se fend là où elle sèche |
+| **Neige poudreuse** | douces bosses aux ombres bleutées, cristaux qui scintillent |
+| **Neige soufflée** | vagues sculptées par le vent, ombre bleue derrière chaque crête |
+| **Neige tassée** | neige damée un peu grise, avec des plaques de verglas bleu-gris brillantes |
+
+- Les anciens types « Terre », « Sable », « Boue » et « Neige » d'un monde déjà peint deviennent respectivement Terre battue, Sable fin, Boue retournée et Neige poudreuse. Leur aspect change (c'est le but), leur place sur la carte non.
+- Les règles du palier 1 restent : 8 types au plus dans un même bloc, transitions fondues et irrégulières, aucun motif répété.
+
+### Le catalogue des détails
+
+| Famille | Détails |
+|---|---|
+| **Plantes** | petites herbes, fleurs, herbes sèches, herbes des dunes, mousse, racines, algues séchées |
+| **Objets posés** | cailloux, gravillons, galets polis, blocs de pierre, coquillages, bois flotté, feuilles mortes |
+| **Traces au sol** | pas, sabots, ornières de charrette, traces d'animaux, fractures, fissures |
+| **Eau et glace** | flaques, plaques de glace |
+
+- **Aspect :** celui des maquettes. Les détails restent fixes, s'estompent quand on dézoome, et se peignent comme au palier 1b (cochés sur le pinceau, force = quantité visée, répartition naturelle ou uniforme).
+- **Les plantes et les objets** gardent leurs couleurs sur tous les sols. Seule leur ombre prend la teinte du sol (bleutée sur la neige).
+- **Les feuilles mortes** se gorgent d'eau sur la boue : elles y paraissent plus sombres et collées. Il n'y a pas de détail « feuilles détrempées » à part.
+- **Les flaques** reflètent le ciel. **Les plaques de glace** sont des flaques gelées, lisses et fêlées, avec un bord de givre.
+- **Limite :** un même bloc peut contenir jusqu'à **8 sortes de détails** sur un même calque. Si le pinceau en demande une 9e, ce bloc est laissé tel quel et le jeu prévient une fois : « Ce bloc contient déjà 8 sortes de détails sur ce calque. Gommez-en une pour en peindre une nouvelle. » Si l'empilement des calques en montre plus de 8 au même bloc, les 8 plus présentes s'affichent et le jeu prévient une fois.
+- De nouveaux détails pourront s'ajouter sans toucher au jeu, tant qu'ils reprennent un dessin existant.
+
+### Les traces s'adaptent au sol
+
+Une trace est dessinée une seule fois ; c'est le sol qui la reçoit qui décide de son allure. Chaque sol dit :
+- **la profondeur** des creux ;
+- **la couleur de l'ombre** au fond (brun chaud sur la terre, bleu sur la neige…) ;
+- **la netteté des bords** (nets sur la neige et la terre, flous sur le sable qui s'effondre) ;
+- **le bourrelet** repoussé autour ;
+- **l'eau** : sur la boue, une partie des pas et des tronçons d'ornière se remplit d'eau qui reflète le ciel.
+
+| Sol | Ce qu'on voit |
+|---|---|
+| Terre | creux nets et peu profonds, ombre brun chaud, petit bourrelet |
+| Boue | creux profonds, gros bourrelet, eau au fond d'environ un creux sur deux |
+| Sable | creux doux aux bords flous |
+| Neige | creux profonds aux bords nets, ombre bleue d'un côté, paroi éclairée de l'autre |
+
+Le comportement des autres sols se règle de la même façon. Un sol ajouté plus tard n'a qu'à donner ces cinq réglages.
+
+### Les traces qui suivent le pinceau
+
+- **Les pas, les sabots et les ornières suivent le sens du trait :** on les dessine comme un chemin. Les ornières sont deux sillons continus au même écartement, les pas alternent gauche et droite à intervalle régulier, les sabots se suivent le long du trait.
+- La piste est **centrée sur le trait**. Un pinceau plus large que la piste laisse la place autour, un pinceau plus étroit la coupe.
+- La **quantité** dit combien le chemin est usé : plus de passages parallèles (ornières doublées, pistes de pas côte à côte).
+- **Au croisement de deux traits, le dernier peint l'emporte** : une seule paire d'ornières passe au carrefour. Pour un beau carrefour, on le peint à part ou sur un autre calque.
+- Les traces d'animaux, les fractures et les fissures ne suivent pas le trait : elles serpentent d'elles-mêmes dans la zone peinte.
+- Les routes tracées du palier 2 auront leurs propres ornières ; ce détail sert aux chemins peints à la main.
+
+**Le palier est atteint quand :**
+- chaque sol ressemble à sa maquette validée, sans couture entre blocs ni motif répété ;
+- chaque détail du catalogue se peint sur chaque sol, et les traces changent d'allure selon le sol comme sur la maquette des traces ;
+- un chemin peint au pinceau avec ornières, pas ou sabots garde des traces continues et dans le sens du trait, y compris à travers les frontières de blocs ;
+- la peinture reste aussi fluide qu'au palier 1b, et l'affichage ne ralentit pas avec le nombre de sortes de détails ;
+- un monde des paliers 1 et 1b s'ouvre avec ses sols convertis et ses détails intacts ;
+- un monde sauvegardé puis rechargé garde ses sols, ses détails et ses traces à l'identique.
 
 ## Eau et chemins (palier 2)
 
