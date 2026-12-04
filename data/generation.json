@@ -1,0 +1,9 @@
+{
+  "base": "herbe",
+  "band_texels": 16,
+  "layers": [
+    { "ground": "terre", "scale": 720.0, "threshold": 0.62, "fade": 0.08, "seed_offset": 11 },
+    { "ground": "roche", "scale": 440.0, "threshold": 0.74, "fade": 0.05, "seed_offset": 23 },
+    { "ground": "boue",  "scale": 240.0, "threshold": 0.80, "fade": 0.06, "seed_offset": 37 }
+  ]
+}
