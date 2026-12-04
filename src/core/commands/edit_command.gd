@@ -13,3 +13,8 @@ func revert() -> void:
 
 func label() -> String:
 	return ""
+
+
+## Bytes kept in memory by this command, counted against CommandHistory.MAX_MEMORY (ADR-0011).
+func memory_cost() -> int:
+	return 0

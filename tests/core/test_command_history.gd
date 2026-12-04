@@ -87,3 +87,64 @@ func test_tout_debloquer_sannule_dun_coup():
 	assert_false(h.can_undo())
 	assert_true(h.redo())
 	assert_eq(w.unlocked_coords().size(), 256)
+
+
+class FakeHeavyCommand extends EditCommand:
+	var cost := 0
+
+	func _init(p_cost: int) -> void:
+		cost = p_cost
+
+	func apply() -> void:
+		pass
+
+	func revert() -> void:
+		pass
+
+	func memory_cost() -> int:
+		return cost
+
+
+func test_plafond_memoire_retire_les_plus_anciennes():
+	var h := CommandHistory.new()
+	for i in 5:
+		h.execute(FakeHeavyCommand.new(CommandHistory.MAX_MEMORY / 2))
+	var n := 0
+	while h.undo():
+		n += 1
+	assert_eq(n, 2)
+
+
+func test_plafond_garde_au_moins_une_commande():
+	var h := CommandHistory.new()
+	h.execute(FakeHeavyCommand.new(CommandHistory.MAX_MEMORY * 2))
+	assert_true(h.can_undo())
+
+
+func test_push_applied_napplique_pas_et_vide_retablir():
+	var h := CommandHistory.new()
+	var applied := [0]
+	h.execute(FakeHeavyCommand.new(0))
+	h.undo()
+	assert_true(h.can_redo())
+	var n := [0]
+	h.changed.connect(func(): n[0] += 1)
+	var cmd := CountingCommand.new(applied)
+	h.push_applied(cmd)
+	assert_eq(applied[0], 0)
+	assert_false(h.can_redo())
+	assert_true(h.can_undo())
+	assert_eq(n[0], 1)
+
+
+class CountingCommand extends EditCommand:
+	var counter: Array
+
+	func _init(p_counter: Array) -> void:
+		counter = p_counter
+
+	func apply() -> void:
+		counter[0] += 1
+
+	func revert() -> void:
+		pass
