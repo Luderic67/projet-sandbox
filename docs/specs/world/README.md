@@ -11,7 +11,7 @@ Le joueur **crée et façonne un monde plat** :
 - il place et disperse du décor (arbres, buissons, rochers) ;
 - il sauvegarde son monde et le recharge.
 
-L'édition est **libre, comme de la peinture** : aucune grille n'est visible. Le monde est découpé en **blocs** qu'on débloque au fil de la partie. Dès cette phase, le rendu ressemble à la référence visuelle de la [vision](../vision/README.md#référence-visuelle), même si les assets restent provisoires.
+L'édition est **libre, comme de la peinture** : aucune grille n'est visible sur le terrain peint. Une fine grille de repère ne se montre que sur l'espace encore vierge, ou à la demande. Le monde est découpé en **blocs** qu'on débloque au fil de la partie. Dès cette phase, le rendu ressemble à la référence visuelle de la [vision](../vision/README.md#référence-visuelle), même si les assets restent provisoires.
 
 ## Hors périmètre de la phase A
 
@@ -25,7 +25,7 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible. Le
 
 ## Ce qui ferait échouer la phase A
 
-- **Une grille ou des carreaux perceptibles**, ou une couture visible entre deux blocs.
+- **Une grille ou des carreaux perceptibles sur le terrain peint**, ou une couture visible entre deux blocs. La grille de repère de l'espace vierge n'en fait pas partie.
 - **Un rendu enfantin** ou coloré façon « tycoon ».
 - **Une sauvegarde illisible** : les fichiers d'un monde doivent pouvoir s'ouvrir et se modifier hors du jeu.
 
@@ -56,25 +56,50 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible. Le
 
 ## Terrain et terraforming (palier 1)
 
-- **Types de sol de départ :** herbe, terre, roche, sable, boue, neige.
+### Les sols
+
+- **Types de sol de départ :** l'espace vierge (ardoise), herbe, terre, roche, sable, boue, neige.
   - Leur nombre n'est **pas limité**, et de nouveaux types pourront s'ajouter sans toucher au jeu.
-  - Une **même zone de taille moyenne** (environ un bloc) peut mêler jusqu'à 8 types différents. Si le joueur en peint un 9e, le jeu le prévient.
+  - Chaque type a son **grain** propre, dans l'esprit « texturé peint » validé sur maquette : nuances de prairie et touffes pour l'herbe, cailloux pour la terre, fissures pour la roche, grain fin pour le sable… Ce grain est calculé : aucun motif ne se répète en carreaux.
+  - Un **même bloc** peut mêler jusqu'à **8 types** réellement présents, espace vierge compris. Un type entièrement recouvert ne compte plus. Si un outil (pinceau, remplissage, adoucissement, génération) a besoin d'un 9e type dans un bloc, ce bloc est laissé tel quel et le jeu prévient une fois : « Ce bloc contient déjà 8 types de sol. Retirez-en un pour en peindre un nouveau. » Les autres blocs touchés par la même action sont modifiés normalement.
 - **Transitions entre sols :** elles sont **fondues et irrégulières**, jamais en ligne droite ni en carreaux.
-- **Pinceau de sol** :
-  - réglages : **taille**, **dureté** (bord net ou flou), **force** (de l'effleurement à la couverture totale) et **type de sol** ;
+- **La grille de repère :** elle reste visible sur l'espace vierge et **disparaît sous la peinture**. La touche **G** la réaffiche par-dessus tout le terrain, peint ou non, puis la masque à nouveau.
+
+### Les outils
+
+- **Pinceau de sol :**
+  - réglages : **type de sol**, **taille**, **dureté** (bord net ou flou) et **force** (de l'effleurement à la couverture totale) ;
+  - un cercle suit le curseur et montre la taille du pinceau ;
   - le résultat s'affiche pendant qu'on peint ;
-  - le pinceau traverse les frontières entre blocs sans qu'on les remarque.
-- **Remplissage** : il remplace le sol dominant d'une zone continue par un autre type. Un seuil règle ce qui compte comme « la même zone ».
-- **Adoucissement** : il lisse les transitions sous le pinceau.
-- **Génération de départ** : les blocs débloqués d'un monde neuf, et chaque bloc débloqué en mode « terrain généré », reçoivent une répartition naturelle des sols (prairies nuancées, plaques de terre, affleurements rocheux…). Le joueur la retouche ensuite à la main.
-- **Annuler et rétablir** : trait par trait, sur au moins 50 étapes.
+  - le pinceau traverse les frontières entre blocs sans qu'on les remarque, et ne peint rien sur les blocs verrouillés.
+- **Gomme :** c'est le pinceau avec l'espace vierge comme sol. On retrouve l'ardoise et sa grille.
+- **Remplissage :** un clic remplace le sol dominant d'une zone continue par le sol choisi. Un **seuil** règle ce qui compte comme « la même zone ». Les bords de la zone gardent leurs transitions douces. Un grand remplissage affiche une **barre de progression** et peut être **annulé** en cours de route ; on ne peut pas éditer pendant ce temps.
+- **Adoucissement :** il lisse les transitions sous le pinceau, avec les mêmes réglages de taille et de force.
+- **Générer un bloc :** un clic sur un bloc débloqué remplace tout son sol par un terrain généré.
+- **Annuler et rétablir** : trait par trait, sur au moins 50 étapes. Un remplissage ou une génération compte pour une étape.
+
+### Le terrain généré
+
+- **Un monde neuf démarre vierge** : les 4 × 4 blocs de départ sont en ardoise.
+- Le terrain généré apparaît à deux occasions :
+  - **au déblocage**, si l'outil « Débloquer » est réglé sur « Généré » plutôt que « Vierge » ;
+  - avec l'outil **« Générer un bloc »**, sur un bloc déjà débloqué.
+- Il donne une **répartition naturelle** des sols : prairie nuancée, plaques de terre, affleurements rocheux, quelques flaques de boue. Le joueur la retouche ensuite à la main.
+- **La même graine redonne le même terrain**, quel que soit l'ordre dans lequel on débloque les blocs.
+- **Raccord avec les voisins :** un bloc généré se raccorde en douceur à chacun de ses voisins.
+  - **Voisin vierge ou verrouillé :** le terrain **s'estompe vers l'ardoise** sur une courte bande le long de la frontière, sans bord droit.
+  - **Voisin généré, jamais retouché :** aucune bande. Les deux terrains se prolongent l'un dans l'autre comme s'ils avaient été générés d'un seul tenant. Générer un bloc à côté d'un bloc généré efface donc sa bande vers l'ardoise.
+  - **Voisin retouché à la main :** le terrain généré se fond vers ce que le joueur a peint. Le voisin, lui, n'est jamais modifié.
+  - Un bloc généré reste « intact » tant qu'aucun outil ne l'a modifié. Dès qu'on y peint, il est traité comme un bloc retouché à la main, et ses bandes restent telles quelles.
+- Le résultat final ne dépend que de la graine et de l'état des blocs, jamais de l'ordre dans lequel on les a générés.
 
 **Le palier est atteint quand :**
 - on peut peindre une prairie nuancée avec des plaques de terre et des transitions douces, comme sur la maquette v2 ;
-- aucune grille ni couture n'est visible, à aucun niveau de zoom ;
-- la peinture reste fluide ;
+- sur le terrain peint, aucune grille ni couture entre blocs n'est visible, à aucun niveau de zoom (la grille de repère ne revient qu'avec G) ;
+- la peinture reste fluide, même avec le plus gros pinceau ;
 - annuler et rétablir restaurent exactement l'état précédent ;
-- la même graine redonne le même terrain.
+- la même graine redonne le même terrain ;
+- un monde sauvegardé puis rechargé garde sa peinture à l'identique.
 
 ## Eau et chemins (palier 2)
 
