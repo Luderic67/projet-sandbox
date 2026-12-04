@@ -1,10 +1,14 @@
 class_name EditorUI
 extends Control
-## Palier 0 editing interface: menu, tools, status bar, dialogs. Delegates every change to WorldSession.
+## Editing interface: menu, tools and their settings, status bar, dialogs. Delegates every change to WorldSession.
 
-enum Tool { NAVIGATE, UNLOCK }
+enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE }
 
 const SAVED_MESSAGE_SECONDS := 3.0
+const NOTICE_SECONDS := 4.0
+const FILL_PROGRESS_DELAY := 0.3
+const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
+		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"]]
 
 var _session: WorldSession
 var _world_view: WorldView
@@ -13,6 +17,9 @@ var _tool := Tool.NAVIGATE
 
 var _title: Label
 var _status: Label
+var _new_btn: Button
+var _load_btn: Button
+var _save_btn: Button
 var _undo_btn: Button
 var _redo_btn: Button
 var _new_dialog: ConfirmationDialog
@@ -25,6 +32,22 @@ var _message_dialog: AcceptDialog
 var _pending_action: Callable
 var _status_message := ""
 var _status_message_until := 0.0
+var _tool_buttons: Array[Button] = []
+var _ground_ids := PackedStringArray()
+var _ground_list: OptionButton
+var _unlock_box: Control
+var _ground_box: Control
+var _size_box: Control
+var _threshold_box: Control
+var _size_slider: HSlider
+var _hardness_slider: HSlider
+var _strength_slider: HSlider
+var _threshold_slider: HSlider
+var _progress_panel: PanelContainer
+var _progress_bar: ProgressBar
+var _stroking := false
+var _filling := false
+var _fill_started := 0.0
 
 
 func setup(session: WorldSession, world_view: WorldView, camera: CameraController) -> void:
@@ -42,6 +65,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_session.history.changed.connect(_refresh)
 	_session.dirty_changed.connect(func(_d): _refresh())
 	_session.world_replaced.connect(func(_w): _refresh())
+	_session.notice.connect(func(text): _show_status(text, NOTICE_SECONDS))
 	_refresh()
 	if not _session.registry_errors.is_empty():
 		_show_message("Définitions des types de sol invalides :\n" + "\n".join(_session.registry_errors))
@@ -56,9 +80,12 @@ func _build_top_bar() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	bar.add_child(row)
-	row.add_child(_button("Nouveau", func(): _guard_unsaved(_open_new_dialog)))
-	row.add_child(_button("Charger", func(): _guard_unsaved(_open_load_dialog)))
-	row.add_child(_button("Sauvegarder", _save))
+	_new_btn = _button("Nouveau", func(): _guard_unsaved(_open_new_dialog))
+	_load_btn = _button("Charger", func(): _guard_unsaved(_open_load_dialog))
+	_save_btn = _button("Sauvegarder", _save)
+	row.add_child(_new_btn)
+	row.add_child(_load_btn)
+	row.add_child(_save_btn)
 	_undo_btn = _button("Annuler", func(): _session.undo())
 	_redo_btn = _button("Rétablir", func(): _session.redo())
 	row.add_child(_undo_btn)
@@ -85,7 +112,7 @@ func _build_tool_panel() -> void:
 	title.add_theme_color_override("font_color", EditorTheme.TITLE)
 	col.add_child(title)
 	var group := ButtonGroup.new()
-	for entry in [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"]]:
+	for entry in TOOL_LABELS:
 		var b := Button.new()
 		b.text = entry[1]
 		b.toggle_mode = true
@@ -95,10 +122,99 @@ func _build_tool_panel() -> void:
 		var tool_id: int = entry[0]
 		b.pressed.connect(func(): _set_tool(tool_id))
 		col.add_child(b)
+		_tool_buttons.append(b)
+	col.add_child(HSeparator.new())
+	_build_settings(col)
+	col.add_child(HSeparator.new())
 	var edge := CheckBox.new()
 	edge.text = "Déplacement par les bords"
 	edge.toggled.connect(func(on): _camera.edge_pan_enabled = on)
 	col.add_child(edge)
+	_update_settings_visibility()
+
+
+## Tool settings, shown according to the selected tool.
+func _build_settings(col: VBoxContainer) -> void:
+	# Unlock: blank or generated.
+	var unlock := HBoxContainer.new()
+	var unlock_group := ButtonGroup.new()
+	for entry in [[WorldSession.UnlockMode.VIERGE, "Vierge"], [WorldSession.UnlockMode.GENERE, "Généré"]]:
+		var b := Button.new()
+		b.text = entry[1]
+		b.toggle_mode = true
+		b.button_group = unlock_group
+		b.button_pressed = entry[0] == _session.unlock_mode
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var mode: int = entry[0]
+		b.pressed.connect(func(): _session.unlock_mode = mode)
+		unlock.add_child(b)
+	_unlock_box = unlock
+	col.add_child(unlock)
+	# Ground type, sorted by priority, without the blank play space.
+	var ground := VBoxContainer.new()
+	ground.add_child(_label("Sol"))
+	_ground_list = OptionButton.new()
+	for id in _session.registry.ids():
+		if id == GroundTypeRegistry.DEFAULT_GROUND_ID:
+			continue
+		_ground_ids.append(id)
+		_ground_list.add_icon_item(_swatch(_session.registry.color_of(id)), _session.registry.get_def(id).display_name)
+	ground.add_child(_ground_list)
+	_ground_box = ground
+	col.add_child(ground)
+	# Brush.
+	var brush := VBoxContainer.new()
+	_size_slider = _slider_row(brush, "Taille", GroundBrush.MIN_DIAMETER, GroundBrush.MAX_DIAMETER, 96.0, "")
+	_hardness_slider = _slider_row(brush, "Dureté", 0.0, 100.0, 30.0, " %")
+	_strength_slider = _slider_row(brush, "Force", 5.0, 100.0, 45.0, " %")
+	_size_box = brush
+	col.add_child(brush)
+	# Fill.
+	var fill := VBoxContainer.new()
+	_threshold_slider = _slider_row(fill, "Seuil", 5.0, 95.0, 50.0, " %")
+	_threshold_box = fill
+	col.add_child(fill)
+
+
+func _slider_row(parent: Control, text: String, min_v: float, max_v: float, value: float, suffix: String) -> HSlider:
+	var head := HBoxContainer.new()
+	var name_label := _label(text)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_label)
+	var value_label := _label("")
+	value_label.add_theme_color_override("font_color", EditorTheme.MUTED)
+	head.add_child(value_label)
+	parent.add_child(head)
+	var slider := HSlider.new()
+	slider.min_value = min_v
+	slider.max_value = max_v
+	slider.step = 1.0
+	slider.value = value
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.value_changed.connect(func(v): value_label.text = "%d%s" % [int(v), suffix])
+	value_label.text = "%d%s" % [int(value), suffix]
+	parent.add_child(slider)
+	return slider
+
+
+static func _swatch(color: Color) -> ImageTexture:
+	var img := Image.create_empty(14, 14, false, Image.FORMAT_RGBA8)
+	img.fill(color)
+	return ImageTexture.create_from_image(img)
+
+
+func _update_settings_visibility() -> void:
+	_unlock_box.visible = _tool == Tool.UNLOCK
+	_ground_box.visible = _tool == Tool.PAINT or _tool == Tool.FILL
+	_size_box.visible = _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH
+	_threshold_box.visible = _tool == Tool.FILL
+
+
+func _tool_names() -> Array:
+	var out := []
+	for b in _tool_buttons:
+		out.append(b.text)
+	return out
 
 
 func _build_status_bar() -> void:
@@ -150,6 +266,25 @@ func _build_dialogs() -> void:
 	_message_dialog.title = "Information"
 	add_child(_message_dialog)
 
+	_progress_panel = PanelContainer.new()
+	_progress_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_progress_panel.custom_minimum_size = Vector2(320, 0)
+	_progress_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_progress_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	box.add_child(_label("Remplissage en cours…"))
+	_progress_bar = ProgressBar.new()
+	_progress_bar.max_value = 1.0
+	_progress_bar.step = 0.001
+	box.add_child(_progress_bar)
+	var cancel := _button("Annuler", _cancel_fill)
+	cancel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	box.add_child(cancel)
+	_progress_panel.add_child(box)
+	_progress_panel.visible = false
+	add_child(_progress_panel)
+
 
 # --- Actions ------------------------------------------------------------------
 
@@ -200,6 +335,8 @@ func _load_selected() -> void:
 
 
 func _save() -> void:
+	if _session.is_busy():
+		return
 	var err := _session.save()
 	if err == OK:
 		_status_message = "Monde sauvegardé"
@@ -211,6 +348,64 @@ func _save() -> void:
 func _set_tool(t: int) -> void:
 	_tool = t
 	_world_view.set_hover_chunk(Vector2i.ZERO, false)
+	_world_view.set_brush_cursor(Vector2.ZERO, 0.0, false)
+	if _tool_buttons.size() > t:
+		_tool_buttons[t].set_pressed_no_signal(true)
+	_update_settings_visibility()
+
+
+## G key: reference grid over all the terrain, or only on blank play space.
+func _toggle_grid() -> void:
+	_world_view.set_grid_everywhere(not _world_view.grid_everywhere)
+
+
+func _show_status(text: String, seconds: float) -> void:
+	_status_message = text
+	_status_message_until = Time.get_ticks_msec() / 1000.0 + seconds
+
+
+func _selected_ground() -> String:
+	var i := _ground_list.selected
+	return _ground_ids[i] if i >= 0 and i < _ground_ids.size() else _ground_ids[0]
+
+
+func _begin_stroke(pos: Vector2) -> void:
+	var mode := GroundBrush.Mode.SMOOTH if _tool == Tool.SMOOTH else GroundBrush.Mode.PAINT
+	var id := ""
+	if _tool == Tool.PAINT:
+		id = _selected_ground()
+	elif _tool == Tool.ERASE:
+		id = GroundTypeRegistry.DEFAULT_GROUND_ID
+	_session.begin_stroke(mode, id, _size_slider.value, _hardness_slider.value / 100.0, _strength_slider.value / 100.0)
+	if _session.is_busy():
+		_stroking = true
+		_session.stroke_to(pos)
+		_refresh()
+
+
+func _end_stroke() -> void:
+	_stroking = false
+	_session.end_stroke()
+	_refresh()
+
+
+func _start_fill(pos: Vector2) -> void:
+	_session.start_fill(pos, _selected_ground(), _threshold_slider.value / 100.0)
+	if _session.is_busy():
+		_filling = true
+		_fill_started = Time.get_ticks_msec() / 1000.0
+		_refresh()
+
+
+func _cancel_fill() -> void:
+	_session.cancel_fill()
+	_end_fill()
+
+
+func _end_fill() -> void:
+	_filling = false
+	_progress_panel.visible = false
+	_refresh()
 
 
 func _show_message(text: String) -> void:
@@ -220,11 +415,33 @@ func _show_message(text: String) -> void:
 
 # --- Input & refresh ----------------------------------------------------------
 
+## While a stroke is in progress, mouse moves and the release are followed even over the panels.
+func _input(event: InputEvent) -> void:
+	if not _stroking:
+		return
+	if event is InputEventMouseMotion:
+		_session.stroke_to(_world_view.get_global_mouse_position())
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_session.stroke_to(_world_view.get_global_mouse_position())
+		_end_stroke()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _tool == Tool.UNLOCK:
-			_session.unlock_at(_world_view.get_global_mouse_position())
-			get_viewport().set_input_as_handled()
+		if _session.is_busy():
+			return
+		var pos := _world_view.get_global_mouse_position()
+		match _tool:
+			Tool.UNLOCK: _session.unlock_at(pos)
+			Tool.PAINT, Tool.ERASE, Tool.SMOOTH: _begin_stroke(pos)
+			Tool.FILL: _start_fill(pos)
+			Tool.GENERATE: _session.generate_at(pos)
+			_: return
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_G \
+			and not (event as InputEventKey).ctrl_pressed and not get_viewport().gui_get_focus_owner() is LineEdit:
+		_toggle_grid()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var k := event as InputEventKey
 		if k.ctrl_pressed:
@@ -250,7 +467,17 @@ func _process(_delta: float) -> void:
 	var c := WorldData.chunk_coord_at(mouse)
 	if _tool == Tool.UNLOCK:
 		_world_view.set_hover_chunk(c, true)
+	var brush_tool := _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH
+	_world_view.set_brush_cursor(mouse, _size_slider.value, brush_tool)
 	var now := Time.get_ticks_msec() / 1000.0
+	if _stroking:
+		_session.process_stroke()
+	if _filling:
+		if _session.process_fill():
+			_end_fill()
+		else:
+			_progress_panel.visible = now - _fill_started >= FILL_PROGRESS_DELAY
+			_progress_bar.value = _session.fill_progress()
 	var text := "x : %d   y : %d · bloc (%d, %d) · zoom %d %% · %d i/s" % [
 		int(mouse.x), int(mouse.y), c.x, c.y, roundi(_camera.zoom.x * 100.0), Engine.get_frames_per_second()]
 	if now < _status_message_until:
@@ -260,8 +487,12 @@ func _process(_delta: float) -> void:
 
 func _refresh() -> void:
 	_title.text = _session.world.world_name + (" •" if _session.is_dirty else "")
-	_undo_btn.disabled = not _session.history.can_undo()
-	_redo_btn.disabled = not _session.history.can_redo()
+	var busy := _session.is_busy()
+	_new_btn.disabled = busy
+	_load_btn.disabled = busy
+	_save_btn.disabled = busy
+	_undo_btn.disabled = busy or not _session.history.can_undo()
+	_redo_btn.disabled = busy or not _session.history.can_redo()
 
 
 func _button(text: String, on_pressed: Callable) -> Button:

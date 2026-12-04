@@ -50,3 +50,53 @@ func test_vue_rafraichit_le_bloc_peint_et_ses_voisins():
 	assert_eq(v.material.get_shader_parameter("vierge_slot"), 0)
 	view.set_grid_everywhere(true)
 	assert_true(v.material.get_shader_parameter("grid_everywhere"))
+
+
+func test_le_remplissage_desactive_la_sauvegarde():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	var ui := _make_ui(s)
+	s.start_fill(Vector2(6600, 6600), "terre", 0.5)
+	ui._refresh()
+	assert_true(ui._save_btn.disabled)
+	assert_true(ui._undo_btn.disabled)
+	s.cancel_fill()
+	ui._refresh()
+	assert_false(ui._save_btn.disabled)
+
+
+func test_g_bascule_la_grille():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	var ui := _make_ui(s)
+	ui._toggle_grid()
+	assert_true(ui._world_view.grid_everywhere)
+	ui._toggle_grid()
+	assert_false(ui._world_view.grid_everywhere)
+
+
+func test_outils_et_reglages():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	var ui := _make_ui(s)
+	assert_eq(ui._tool_names(), ["Navigation", "Débloquer un bloc", "Pinceau", "Gomme", "Remplissage", "Adoucir", "Générer un bloc"])
+	assert_eq(ui._ground_ids, PackedStringArray(["herbe", "terre", "roche", "sable", "boue", "neige"]))
+	assert_eq(ui._size_slider.value, 96.0)
+	assert_eq(ui._hardness_slider.value, 30.0)
+	assert_eq(ui._strength_slider.value, 45.0)
+	assert_eq(ui._threshold_slider.value, 50.0)
+	ui._set_tool(EditorUI.Tool.FILL)
+	assert_true(ui._threshold_box.visible)
+	assert_false(ui._size_box.visible)
+	ui._set_tool(EditorUI.Tool.PAINT)
+	assert_true(ui._size_box.visible and ui._ground_box.visible)
+	assert_false(ui._threshold_box.visible)
+
+
+func test_notice_saffiche_dans_la_barre_detat():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1")
+	var ui := _make_ui(s)
+	s.notice.emit("Bonjour")
+	ui._process(0.0)
+	assert_true(ui._status.text.begins_with("Bonjour"))

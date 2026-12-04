@@ -79,14 +79,15 @@ vec3 shade(int slot, vec2 wp, float B, float F, float S, float detail) {
 	if (m == 0) { // prairie: shades and tufts
 		float tuft = smoothstep(0.58, 0.75, S);
 		k = 0.78 + B * 0.38 * nu + 0.19 * (1.0 - nu) + (F - 0.5) * 0.22 * gr
-			+ tuft * 0.07 * co * de - spot(wp, 5.0, 11.0, 0.05 * de) * 0.14 * co;
+			+ tuft * 0.05 * co * de - spot(wp, 5.0, 11.0, 0.05 * de) * 0.14 * co;
 		base = vec3(base.r * (0.95 + B * 0.1), base.g, base.b * (1.05 - B * 0.2));
 	} else if (m == 1) { // cailloux: light and dark pebbles
 		k = 0.80 + B * 0.25 * nu + 0.125 * (1.0 - nu) + (F - 0.5) * 0.30 * gr
 			- spot(wp, 6.0, 21.0, 0.18 * de) * 0.20 * co + spot(wp, 5.0, 29.0, 0.12 * de) * 0.15 * co;
 	} else if (m == 2) { // fissures: thin dark lines along the noise contours
-		float w = 0.035 * de * max(fwidth(F) * 40.0, 1.0);
-		float crack = 1.0 - smoothstep(0.0, w, abs(F - 0.5));
+		float Fc = fbm(wp / 30.0, 63.0, 3);
+		float w = 0.012 * de + fwidth(Fc);
+		float crack = 1.0 - smoothstep(0.0, w, abs(Fc - 0.5));
 		k = 0.82 + B * 0.22 * nu + 0.11 * (1.0 - nu) + (S - 0.5) * 0.20 * gr - crack * 0.26 * co
 			+ spot(wp, 7.0, 41.0, 0.08 * de) * 0.15 * co;
 	} else if (m == 3) { // grain: fine regular grain
