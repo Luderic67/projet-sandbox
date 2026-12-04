@@ -16,6 +16,9 @@ var _before: Dictionary = {} # Vector2i -> {"bytes", "palette", "genere_intact"}
 var _dirty_frame: Dictionary = {} # Vector2i -> true
 var _dirty_rect: Dictionary = {} # Vector2i -> Rect2i (cumulated)
 var _palette_full_sent := false
+var _generator: TerrainGenerator
+var _generated: Dictionary = {} # Vector2i -> true: written by write_generated or a band refresh (stays intact)
+var _state_changed: Dictionary = {} # Vector2i -> true
 
 
 func _init(world: WorldData, p_label: String) -> void:
@@ -55,6 +58,40 @@ func mark_dirty(c: Vector2i, texel_rect: Rect2i) -> void:
 	_dirty_rect[c] = _dirty_rect[c].merge(texel_rect) if _dirty_rect.has(c) else texel_rect
 
 
+## Lets finish() refresh the seam bands of intact generated neighbours (ADR-0008).
+func set_generator(g: TerrainGenerator) -> void:
+	_generator = g
+
+
+## The state of c changed (unlocked, locked, generated): its intact neighbours refresh their bands at finish().
+func note_state_changed(c: Vector2i) -> void:
+	_state_changed[c] = true
+
+
+## Replaces the chunk's ground with the generated terrain and its seam bands; the chunk becomes intact.
+func write_generated(c: Vector2i) -> void:
+	if _generator == null:
+		push_error("GroundCanvas.write_generated sans générateur")
+		return
+	_write_banded(c)
+	note_state_changed(c)
+
+
+func _write_banded(c: Vector2i) -> void:
+	var b := bytes_for(c)
+	if b.is_empty():
+		return
+	var res := _generator.banded_bytes(_world, c)
+	b[0] = res["bytes"][0]
+	b[1] = res["bytes"][1]
+	var chunk := _world.get_chunk(c)
+	chunk.palette = res["palette"]
+	chunk.genere_intact = true
+	_generated[c] = true
+	mark_dirty(c, _full_rect())
+	flush()
+
+
 ## Pushes this frame's changes to the chunks.
 func flush() -> void:
 	for c in _dirty_frame:
@@ -66,6 +103,12 @@ func flush() -> void:
 ## Ends the operation: returns an already applied command, or null when nothing changed.
 func finish() -> GroundEditCommand:
 	flush()
+	# Tool writes end the "intact" status; generation and band refreshes do not.
+	for c in touched:
+		if _dirty_rect.has(c) and not _generated.has(c):
+			_world.get_chunk(c).genere_intact = false
+			_state_changed[c] = true
+	_refresh_intact_neighbors()
 	var before: Array[ChunkSnapshot] = []
 	var after: Array[ChunkSnapshot] = []
 	for c in touched:
@@ -87,6 +130,22 @@ func finish() -> GroundEditCommand:
 	if after.is_empty():
 		return null
 	return GroundEditCommand.new(_world, _label, before, after)
+
+
+func _refresh_intact_neighbors() -> void:
+	if _generator == null:
+		return
+	var todo: Array[Vector2i] = []
+	for c in _state_changed:
+		for nc in _world.neighbors4(c):
+			var chunk := _world.get_chunk(nc)
+			if chunk == null or not chunk.genere_intact or _generated.has(nc) or todo.has(nc):
+				continue
+			if _dirty_rect.has(nc):
+				continue # written by a tool in this operation
+			todo.append(nc)
+	for nc in todo:
+		_write_banded(nc)
 
 
 ## Cancels the operation: every touched chunk gets back its exact previous state.
