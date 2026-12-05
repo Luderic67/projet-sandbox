@@ -16,7 +16,8 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Grande échelle (milliers d'aventuriers, temps accéléré) | — | Plus tard |
 | | Monstres | — | Plus tard |
 | **C. Les règles** | Stats personnalisées | — | Plus tard |
-| | Races | — | Plus tard |
+| | Races · apparence (éditeur de races, personnages, groupes) ³ | [Les races](../races/README.md) | **En conception** |
+| | Races · règles (stats et bonus raciaux) | — | Plus tard |
 | | Combat au tour par tour | — | Plus tard |
 | | Éditeur de sorts et labo de combat | — | Plus tard |
 | | Classes | — | Plus tard |
@@ -37,3 +38,5 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 ¹ Au déblocage, l'outil propose « Vierge » ou « Généré ».
 
 ² Le décor passe avant l'eau et les chemins (décidé le 2026-12-05). Les règles du décor liées à l'eau et aux routes arriveront avec le palier 2.
+
+³ L'apparence des races passe avant la phase B (décidé le 2026-12-05) : les aventuriers seront des individus de ces races.

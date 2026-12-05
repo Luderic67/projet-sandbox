@@ -10,3 +10,4 @@ Les specs décrivent **uniquement le fonctionnel** : ce que le joueur voit, fait
 | [Vision](vision/README.md) | Intention, piliers, direction artistique, questions ouvertes | Validé dans le brainstorming |
 | [Feuille de route](roadmap/README.md) | Phases et paliers | Phase A en cours de conception |
 | [Le monde](world/README.md) | Phase A : blocs, caméra, sauvegarde, terrain, calques et détails, eau et chemins, décor | Palier 0 fait |
+| [Les races](races/README.md) | Aspect des personnages, éditeur de races, groupes, mannequins | En conception |

@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Éditeur de races</title>
+<style>
+  body { margin: 0; background: #121110; color: #d9d2c0; font: 13px/1.4 "Segoe UI", sans-serif; }
+  .top { height: 40px; background: #1c1a17; border-bottom: 1px solid #3a352e; display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+  .top .tab { padding: 5px 12px; border: 1px solid #3a352e; border-radius: 6px; color: #8f8775; }
+  .top .tab.on { color: #f0e6cc; border-color: #c8a86a; }
+  .note { margin-left: auto; color: #8f8775; font-size: 12px; }
+  .main { display: grid; grid-template-columns: 210px 1fr 380px; height: calc(100vh - 41px); min-height: 760px; }
+  .panel { background: #1c1a17; border-right: 1px solid #3a352e; padding: 10px; overflow: auto; }
+  .panel.right { border-right: 0; border-left: 1px solid #3a352e; }
+  h3 { color: #f0e6cc; margin: 4px 0 8px; font-size: 14px; }
+  h4 { color: #c8a86a; margin: 12px 0 6px; font-size: 13px; display: flex; justify-content: space-between; }
+  .race { padding: 6px 8px; border: 1px solid #3a352e; border-radius: 6px; margin-bottom: 6px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+  .race.on { border-color: #c8a86a; background: #24211d; }
+  .race canvas { width: 28px; height: 36px; }
+  .btn { display: inline-block; padding: 5px 10px; border: 1px solid #3a352e; border-radius: 6px; background: #24211d; cursor: pointer; margin: 2px 2px 2px 0; user-select: none; }
+  .btn.on { border-color: #c8a86a; color: #f0e6cc; }
+  .center { position: relative; background: #3d4a2c; overflow: hidden; }
+  .center canvas { display: block; }
+  .bar { position: absolute; left: 12px; right: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .row label { width: 120px; }
+  .row input[type=range] { flex: 1; accent-color: #c8a86a; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { padding: 3px 8px; border: 1px solid #3a352e; border-radius: 12px; cursor: pointer; font-size: 12px; color: #8f8775; user-select: none; }
+  .chip.on { border-color: #c8a86a; color: #f0e6cc; background: #2a2620; }
+  .sw { display: inline-block; width: 18px; height: 18px; border-radius: 4px; border: 1px solid #3a352e; margin-right: 3px; vertical-align: middle; }
+  .muted { color: #8f8775; font-size: 12px; }
+</style></head><body>
+<div class="top">
+  <span class="tab">Carte</span><span class="tab on">Races</span>
+  <span class="note">Maquette interactive : coche ou décoche des variantes à droite, la foule se retire au hasard.</span>
+</div>
+<div class="main">
+  <div class="panel">
+    <h3>Races du monde</h3>
+    <div id="races"></div>
+    <div style="margin-top:8px"><span class="btn">+ Race</span><span class="btn">Dupliquer</span><span class="btn">Supprimer</span></div>
+    <p class="muted" style="margin-top:14px">Un nouveau monde part de quatre races d'exemple, qu'on garde, modifie ou supprime.</p>
+  </div>
+  <div class="center" id="center">
+    <canvas id="stage"></canvas>
+    <div class="bar" style="top:12px">
+      <b style="color:#f0e6cc">Direction</b>
+      <span class="btn on" data-dir="face">Face</span><span class="btn" data-dir="profil">Profil</span><span class="btn" data-dir="dos">Dos</span>
+      <b style="color:#f0e6cc;margin-left:14px">Animation</b>
+      <span class="btn on" data-anim="idle">Repos</span><span class="btn" data-anim="marche">Marche</span><span class="btn" data-anim="course">Course</span><span class="btn" data-anim="action">Interaction</span>
+    </div>
+    <div class="bar" style="bottom:12px">
+      <span class="btn" id="reroll">🎲 Retirer la foule</span>
+      <b style="color:#f0e6cc;margin-left:8px">Vue</b><span class="btn on" data-view="seuls">Individus</span><span class="btn" data-view="groupes">Groupes</span>
+      <span class="muted" id="legend">En haut : un individu à 600 %. En bas : une foule de 12 à 200 %, puis 60 individus à 100 % (taille réelle sur la carte).</span>
+    </div>
+  </div>
+  <div class="panel right" id="settings"></div>
+</div>
+<script>
+(function () {
+  const OUT = '#2b2220', BLUSH = '#d9a0a0';
+  let SKIN = '#f3dcc4', CLOTH = '#7a8a6a', HAIR = '#6a4a32', HORN = '#e8dcc0';
+  function shade(hex, k) { const n = parseInt(hex.slice(1), 16);
+    return `rgb(${Math.round(((n >> 16) & 255) * k)},${Math.round(((n >> 8) & 255) * k)},${Math.round((n & 255) * k)})`; }
+  const HR = 6.1, HY = -16.2;
+  function fillStroke(g, fill) { g.fillStyle = fill; g.fill(); g.stroke(); }
+  const P = {
+    wings: {
+      'aucune': () => {},
+      'plumes': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 3, -9); g.quadraticCurveTo(s * 13, -16, s * 12, -6); g.quadraticCurveTo(s * 9, -7, s * 8, -4); g.quadraticCurveTo(s * 6, -6, s * 3, -5); g.closePath(); fillStroke(g, '#efe8dc'); } },
+      'chauve-souris': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 3, -10); g.lineTo(s * 12, -15); g.lineTo(s * 11, -7); g.lineTo(s * 8.5, -8.5); g.lineTo(s * 7, -5); g.lineTo(s * 3, -6); g.closePath(); fillStroke(g, '#5a4a5a'); } },
+      'fée': g => { g.globalAlpha = 0.7; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 7, -12, 4.2, 2.4, s * -0.6, 0, 7); fillStroke(g, '#cfe6f0'); g.beginPath(); g.ellipse(s * 6, -6.5, 2.8, 1.7, s * 0.5, 0, 7); fillStroke(g, '#cfe6f0'); } g.globalAlpha = 1; },
+      'dragonnet': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 3, -9); g.lineTo(s * 8, -13); g.lineTo(s * 7.5, -9); g.lineTo(s * 9, -7.5); g.lineTo(s * 3.5, -6); g.closePath(); fillStroke(g, '#8a5a3a'); } },
+    },
+    tail: {
+      'aucune': () => {},
+      'pompon': g => { g.beginPath(); g.arc(5.6, -5.5, 2.2, 0, 7); fillStroke(g, '#f2eee6'); },
+      'chat': g => { g.lineWidth = 2.6; g.strokeStyle = OUT; g.beginPath(); g.moveTo(4, -5); g.quadraticCurveTo(10, -5, 8.5, -11); g.stroke(); g.lineWidth = 1.4; g.strokeStyle = '#8a7a6a'; g.stroke(); g.lineWidth = 1; g.strokeStyle = OUT; },
+      'renard': g => { g.beginPath(); g.moveTo(4, -6); g.quadraticCurveTo(12, -4, 11, -12); g.quadraticCurveTo(8, -9, 4, -8.5); g.closePath(); fillStroke(g, '#c8743a'); g.beginPath(); g.arc(10.6, -11, 1.4, 0, 7); g.fillStyle = '#f2eee6'; g.fill(); },
+      'lézard': g => { g.beginPath(); g.moveTo(4, -7); g.quadraticCurveTo(9, -3, 12, -1.5); g.quadraticCurveTo(8, -2.5, 4, -4); g.closePath(); fillStroke(g, '#6a8a4a'); },
+      'diable': g => { g.beginPath(); g.moveTo(4, -5); g.quadraticCurveTo(10, -3, 9, -9); g.stroke(); g.beginPath(); g.moveTo(9, -9); g.lineTo(7.6, -10.4); g.lineTo(10.4, -11); g.closePath(); fillStroke(g, '#8a2a2a'); },
+    },
+    ears: {
+      'rondes': g => { for (const s of [-1, 1]) { g.beginPath(); g.arc(s * (HR - 0.3), HY + 0.6, 1.7, 0, 7); fillStroke(g, SKIN); } },
+      'elfe': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * (HR - 1.2), HY - 0.5); g.lineTo(s * (HR + 6), HY - 4.6); g.lineTo(s * (HR - 0.6), HY + 2); g.closePath(); fillStroke(g, SKIN); } },
+      'pointues courtes': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * (HR - 1.2), HY - 0.5); g.lineTo(s * (HR + 3), HY - 3); g.lineTo(s * (HR - 0.6), HY + 2); g.closePath(); fillStroke(g, SKIN); } },
+      'lapin': g => { for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 2.6, HY - HR - 3.6, 1.8, 5, s * 0.15, 0, 7); fillStroke(g, SKIN); g.beginPath(); g.ellipse(s * 2.6, HY - HR - 3.2, 0.8, 3.4, s * 0.15, 0, 7); g.fillStyle = BLUSH; g.fill(); } },
+      'chat': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 1.5, HY - HR + 0.6); g.lineTo(s * 4.6, HY - HR - 3.2); g.lineTo(s * 5.6, HY - HR + 2.6); g.closePath(); fillStroke(g, SKIN); } },
+      'ours': g => { for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 4.3, HY - HR + 1.4, 2.2, 0, 7); fillStroke(g, SKIN); g.beginPath(); g.arc(s * 4.3, HY - HR + 1.4, 1, 0, 7); g.fillStyle = BLUSH; g.fill(); } },
+      'nageoires': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * (HR - 0.8), HY - 2); g.quadraticCurveTo(s * (HR + 4), HY - 3, s * (HR + 3.6), HY + 2.4); g.quadraticCurveTo(s * (HR + 1.5), HY + 1, s * (HR - 0.8), HY + 2); g.closePath(); fillStroke(g, '#8ab0b8'); } },
+    },
+    motifs: {
+      'aucun': () => {},
+      'rousseur': g => { g.fillStyle = '#b8805a'; for (const [x, y] of [[-3.4, 2.6], [-2.6, 3.4], [-4, 3.6], [3.4, 2.6], [2.6, 3.4], [4, 3.6]]) { g.beginPath(); g.arc(x, HY + y, 0.35, 0, 7); g.fill(); } },
+      'taches': g => { g.fillStyle = shade(SKIN, 0.72); g.beginPath(); g.ellipse(-2.6, HY - 2.6, 1.8, 1.3, 0.4, 0, 7); g.ellipse(3, HY - 3.4, 1.2, 0.9, 0, 0, 7); g.ellipse(4.2, HY + 0.4, 0.9, 0.7, 0, 0, 7); g.fill(); },
+      'rayures': g => { g.strokeStyle = '#6a4a32'; g.lineWidth = 0.8; for (const x of [-1.6, 0, 1.6]) { g.beginPath(); g.moveTo(x, HY - HR + 0.6); g.lineTo(x * 0.8, HY - 2.6); g.stroke(); } for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 5.6, HY); g.lineTo(s * 4, HY + 0.6); g.stroke(); } g.strokeStyle = OUT; g.lineWidth = 1; },
+      'écailles': g => { g.strokeStyle = shade('#8aa070', 0.7); g.lineWidth = 0.5; for (let i = 0; i < 7; i++) { const x = -3 + (i % 4) * 2 + (i > 3 ? 1 : 0), y = HY - 3.6 + (i > 3 ? 1.4 : 0); g.beginPath(); g.arc(x, y, 0.9, 0.2, Math.PI - 0.2); g.stroke(); } g.strokeStyle = OUT; g.lineWidth = 1; },
+      'peinture': g => { g.fillStyle = '#5a7ab0'; for (const s of [-1, 1]) { g.fillRect(s * 3.2 - 0.9, HY + 2.4, 1.8, 0.6); g.fillRect(s * 3.2 - 0.9, HY + 3.4, 1.8, 0.6); } },
+      'cicatrice': g => { g.strokeStyle = '#8a4a3a'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(1.2, HY - 2.4); g.lineTo(3.8, HY + 0.6); g.moveTo(1.8, HY - 0.6); g.lineTo(3, HY - 1.2); g.stroke(); g.strokeStyle = OUT; g.lineWidth = 1; },
+    },
+    eyes: {
+      'points': g => { g.fillStyle = OUT; g.beginPath(); g.ellipse(-2.5, HY + 1.7, 0.7, 1.1, 0, 0, 7); g.ellipse(2.5, HY + 1.7, 0.7, 1.1, 0, 0, 7); g.fill(); },
+      'reflet': g => { for (const s of [-1, 1]) { g.fillStyle = OUT; g.beginPath(); g.arc(s * 2.5, HY + 1.6, 1.3, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 2.5 - 0.45, HY + 1.15, 0.45, 0, 7); g.fill(); } },
+      'mi-clos': g => { g.lineWidth = 0.8; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 2.5 - 1.2, HY + 1.6); g.quadraticCurveTo(s * 2.5, HY + 2.5, s * 2.5 + 1.2, HY + 1.6); g.stroke(); } g.lineWidth = 1; },
+      'heureux': g => { g.lineWidth = 0.8; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 2.5 - 1.1, HY + 2.2); g.quadraticCurveTo(s * 2.5, HY + 0.6, s * 2.5 + 1.1, HY + 2.2); g.stroke(); } g.lineWidth = 1; },
+      'grands (couleur)': g => { for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 2.5, HY + 1.6, 1.6, 0, 7); g.lineWidth = 0.6; fillStroke(g, '#5a8ab0'); g.fillStyle = OUT; g.beginPath(); g.arc(s * 2.5, HY + 1.8, 0.8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 2.5 - 0.6, HY + 1.0, 0.45, 0, 7); g.fill(); } g.lineWidth = 1; },
+      'fentes': g => { for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 2.5, HY + 1.6, 1.3, 1.0, 0, 0, 7); g.lineWidth = 0.6; fillStroke(g, '#d8b040'); g.fillStyle = OUT; g.beginPath(); g.ellipse(s * 2.5, HY + 1.6, 0.3, 0.9, 0, 0, 7); g.fill(); } g.lineWidth = 1; },
+      'lueur': g => { for (const s of [-1, 1]) { g.fillStyle = 'rgba(160,230,255,0.35)'; g.beginPath(); g.arc(s * 2.5, HY + 1.6, 1.8, 0, 7); g.fill(); g.fillStyle = '#c8f4ff'; g.beginPath(); g.ellipse(s * 2.5, HY + 1.6, 0.9, 0.7, 0, 0, 7); g.fill(); } },
+    },
+    nose: {
+      'aucun': () => {},
+      'point': g => { g.fillStyle = shade(SKIN, 0.7); g.beginPath(); g.arc(0, HY + 3, 0.5, 0, 7); g.fill(); },
+      'truffe': g => { g.beginPath(); g.moveTo(-1, HY + 2.6); g.lineTo(1, HY + 2.6); g.lineTo(0, HY + 3.6); g.closePath(); g.fillStyle = OUT; g.fill(); },
+      'museau': g => { g.beginPath(); g.ellipse(0, HY + 3.6, 2.4, 1.6, 0, 0, 7); g.lineWidth = 0.6; fillStroke(g, '#f6ece0'); g.fillStyle = OUT; g.beginPath(); g.ellipse(0, HY + 2.9, 0.8, 0.5, 0, 0, 7); g.fill(); g.lineWidth = 1; },
+      'groin': g => { g.beginPath(); g.ellipse(0, HY + 3.4, 1.7, 1.1, 0, 0, 7); g.lineWidth = 0.6; fillStroke(g, '#e0a8a0'); g.fillStyle = shade('#e0a8a0', 0.6); g.beginPath(); g.arc(-0.6, HY + 3.4, 0.3, 0, 7); g.arc(0.6, HY + 3.4, 0.3, 0, 7); g.fill(); g.lineWidth = 1; },
+      'long nez': g => { g.beginPath(); g.ellipse(0.4, HY + 3.2, 0.9, 1.8, -0.3, 0, 7); g.lineWidth = 0.6; fillStroke(g, shade(SKIN, 0.9)); g.lineWidth = 1; },
+    },
+    mouth: {
+      'rien': () => {},
+      'sourire': g => { g.lineWidth = 0.6; g.beginPath(); g.moveTo(-1, HY + 4); g.quadraticCurveTo(0, HY + 4.8, 1, HY + 4); g.stroke(); g.lineWidth = 1; },
+      'défenses': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 1.6, HY + 4.4); g.lineTo(s * 2.2, HY + 2.4); g.lineTo(s * 0.9, HY + 4.6); g.closePath(); g.lineWidth = 0.5; fillStroke(g, '#f0ead0'); } g.lineWidth = 1; },
+      'crocs': g => { g.lineWidth = 0.5; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 0.4, HY + 4); g.lineTo(s * 1.4, HY + 4); g.lineTo(s * 0.9, HY + 5.2); g.closePath(); fillStroke(g, '#fff'); } g.lineWidth = 1; },
+      'bec': g => { g.beginPath(); g.moveTo(-1.8, HY + 2.8); g.lineTo(1.8, HY + 2.8); g.lineTo(0, HY + 5); g.closePath(); g.lineWidth = 0.6; fillStroke(g, '#e0a040'); g.lineWidth = 1; },
+      'moustaches de chat': g => { g.lineWidth = 0.4; for (const s of [-1, 1]) for (const d of [-0.5, 0.5]) { g.beginPath(); g.moveTo(s * 1.6, HY + 3.4); g.lineTo(s * 5.6, HY + 3.4 + d * 2); g.stroke(); } g.lineWidth = 1; },
+    },
+    beard: {
+      'aucune': () => {},
+      'courte': g => { g.beginPath(); g.arc(0, HY, HR, 0.35, Math.PI - 0.35); g.quadraticCurveTo(0, HY + 2.6, HR * Math.cos(0.35), HY + HR * Math.sin(0.35)); g.closePath(); fillStroke(g, HAIR); },
+      'longue': g => { g.beginPath(); g.moveTo(-4.4, HY + 3.2); g.quadraticCurveTo(-3, HY + 9.5, 0, HY + 10.5); g.quadraticCurveTo(3, HY + 9.5, 4.4, HY + 3.2); g.quadraticCurveTo(0, HY + 5, -4.4, HY + 3.2); g.closePath(); fillStroke(g, '#c8c0b0'); },
+      'moustache': g => { g.beginPath(); g.moveTo(0, HY + 3.4); g.quadraticCurveTo(-2.6, HY + 2.6, -3.2, HY + 4.4); g.quadraticCurveTo(-1.4, HY + 4, 0, HY + 4.2); g.quadraticCurveTo(1.4, HY + 4, 3.2, HY + 4.4); g.quadraticCurveTo(2.6, HY + 2.6, 0, HY + 3.4); g.lineWidth = 0.6; fillStroke(g, HAIR); g.lineWidth = 1; },
+      'favoris': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * (HR - 0.4), HY - 1); g.lineTo(s * (HR - 0.2), HY + 2.6); g.lineTo(s * (HR - 2.4), HY + 3.6); g.lineTo(s * (HR - 1.8), HY - 0.6); g.closePath(); g.lineWidth = 0.6; fillStroke(g, HAIR); } g.lineWidth = 1; },
+    },
+    hair: {
+      'aucune': () => {},
+      'courte': g => { g.beginPath(); g.arc(0, HY, HR, Math.PI * 1.02, Math.PI * 1.98); g.closePath(); fillStroke(g, HAIR); },
+      'mèche': g => { g.beginPath(); g.arc(0, HY, HR, Math.PI, Math.PI * 1.95); g.quadraticCurveTo(-1, HY - 1, -HR + 0.4, HY + 1.5); g.closePath(); fillStroke(g, HAIR); },
+      'chignon': g => { g.beginPath(); g.arc(0, HY - HR - 0.8, 2.4, 0, 7); fillStroke(g, HAIR); g.beginPath(); g.arc(0, HY, HR, Math.PI * 1.05, Math.PI * 1.95); g.closePath(); fillStroke(g, HAIR); },
+      'longue': g => { g.beginPath(); g.moveTo(-HR - 0.3, HY + 4.5); g.arc(0, HY, HR + 0.3, Math.PI * 0.95, Math.PI * 2.05); g.lineTo(HR + 0.3, HY + 4.5); g.lineTo(HR - 1.4, HY - 1.4); g.quadraticCurveTo(0, HY - 4, -HR + 1.4, HY - 1.4); g.closePath(); fillStroke(g, HAIR); },
+      'couettes': g => { for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * (HR + 1.4), HY + 1, 1.8, 2.8, s * -0.3, 0, 7); fillStroke(g, HAIR); } g.beginPath(); g.arc(0, HY, HR, Math.PI * 1.02, Math.PI * 1.98); g.closePath(); fillStroke(g, HAIR); },
+      'hérissée': g => { g.beginPath(); g.moveTo(-HR, HY - 0.5); for (let i = 0; i <= 6; i++) { const a = Math.PI * (1 + i / 6); g.lineTo(Math.cos(a) * (HR + (i % 2 ? 2.6 : 0.2)), HY + Math.sin(a) * (HR + (i % 2 ? 2.6 : 0.2))); } g.closePath(); fillStroke(g, HAIR); },
+      'crête': g => { g.beginPath(); g.moveTo(-1.6, HY - HR + 0.8); g.lineTo(0, HY - HR - 3.6); g.lineTo(1.6, HY - HR + 0.8); g.closePath(); fillStroke(g, HAIR); },
+    },
+    horns: {
+      'aucune': () => {},
+      'bosses': g => { for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 2.6, HY - HR + 0.6, 1.2, Math.PI, 0); g.closePath(); fillStroke(g, HORN); } },
+      'droites': g => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 1.6, HY - HR + 1.2); g.lineTo(s * 3.2, HY - HR - 4); g.lineTo(s * 3.8, HY - HR + 1.6); g.closePath(); fillStroke(g, HORN); } },
+      'bélier': g => { for (const s of [-1, 1]) { g.beginPath(); g.arc(s * (HR - 0.2), HY - 1.6, 2.4, 0, 7); fillStroke(g, '#b8a890'); g.beginPath(); g.arc(s * (HR - 0.2), HY - 1.6, 1.1, 0, 7); g.stroke(); } },
+      'licorne': g => { g.beginPath(); g.moveTo(-1, HY - HR + 1); g.lineTo(0, HY - HR - 5); g.lineTo(1, HY - HR + 1); g.closePath(); fillStroke(g, '#f0e0a0'); },
+      'bois de cerf': g => { g.strokeStyle = '#6a4a32'; g.lineWidth = 1; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 2.4, HY - HR + 1); g.lineTo(s * 4.4, HY - HR - 4); g.moveTo(s * 3.4, HY - HR - 1.6); g.lineTo(s * 6, HY - HR - 2.4); g.moveTo(s * 4.4, HY - HR - 4); g.lineTo(s * 3.2, HY - HR - 6); g.moveTo(s * 4.4, HY - HR - 4); g.lineTo(s * 6.4, HY - HR - 5.4); g.stroke(); } g.strokeStyle = OUT; },
+    },
+  };
+
+  const PARTS = [['eyes', 'Yeux'], ['ears', 'Oreilles'], ['hair', 'Coiffure'], ['horns', 'Cornes'], ['tail', 'Queue'],
+    ['mouth', 'Bouche'], ['nose', 'Nez / museau'], ['beard', 'Pilosité'], ['motifs', 'Motifs de peau'], ['wings', 'Ailes']];
+  const races = [
+    { name: 'Humains', height: 1.0, bodyW: 1.0, head: 1.0, spread: 0.08,
+      skins: ['#f3dcc4', '#e2b893', '#b9835e', '#8a5a3e'], cloths: ['#7a8a6a', '#8a6a5a', '#5a6a8a', '#8a7a5a'], hairs: ['#4a3426', '#1f1a18', '#c9a55a', '#9a4a2a'],
+      allow: { eyes: ['points', 'reflet', 'mi-clos'], ears: ['rondes'], hair: ['courte', 'mèche', 'chignon', 'longue', 'couettes'], horns: ['aucune'], tail: ['aucune'],
+        mouth: ['rien', 'sourire'], nose: ['aucun', 'point'], beard: ['aucune', 'courte', 'moustache'], motifs: ['aucun', 'rousseur', 'cicatrice'], wings: ['aucune'] } },
+    { name: 'Elfes sylvains', height: 1.12, bodyW: 0.86, head: 0.94, spread: 0.05,
+      skins: ['#eef1de', '#dde8cc', '#cfd9b6'], cloths: ['#5f7a4a', '#4a6a5a', '#7a8a5a'], hairs: ['#e0d8b0', '#a8c070', '#6a7a4a', '#c8c8c0'],
+      allow: { eyes: ['grands (couleur)', 'reflet'], ears: ['elfe'], hair: ['longue', 'mèche', 'chignon'], horns: ['aucune'], tail: ['aucune'],
+        mouth: ['rien', 'sourire'], nose: ['aucun'], beard: ['aucune'], motifs: ['aucun', 'peinture'], wings: ['aucune'] } },
+    { name: 'Orcs', height: 1.06, bodyW: 1.22, head: 0.92, spread: 0.1,
+      skins: ['#8a9a5a', '#7a8a4a', '#9aa868', '#6f7d48'], cloths: ['#6a5a4a', '#5a4a3a', '#7a6a5a'], hairs: ['#1f1a18', '#3a2a20'],
+      allow: { eyes: ['points', 'fentes'], ears: ['pointues courtes'], hair: ['crête', 'aucune', 'hérissée'], horns: ['aucune', 'bosses'], tail: ['aucune'],
+        mouth: ['défenses'], nose: ['groin', 'point'], beard: ['aucune', 'courte'], motifs: ['aucun', 'cicatrice', 'peinture'], wings: ['aucune'] } },
+    { name: 'Lapinins', height: 0.86, bodyW: 0.95, head: 1.06, spread: 0.06,
+      skins: ['#efe6d8', '#c8b8a0', '#8a7a6a', '#f2f0ea'], cloths: ['#8a6a7a', '#6a7a8a', '#8a8a6a'], hairs: ['#efe6d8', '#8a7a6a'],
+      allow: { eyes: ['reflet', 'grands (couleur)', 'points'], ears: ['lapin'], hair: ['aucune', 'mèche'], horns: ['aucune'], tail: ['pompon'],
+        mouth: ['sourire', 'rien'], nose: ['truffe'], beard: ['aucune'], motifs: ['aucun', 'taches'], wings: ['aucune'] } },
+  ];
+  let current = 0, dir = 'face', anim = 'idle', seed = 3;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  function individual(r) {
+    const ind = { skin: pick(r.skins), cloth: pick(r.cloths), hairColor: pick(r.hairs), size: 1 + (rnd() * 2 - 1) * r.spread, phase: rnd() * 10,
+      dir: pick(['face', 'face', 'profil', 'profil-g', 'dos']) };
+    for (const [k] of PARTS) ind[k] = pick(r.allow[k]);
+    return ind;
+  }
+
+  // One figure, feet at (x, y). dir: face | profil | profil-g | dos.
+  function figure(g, x, y, s, r, ind, d, a, t) {
+    SKIN = ind.skin; CLOTH = ind.cloth; HAIR = ind.hairColor;
+    const tt = t + ind.phase;
+    let bob = 0, lift = [0, 0], arm = [0, 0], jump = 0, lean = 0;
+    if (a === 'idle') bob = Math.sin(tt * 2.4) * 0.35;
+    if (a === 'marche' || a === 'course') { const k = a === 'course' ? 13 : 8, amp = a === 'course' ? 1.6 : 1.0;
+      const p = Math.sin(tt * k); lift = [Math.max(0, p) * amp, Math.max(0, -p) * amp]; bob = -Math.abs(p) * (a === 'course' ? 0.9 : 0.5); arm = [p * 0.6, -p * 0.6]; lean = a === 'course' ? 0.12 : 0; }
+    if (a === 'action') { const u = (tt % 1.4) / 1.4, k = Math.max(0, Math.sin(u * Math.PI * 2)); lean = k * 0.22; bob = -k * 0.8; }
+    g.save(); g.translate(x, y);
+    // shadow on the ground, not lifted
+    g.fillStyle = 'rgba(10,14,8,0.35)'; g.beginPath(); g.ellipse(s, 0, 7 * s * r.bodyW * (1 - jump / 20), 2.4 * s, 0, 0, 7); g.fill();
+    const sc = s * r.height * ind.size;
+    g.scale(sc, sc); g.translate(0, -jump + bob);
+    const prof = d === 'profil' || d === 'profil-g';
+    if (d === 'profil-g') g.scale(-1, 1);
+    g.lineJoin = 'round'; g.lineWidth = 1; g.strokeStyle = OUT;
+    const bw = (prof ? 7.4 : 9.2) * r.bodyW;
+    const back = d === 'dos';
+    const behind = () => { if (!back) { P.wings[ind.wings](g); if (prof) { g.save(); g.scale(-1, 1); P.tail[ind.tail](g); g.restore(); } else P.tail[ind.tail](g); } };
+    const front = () => { if (back) { P.wings[ind.wings](g); g.save(); g.translate(-9.5, 0); P.tail[ind.tail](g); g.restore(); } };
+    behind();
+    // legs
+    g.fillStyle = shade(CLOTH, 0.6);
+    const lx = prof ? [-2.2, -0.4] : [-bw / 2 + 1.2, bw / 2 - 4.2];
+    for (let i = 0; i < 2; i++) { g.beginPath(); g.roundRect(lx[i], -3.4 - lift[i], 3, 3.4, 1); g.fill(); g.stroke(); }
+    g.rotate(lean);
+    g.beginPath(); g.roundRect(-bw / 2, -10.4, bw, 7.2, 2.6); fillStroke(g, CLOTH);
+    if (!back) { g.fillStyle = shade(CLOTH, 0.82); g.beginPath(); g.roundRect(bw / 2 - 2.8, -9.8, 2.2, 5.8, 1.4); g.fill(); }
+    // head (scaled around its centre)
+    g.save(); g.translate(0, HY); g.scale(r.head, r.head); g.translate(0, -HY);
+    if (prof) { g.save(); g.translate(-1.6, 0); g.scale(0.5, 1); P.ears[ind.ears](g); g.restore(); } else P.ears[ind.ears](g);
+    g.beginPath(); g.arc(0, HY, HR, 0, 7); fillStroke(g, SKIN);
+    g.fillStyle = shade(SKIN, 0.85); g.beginPath(); g.arc(0, HY, HR - 0.6, -0.2, 1.5); g.arc(0.6, HY + 0.3, HR - 1.9, 1.5, -0.2, true); g.fill();
+    if (back) {
+      if (ind.hair !== 'aucune' && ind.hair) { g.beginPath(); g.arc(0, HY, HR, Math.PI * 0.85, Math.PI * 2.15); g.closePath(); fillStroke(g, HAIR);
+        if (ind.hair === 'longue') { g.beginPath(); g.roundRect(-HR, HY, HR * 2, 5, 2); fillStroke(g, HAIR); }
+        if (ind.hair === 'chignon' || ind.hair === 'couettes' || ind.hair === 'crête') P.hair[ind.hair](g); }
+      P.horns[ind.horns](g);
+    } else {
+      g.save();
+      if (prof) { g.translate(2.4, HY); g.scale(0.55, 1); g.translate(0, -HY); }
+      P.motifs[ind.motifs](g);
+      g.fillStyle = BLUSH; g.globalAlpha = 0.7; g.beginPath(); g.ellipse(-3.6, HY + 3.4, 1.1, 0.55, 0, 0, 7); g.ellipse(3.6, HY + 3.4, 1.1, 0.55, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+      P.eyes[ind.eyes](g); P.nose[ind.nose](g); P.beard[ind.beard](g); P.mouth[ind.mouth](g);
+      g.restore();
+      if (prof) { g.save(); g.translate(-0.8, 0); P.hair[ind.hair](g); g.restore(); } else P.hair[ind.hair](g);
+      P.horns[ind.horns](g);
+    }
+    g.restore();
+    front();
+    g.restore();
+  }
+
+  // --- UI ---------------------------------------------------------------------------------------------
+  const listEl = document.getElementById('races'), setEl = document.getElementById('settings');
+  let hero = null, crowd = [], masses = [], view = 'seuls';
+  // Group formations, in units, for 1, 2 or 3 members. Forward is +y (face), -y (dos), +x (profil).
+  const FORM = { 1: [[0, 0]], 2: [[-6, -1.5], [6, 1.5]], 3: [[0, 5], [-8, -3], [8, -3]] };
+  function formation(n, d) {
+    return FORM[n].map(([a, b]) => d === 'dos' ? [a, -b] : d === 'profil' ? [b * 1.3, a * 0.55] : d === 'profil-g' ? [-b * 1.3, a * 0.55] : [a, b]);
+  }
+  // One group: shared ring under the feet (2+ members), members drawn back to front.
+  function group(g, x, y, s, r, members, d, a, t) {
+    const off = formation(members.length, d);
+    if (members.length > 1) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const [ox, oy] of off) { x0 = Math.min(x0, ox); x1 = Math.max(x1, ox); y0 = Math.min(y0, oy); y1 = Math.max(y1, oy); }
+      g.save(); g.fillStyle = 'rgba(240,228,190,0.10)'; g.strokeStyle = 'rgba(240,228,190,0.55)'; g.lineWidth = Math.max(1, 0.7 * s);
+      g.beginPath(); g.ellipse(x + (x0 + x1) / 2 * s, y + (y0 + y1) / 2 * s, ((x1 - x0) / 2 + 9) * s, ((y1 - y0) / 2 + 4) * s, 0, 0, 7); g.fill(); g.stroke(); g.restore();
+    }
+    off.map((o, i) => [o, members[i]]).sort((p, q) => p[0][1] - q[0][1])
+      .forEach(([[ox, oy], ind]) => figure(g, x + ox * s, y + oy * s, s, r, ind, d, a, t));
+  }
+  let groups = [], bands = [];
+  function roll() { const r = races[current]; hero = individual(r); crowd = Array.from({ length: 12 }, () => individual(r)); masses = Array.from({ length: 60 }, () => individual(r));
+    groups = [1, 2, 3].map(n => Array.from({ length: n }, () => individual(r)));
+    bands = []; let left = 60; while (left > 0) { const n = Math.min(left, 1 + Math.floor(rnd() * 3)); bands.push({ m: Array.from({ length: n }, () => individual(r)), x: rnd(), y: rnd(), v: 14 + rnd() * 10 }); left -= n; } }
+  function drawList() {
+    listEl.innerHTML = '';
+    races.forEach((r, i) => {
+      const d = document.createElement('div'); d.className = 'race' + (i === current ? ' on' : '');
+      const c = document.createElement('canvas'); c.width = 56; c.height = 72; d.appendChild(c);
+      const sp = document.createElement('span'); sp.textContent = r.name; d.appendChild(sp);
+      d.onclick = () => { current = i; roll(); drawList(); drawSettings(); };
+      listEl.appendChild(d);
+      const s0 = seed; seed = 99 + i; figure(c.getContext('2d'), 28, 66, 2, r, individual(r), 'face', 'idle', 0); seed = s0;
+    });
+  }
+  function swatches(arr) { return arr.map(c => `<span class="sw" style="background:${c}"></span>`).join('') + '<span class="sw" style="text-align:center;line-height:16px;color:#8f8775">+</span>'; }
+  function drawSettings() {
+    const r = races[current];
+    let h = `<h3>${r.name}</h3>
+      <h4>Corps</h4>
+      <div class="row"><label>Taille</label><input type="range" min="70" max="140" value="${Math.round(r.height * 100)}" data-k="height"><span>${Math.round(r.height * 100)} %</span></div>
+      <div class="row"><label>Carrure</label><input type="range" min="70" max="140" value="${Math.round(r.bodyW * 100)}" data-k="bodyW"><span>${Math.round(r.bodyW * 100)} %</span></div>
+      <div class="row"><label>Tête</label><input type="range" min="80" max="125" value="${Math.round(r.head * 100)}" data-k="head"><span>${Math.round(r.head * 100)} %</span></div>
+      <div class="row"><label>Écart de taille</label><input type="range" min="0" max="20" value="${Math.round(r.spread * 100)}" data-k="spread"><span>± ${Math.round(r.spread * 100)} %</span></div>
+      <h4>Couleurs</h4>
+      <div class="row"><label>Peaux</label><div>${swatches(r.skins)}</div></div>
+      <div class="row"><label>Cheveux / poils</label><div>${swatches(r.hairs)}</div></div>
+      <div class="row"><label>Tenues</label><div>${swatches(r.cloths)}</div></div>`;
+    for (const [k, label] of PARTS) {
+      h += `<h4>${label}<span class="muted">${r.allow[k].length} / ${Object.keys(P[k]).length}</span></h4><div class="chips">`;
+      for (const v of Object.keys(P[k])) h += `<span class="chip${r.allow[k].includes(v) ? ' on' : ''}" data-part="${k}" data-v="${v}">${v}</span>`;
+      h += '</div>';
+    }
+    setEl.innerHTML = h;
+    setEl.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+      const a = r.allow[c.dataset.part], v = c.dataset.v;
+      if (a.includes(v)) { if (a.length > 1) a.splice(a.indexOf(v), 1); } else a.push(v);
+      roll(); drawSettings(); drawList();
+    });
+    setEl.querySelectorAll('input[type=range]').forEach(inp => inp.oninput = () => {
+      r[inp.dataset.k] = inp.value / 100; inp.nextElementSibling.textContent = (inp.dataset.k === 'spread' ? '± ' : '') + inp.value + ' %'; roll();
+    });
+  }
+  document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { dir = b.dataset.dir; document.querySelectorAll('[data-dir]').forEach(x => x.classList.toggle('on', x === b)); });
+  document.querySelectorAll('[data-anim]').forEach(b => b.onclick = () => { anim = b.dataset.anim; document.querySelectorAll('[data-anim]').forEach(x => x.classList.toggle('on', x === b)); });
+  document.getElementById('reroll').onclick = () => roll();
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x === b));
+    document.getElementById('legend').textContent = view === 'groupes'
+      ? 'En haut : seul, à deux, à trois, à 400 %. En bas : les mêmes 60 individus, en groupes de 1 à 3 qui se déplacent ensemble, à 100 %.'
+      : 'En haut : un individu à 600 %. En bas : une foule de 12 à 200 %, puis 60 individus à 100 % (taille réelle sur la carte).'; });
+
+  const stage = document.getElementById('stage'), center = document.getElementById('center');
+  function fit() { stage.width = center.clientWidth; stage.height = center.clientHeight; }
+  window.addEventListener('resize', fit); fit();
+  let gseed = 17; const grnd = () => (gseed = (gseed * 16807) % 2147483647) / 2147483647;
+  const blobs = Array.from({ length: 500 }, () => [grnd(), grnd(), 2 + grnd() * 16, `rgba(${40 + grnd() * 60},${60 + grnd() * 50},${25 + grnd() * 30},0.16)`]);
+  function frame(ms) {
+    const t = ms / 1000, g = stage.getContext('2d'), W = stage.width, H = stage.height, r = races[current];
+    g.fillStyle = '#5f7040'; g.fillRect(0, 0, W, H);
+    for (const [bx, by, br, bc] of blobs) { g.fillStyle = bc; g.beginPath(); g.arc(bx * W, by * H, br, 0, 7); g.fill(); }
+    if (view === 'groupes') {
+      const gs = Math.min(4, W / 150); groups.forEach((m, i) => group(g, W * (1 + 2 * i) / 6, H * 0.5, gs, r, m, dir, anim, t));
+      g.fillStyle = '#f0ead8'; g.font = '13px sans-serif'; g.textAlign = 'center';
+      ['Seul', 'À deux', 'À trois'].forEach((l, i) => g.fillText(l, W * (1 + 2 * i) / 6, H * 0.5 + 11 * gs)); g.textAlign = 'start';
+      const top = H * 0.68, h = H * 0.26;
+      bands.slice().sort((p, q) => p.y - q.y).forEach(b => {
+        const span = W + 80, x = ((b.x * span + t * b.v) % span) - 40;
+        group(g, x, top + b.y * h, 1, r, b.m, 'profil', 'marche', t);
+      });
+    } else {
+      figure(g, W / 2, H * 0.47, 6, r, hero, dir, anim, t);
+      crowd.forEach((ind, i) => figure(g, W / 2 - 330 + i * 60, H * 0.68, 2, r, ind, dir, anim, t));
+      masses.forEach((ind, i) => figure(g, 40 + (i % 30) * ((W - 80) / 29), H * 0.8 + Math.floor(i / 30) * 30 + (i % 2) * 6, 1, r, ind, ind.dir, anim === 'idle' ? 'marche' : anim, t));
+    }
+    requestAnimationFrame(frame);
+  }
+  roll(); drawList(); drawSettings(); requestAnimationFrame(frame);
+})();
+</script>
+</body></html>

@@ -39,7 +39,7 @@ Ici :
 ## Direction artistique
 
 - **Le monde** : 2D peinte, vue de dessus. La palette est terreuse et désaturée, avec des textures de sol, des contours fins, des ombres douces et un léger vignettage. Le ton est adulte et sobre, dans l'esprit de la lisibilité de RimWorld, **sans copier son style graphique**.
-- **Les personnages** : silhouettes en vue de dessus de trois quarts (corps et tête), aux couleurs de vêtements sourdes, avec une ombre portée.
+- **Les personnages** : des **chibis au dessin lisse et sans bras** (jambes, torse et grosse tête ronde), aux couleurs de vêtements sourdes, avec un contour fin et une ombre douce. Le style est décidé le 2026-12-05, avec l'éditeur de races (voir [Les races](../races/README.md)). Il remplace les silhouettes de trois quarts des premières maquettes. Les couleurs restent sobres, pour ne pas retomber dans le rendu « tycoon » rejeté.
 - **Les icônes d'objets** : **pixel art en 16 px**.
 - **Les bâtiments** : le traitement reste à décider en jeu, au moment de leur palier (voir [questions ouvertes](#questions-ouvertes)).
 - **Le rendu rejeté** : coloré, arrondi, façon « tycoon ». C'était la première série de maquettes, jugée trop enfantine.
