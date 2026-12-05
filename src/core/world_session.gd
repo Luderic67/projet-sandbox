@@ -9,6 +9,8 @@ signal dirty_changed(is_dirty: bool)
 signal notice(text: String)
 ## The layer the tools write to changed (-1: none).
 signal active_layer_changed(id: int)
+## The selected decor elements changed (ADR-0015 §2).
+signal selection_changed
 
 enum UnlockMode { VIERGE, GENERE }
 enum Template { EXEMPLE, VIERGE }
@@ -37,6 +39,8 @@ var generation_rules: GenerationRules
 var generator: TerrainGenerator
 ## The layer the tools write to, -1 when there is none.
 var active_layer_id := -1
+## Ids of the selected decor elements, always on the active layer (ADR-0015 §2). Read only.
+var selection := PackedInt32Array()
 
 var _worlds_root: String
 var _brush: GroundBrush
@@ -47,6 +51,8 @@ var _active_index_hint := 0
 var _picker := DecorPicker.new(randi())
 var _decor_brush: DecorBrush
 var _decor_eraser: DecorEraser
+## Copies of the selected elements when a move began; empty outside a move.
+var _move_before: Array[DecorItem] = []
 
 
 func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
@@ -62,7 +68,7 @@ func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 
 ## True while a stroke or a fill is in progress: other edits, undo and save are refused.
 func is_busy() -> bool:
-	return _brush != null or _fill != null or _decor_brush != null
+	return _brush != null or _fill != null or _decor_brush != null or not _move_before.is_empty()
 
 
 
@@ -113,6 +119,7 @@ func undo() -> bool:
 		return false
 	var done := history.undo()
 	if done:
+		clear_selection()
 		_set_dirty(true)
 	return done
 
@@ -122,6 +129,7 @@ func redo() -> bool:
 		return false
 	var done := history.redo()
 	if done:
+		clear_selection()
 		_set_dirty(true)
 	return done
 
@@ -140,6 +148,7 @@ func set_active_layer(id: int) -> void:
 	active_layer_id = id
 	if id >= 0:
 		_active_index_hint = world.layer_index(id)
+	clear_selection()
 	active_layer_changed.emit(id)
 
 
@@ -171,8 +180,11 @@ func _edit_target(parts: Array[EditCommand]) -> LayerData:
 
 
 func _on_layers_changed() -> void:
-	if world.layer_by_id(active_layer_id) != null:
+	var active := world.layer_by_id(active_layer_id)
+	if active != null:
 		_active_index_hint = world.layer_index(active_layer_id)
+		if not world.layer_visible(active) or world.layer_locked(active):
+			clear_selection()
 		return
 	if world.layers.is_empty():
 		set_active_layer(-1)
@@ -696,6 +708,170 @@ func end_decor_stroke() -> void:
 	var cmd := _decor_brush.finish()
 	_decor_brush = null
 	_push_with_pending(cmd)
+
+
+# --- Decor selection (ADR-0015 §2): every action that returns true is one undo step --------------------
+
+## Click: the front element under pos (the lowest foot whose circle holds pos). toggle (Shift) adds it or takes it
+## out; otherwise it replaces the selection (an empty click empties it). Nothing on a hidden or locked layer.
+func select_at(pos: Vector2, toggle: bool) -> void:
+	var layer := _selectable_layer()
+	if layer == null:
+		return
+	var id := layer.decor.pick(pos, decor_registry)
+	var sel := selection.duplicate() if toggle else PackedInt32Array()
+	if id >= 0:
+		var at := sel.find(id)
+		if toggle and at >= 0:
+			sel.remove_at(at)
+		else:
+			sel.append(id)
+	_set_selection(sel)
+
+
+## Rectangle: the elements whose foot is inside r (any orientation), added to the selection when add is true.
+func select_rect(r: Rect2, add: bool) -> void:
+	var layer := _selectable_layer()
+	if layer == null:
+		return
+	var sel := selection.duplicate() if add else PackedInt32Array()
+	for it in layer.decor.in_rect(r.abs()):
+		if not sel.has(it.id):
+			sel.append(it.id)
+	_set_selection(sel)
+
+
+func clear_selection() -> void:
+	_set_selection(PackedInt32Array())
+
+
+## Starts moving the selection: preview_move shows it at once, end_move records it.
+func begin_move() -> void:
+	if is_busy() or _edit_layer_quiet() == null:
+		return
+	for it in _selected_items():
+		_move_before.append(it.copy())
+
+
+## Puts every moved element at its start position + delta, not recorded.
+func preview_move(delta: Vector2) -> void:
+	var layer := active_layer()
+	for it in _move_before:
+		var moved := it.copy()
+		moved.pos = it.pos + delta
+		layer.replace_decor(moved)
+
+
+## Records the move as one step. Refused as a whole (everything goes back, one notice) when a foot is on a locked
+## chunk; false too when nothing moved.
+func end_move() -> bool:
+	var before := _move_before
+	_move_before = []
+	if before.is_empty():
+		return false
+	var layer := active_layer()
+	var after: Array[DecorItem] = []
+	var allowed := true
+	for it in before:
+		var now := layer.decor.get_item(it.id)
+		after.append(now.copy())
+		allowed = allowed and world.is_unlocked(WorldData.chunk_coord_at(now.pos))
+	if not allowed:
+		for it in before:
+			layer.replace_decor(it.copy())
+		notice.emit(MSG_DECOR_LOCKED)
+		return false
+	if after[0].pos == before[0].pos:
+		return false
+	_push(DecorEditCommand.new(layer, "Déplacer le décor", before, after))
+	return true
+
+
+## Turns each selected element around its own foot, in degrees.
+func rotate_selection(degrees: float) -> bool:
+	return _edit_selection("Tourner le décor", func(it: DecorItem): it.angle = fposmod(it.angle + deg_to_rad(degrees), TAU))
+
+
+## Multiplies the size of each selected element, clamped to [DecorItem.MIN_TAILLE, DecorItem.MAX_TAILLE].
+func scale_selection(factor: float) -> bool:
+	return _edit_selection("Taille du décor", func(it: DecorItem): it.taille *= factor)
+
+
+## Gives the selection a chosen colour, or back its type's natural colour (naturelle). ecart is kept.
+func recolor_selection(couleur: Color, naturelle: bool) -> bool:
+	return _edit_selection("Recolorer le décor", func(it: DecorItem):
+		it.naturelle = naturelle
+		if not naturelle:
+			it.couleur = couleur)
+
+
+func delete_selection() -> bool:
+	var layer := _edit_layer_quiet()
+	var before := _selected_items()
+	if layer == null or before.is_empty():
+		return false
+	var cmd := DecorEditCommand.new(layer, "Supprimer le décor", before, [] as Array[DecorItem])
+	cmd.apply()
+	_push(cmd)
+	clear_selection()
+	return true
+
+
+## Applies change to copies of the selected elements and records the result as one step; false when nothing
+## changed.
+func _edit_selection(label: String, change: Callable) -> bool:
+	var layer := _edit_layer_quiet()
+	var before := _selected_items()
+	if layer == null or before.is_empty():
+		return false
+	var after: Array[DecorItem] = []
+	var changed := false
+	for it in before:
+		var c := it.copy()
+		change.call(c)
+		changed = changed or not c.is_equal(it)
+		after.append(c)
+	if not changed:
+		return false
+	var cmd := DecorEditCommand.new(layer, label, before, after)
+	cmd.apply()
+	_push(cmd)
+	return true
+
+
+## The selected elements still on the active layer, in selection order.
+func _selected_items() -> Array[DecorItem]:
+	var out: Array[DecorItem] = []
+	var layer := active_layer()
+	if layer == null:
+		return out
+	for id in selection:
+		var it := layer.decor.get_item(id)
+		if it != null:
+			out.append(it)
+	return out
+
+
+## The active layer when the selection can act on it (not busy, visible, unlocked), else null, without a notice:
+## the selection is empty on a hidden or locked layer.
+func _edit_layer_quiet() -> LayerData:
+	if is_busy():
+		return null
+	return _selectable_layer()
+
+
+func _selectable_layer() -> LayerData:
+	var l := active_layer()
+	if l == null or not world.layer_visible(l) or world.layer_locked(l):
+		return null
+	return l
+
+
+func _set_selection(sel: PackedInt32Array) -> void:
+	if sel == selection:
+		return
+	selection = sel
+	selection_changed.emit()
 
 
 func _has_decor_type(settings: DecorSettings) -> bool:
