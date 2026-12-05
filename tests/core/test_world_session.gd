@@ -235,7 +235,15 @@ func test_modele_exemple_un_paysage_avec_tous_les_sols_et_details():
 	var ms := Time.get_ticks_msec() - t0
 	print("modèle d'exemple appliqué en %d ms" % ms)
 	assert_true(ms < 3000, "appliqué en %d ms" % ms)
-	assert_eq(s.world.layers.map(func(l): return l.name), ["Terrain", "Chemins", "Détails"])
+	assert_eq(s.world.layers.map(func(l): return l.name), ["Terrain", "Chemins", "Détails", "Décors"])
+	# Every decor type is shown, and only on unlocked blocks (ADR-0015).
+	var decor_types := {}
+	for it in s.world.layers[3].decor.all():
+		decor_types[it.type_id] = true
+		assert_true(s.world.is_unlocked(WorldData.chunk_coord_at(it.pos)), "décor sur un bloc verrouillé : %s" % it.pos)
+	for def in s.decor_registry.defs():
+		assert_true(decor_types.has(def.id), "décor absent : " + def.id)
+	print("modèle d'exemple : %d éléments de décor" % s.world.layers[3].decor.count())
 	assert_eq(s.active_layer().name, "Terrain")
 	assert_false(s.history.can_undo())
 	# Every ground type and every detail kind is used somewhere.

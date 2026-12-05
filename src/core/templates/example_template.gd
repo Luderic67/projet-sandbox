@@ -6,7 +6,8 @@ extends RefCounted
 ## skirt of cracked earth, a meadow in the middle crossed by a rutted road and a footpath, a marsh to the south-west
 ## (two muds, puddles, roots, leaves) and a beach to the south (fine then ridged sand, dune grass, shells, pebbles,
 ## driftwood, seaweed). Painted rather than copied from files: Godot imports the PNG files of res://, the raw files
-## would be missing in an exported game. Placed so that no block holds more than 8 grounds or 8 detail kinds.
+## would be missing in an exported game. Placed so that no block holds more than 8 grounds or 8 detail kinds. A fourth
+## layer, « Décors », shows the whole decor catalogue where it belongs (ADR-0015).
 
 const FILL_THRESHOLD := 0.5
 const REGION_THRESHOLD := 0.12 # low, so that the fill reaches the core of the outline (no ring of the old ground)
@@ -81,6 +82,32 @@ static func apply(session: WorldSession) -> void:
 			["algues", Vector2(0.11, 0.98), 0.025, 0.45], ["algues", Vector2(0.37, 0.975), 0.025, 0.45],
 			["algues", Vector2(0.43, 0.98), 0.025, 0.45]]:
 		_spray(session, p[0], p[1], p[2], p[3])
+	# Décors (ADR-0015): the whole catalogue, laid with the decor brush and a fixed seed.
+	session.set_active_layer(session.add_layer("Décors"))
+	session.decor_seed(20261205)
+	# a broadleaf wood in the north-west of the meadow, its edge with stumps, logs, mushrooms and ferns
+	_decor_area(session, {"chene": 5, "bouleau": 3, "buisson": 2, "buisson_baies": 1}, Vector2(0.19, 0.4),
+		Vector2(0.17, 0.085), 260.0, 0.85, 42.0)
+	_decor(session, {"souche": 3, "tronc": 2, "champignons": 3, "fougeres": 4}, [Vector2(0.04, 0.51),
+		Vector2(0.18, 0.505), Vector2(0.32, 0.5), Vector2(0.42, 0.45), Vector2(0.43, 0.38)], 140.0, 0.6, 34.0)
+	# a wood of firs and snowy spruces on the snow, clear of the snow path
+	_decor_area(session, {"epicea_neige": 4, "sapin": 3, "pin": 1}, Vector2(0.2, 0.12), Vector2(0.17, 0.085),
+		260.0, 0.8, 40.0)
+	# rocks, scree and moss-covered boulders on the ridge, a standing stone on its top
+	_decor(session, {"rocher": 3, "eboulis": 2, "rocher_moussu": 1, "pin": 1}, [Vector2(0.8, 0.05),
+		Vector2(0.93, 0.1), Vector2(0.84, 0.2), Vector2(0.95, 0.3), Vector2(0.86, 0.4)], 240.0, 0.5, 46.0)
+	_place(session, "menhir", Vector2(0.88, 0.26), 0)
+	_place(session, "menhir", Vector2(0.9, 0.27), 2)
+	# reeds, dead trees and a willow in the marsh
+	_decor(session, {"roseaux": 5, "arbre_mort": 1}, _loop(Vector2(0.16, 0.74), Vector2(0.09, 0.055), 0.2),
+		120.0, 0.9, 26.0)
+	_place(session, "saule", Vector2(0.27, 0.69), 0)
+	_place(session, "arbre_mort", Vector2(0.06, 0.66), 1)
+	# brambles and tall grass in the meadow, east of the road and towards the beach
+	_decor(session, {"ronces": 2, "hautes_herbes": 3, "buisson": 1}, [Vector2(0.63, 0.6), Vector2(0.72, 0.66),
+		Vector2(0.8, 0.72)], 160.0, 0.6, 34.0)
+	_decor(session, {"hautes_herbes": 3, "ronces": 1}, [Vector2(0.3, 0.8), Vector2(0.42, 0.81)], 120.0, 0.5, 30.0)
+	session.decor_seed(randi())
 	session.set_active_layer(terrain)
 	session.history.clear()
 
@@ -182,3 +209,45 @@ static func _stroke(session: WorldSession, settings: BrushSettings, points: Pack
 	for p in points:
 		session.stroke_to(p)
 	session.end_stroke()
+
+
+## A decor brush stroke along a path (fractions) with the given types and proportions.
+static func _decor(session: WorldSession, types: Dictionary, points: Array, diameter: float, density: float,
+		spacing: float) -> void:
+	var s := DecorSettings.new()
+	for id in types:
+		s.choices.append({"type": id, "proportion": float(types[id]), "couleur": Color.WHITE, "naturelle": true})
+	s.diametre = diameter
+	s.densite = density
+	s.espacement = spacing
+	session.begin_decor_stroke(s)
+	for p in _path(points):
+		session.decor_stroke_to(p)
+	session.end_decor_stroke()
+
+
+## One decor element at a point (fractions), in its natural colour.
+static func _place(session: WorldSession, type_id: String, at: Vector2, forme: int) -> void:
+	var it := DecorItem.new()
+	it.type_id = type_id
+	it.forme = forme
+	it.angle = at.x * 37.0
+	session.place_decor(it, _w(at))
+
+
+## Decor over a wobbly oval (centre and radii in fractions): back-and-forth strokes, rows 0.7 × the brush apart.
+static func _decor_area(session: WorldSession, types: Dictionary, center: Vector2, radii: Vector2, diameter: float,
+		density: float, spacing: float) -> void:
+	var row := diameter * 0.7 / (WorldData.START_UNLOCKED * WorldData.CHUNK_SIZE)
+	var points: Array = []
+	var y := -radii.y
+	var k := 0
+	while y <= radii.y:
+		var half := radii.x * sqrt(maxf(1.0 - (y / radii.y) * (y / radii.y), 0.0)) * (0.85 + 0.15 * sin(k * 2.3))
+		var a := center + Vector2(-half, y)
+		var b := center + Vector2(half, y)
+		points.append(a if k % 2 == 0 else b)
+		points.append(b if k % 2 == 0 else a)
+		y += row
+		k += 1
+	_decor(session, types, points, diameter, density, spacing)
