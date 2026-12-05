@@ -10,6 +10,9 @@ var base := DEFAULT_BASE
 var band_texels := DEFAULT_BAND
 ## Each layer: {"ground": String, "scale": float, "threshold": float, "fade": float, "seed_offset": int}
 var layers: Array = []
+## Decor (ADR-0015 §3): {"foret_echelle": float, "foret_seuil": float,
+## "sols": {ground_id: {"densite": float, "groupes": bool, "types": {type_id: float}}}}. No ground rule by default.
+var decor := default_decor()
 var errors := PackedStringArray()
 
 
@@ -27,6 +30,7 @@ func load_from_string(text: String) -> void:
 	base = DEFAULT_BASE
 	band_texels = DEFAULT_BAND
 	layers = []
+	decor = default_decor()
 	errors = PackedStringArray()
 	var data = JSON.parse_string(text)
 	if typeof(data) != TYPE_DICTIONARY:
@@ -64,7 +68,40 @@ func load_from_string(text: String) -> void:
 		base = p_base
 		band_texels = int(p_band)
 		layers = parsed
+	_load_decor(data.get("decor"))
 
 
 static func _is_number(v) -> bool:
 	return typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT
+
+
+static func default_decor() -> Dictionary:
+	return {"foret_echelle": 900.0, "foret_seuil": 0.5, "sols": {}}
+
+
+## An invalid decor section is reported and leaves the default (no decor generated); the ground is not affected.
+func _load_decor(p_decor) -> void:
+	if p_decor == null:
+		return
+	var err := "Règles de génération : section « decor » invalide."
+	if typeof(p_decor) != TYPE_DICTIONARY or typeof(p_decor.get("sols", {})) != TYPE_DICTIONARY \
+			or not _is_number(p_decor.get("foret_echelle", 900.0)) or not _is_number(p_decor.get("foret_seuil", 0.5)) \
+			or float(p_decor.get("foret_echelle", 900.0)) <= 0.0:
+		errors.append(err)
+		return
+	var sols := {}
+	for gid in p_decor.get("sols", {}):
+		var rule = p_decor["sols"][gid]
+		if typeof(rule) != TYPE_DICTIONARY or not _is_number(rule.get("densite")) \
+				or typeof(rule.get("groupes", false)) != TYPE_BOOL or typeof(rule.get("types")) != TYPE_DICTIONARY:
+			errors.append(err)
+			return
+		var types := {}
+		for tid in rule["types"]:
+			if not _is_number(rule["types"][tid]) or float(rule["types"][tid]) < 0.0:
+				errors.append(err)
+				return
+			types[tid] = float(rule["types"][tid])
+		sols[gid] = {"densite": clampf(float(rule["densite"]), 0.0, 1.0), "groupes": rule.get("groupes", false), "types": types}
+	decor = {"foret_echelle": float(p_decor.get("foret_echelle", 900.0)),
+		"foret_seuil": float(p_decor.get("foret_seuil", 0.5)), "sols": sols}

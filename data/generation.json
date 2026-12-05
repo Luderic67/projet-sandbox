@@ -5,5 +5,21 @@
     { "ground": "terre_battue", "scale": 720.0, "threshold": 0.62, "fade": 0.08, "seed_offset": 11 },
     { "ground": "roche", "scale": 440.0, "threshold": 0.74, "fade": 0.05, "seed_offset": 23 },
     { "ground": "boue_retournee",  "scale": 240.0, "threshold": 0.80, "fade": 0.06, "seed_offset": 37 }
-  ]
+  ],
+  "decor": {
+    "foret_echelle": 900.0,
+    "foret_seuil": 0.5,
+    "sols": {
+      "herbe": { "densite": 0.55, "groupes": true,
+        "types": { "chene": 4, "bouleau": 2, "buisson": 3, "buisson_baies": 1, "fougeres": 1, "souche": 0.5, "tronc": 0.3, "champignons": 0.5 } },
+      "terre_battue": { "densite": 0.08, "groupes": false,
+        "types": { "buisson": 2, "hautes_herbes": 2, "rocher": 1 } },
+      "roche": { "densite": 0.18, "groupes": false,
+        "types": { "rocher": 3, "rocher_moussu": 1, "eboulis": 2, "menhir": 0.2, "pin": 1 } },
+      "boue_retournee": { "densite": 0.35, "groupes": false,
+        "types": { "roseaux": 4, "arbre_mort": 1, "saule": 1 } },
+      "neige_poudreuse": { "densite": 0.4, "groupes": true,
+        "types": { "epicea_neige": 4, "sapin": 2, "rocher": 1 } }
+    }
+  }
 }

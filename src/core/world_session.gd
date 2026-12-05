@@ -37,6 +37,7 @@ var registry_errors: PackedStringArray = []
 var unlock_mode := UnlockMode.VIERGE
 var generation_rules: GenerationRules
 var generator: TerrainGenerator
+var decor_generator: DecorGenerator
 ## The layer the tools write to, -1 when there is none.
 var active_layer_id := -1
 ## Ids of the selected decor elements, always on the active layer (ADR-0015 §2). Read only.
@@ -567,6 +568,14 @@ func generate_at(world_pos: Vector2) -> bool:
 	var ground := canvas.finish()
 	if ground != null:
 		parts.append(ground)
+	# Decor (ADR-0015 §3): the elements whose foot is in the chunk are replaced by the generated ones.
+	var added := decor_generator.items_for(layer, c)
+	for it in added:
+		it.id = world.new_decor_id()
+	var decor_cmd := DecorEditCommand.new(layer, label, layer.decor.in_chunk(c), added)
+	if not decor_cmd.is_empty():
+		decor_cmd.apply()
+		parts.append(decor_cmd)
 	if parts.is_empty():
 		return false
 	_push(CompositeCommand.new(parts, label))
@@ -920,6 +929,7 @@ func _push_with_pending(cmd: EditCommand) -> void:
 func _set_world(w: WorldData, active_id: int) -> void:
 	world = w
 	generator = TerrainGenerator.new(world.world_seed, generation_rules)
+	decor_generator = DecorGenerator.new(world.world_seed, generation_rules, decor_registry)
 	history.clear()
 	world.layers_changed.connect(_on_layers_changed)
 	active_layer_id = -2 # forces the signal
