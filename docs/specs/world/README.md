@@ -108,7 +108,7 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible sur
 
 ## Calques et détails (palier 1b)
 
-Le paysage se construit en **calques empilés**, comme dans un logiciel de dessin. Sur chaque calque, on peint des sols et des **détails** : petites herbes, fleurs, cailloux. Les décors (arbres, buissons, hautes herbes) viendront au palier 3 et s'empileront de la même façon.
+Le paysage se construit en **calques empilés**, comme dans un logiciel de dessin. Sur chaque calque, on peint des sols et des **détails** : petites herbes, fleurs, cailloux. Le décor (arbres, buissons, rochers) viendra au palier 3, posé lui aussi sur les calques : voir [Le décor et les calques](#le-décor-et-les-calques).
 
 ### Les calques
 
@@ -275,22 +275,103 @@ Le comportement des autres sols se règle de la même façon. Un sol ajouté plu
 
 ## Décor (palier 3)
 
-- **Types de départ :** arbre feuillu, conifère, buisson, rocher, avec plusieurs variantes chacun. Comme les sols, de nouveaux types pourront s'ajouter sans toucher au jeu.
-- **Aspect :** canopées en grappes, contour fin et sombre, reflets légers et ombre portée, comme sur la maquette v2.
-- **Placement à l'unité** :
-  - un clic pose l'élément ; on peut ensuite le déplacer, le faire pivoter ou le supprimer ;
-  - une légère variation automatique d'orientation et de taille évite l'effet copier-coller.
-- **Pinceau de dispersion** :
-  - il disperse un type, ou un mélange de types avec leurs proportions ;
-  - la **densité** et l'**espacement minimal** se règlent ;
-  - le résultat doit paraître naturel, sans alignement.
-- **Gomme de décor** : elle retire le décor sous le pinceau. On peut la limiter à certains types.
-- **Règles de placement** :
-  - pas de décor sur l'eau ni sur les routes, sauf pour les types qui l'autorisent ;
-  - repeindre le sol sous du décor existant ne le supprime pas.
-- **Génération de départ** : la graine sème aussi des bosquets et des forêts cohérents avec les sols, par exemple aucun arbre sur la roche nue.
-- **Annuler et rétablir** couvrent aussi le décor.
+*Le décor passe avant l'eau et les chemins (palier 2). Les règles qui en dépendent (pas de décor sur l'eau ni sur les routes, décor dégagé par un tracé) arriveront avec le palier 2 ; d'ici là, les chemins peints au pinceau sont un sol comme un autre et reçoivent du décor.*
+
+Le décor, ce sont les éléments posés **un par un** sur le terrain : arbres, buissons, rochers, souches. Contrairement aux détails, chacun existe à part : on le pose, on le sélectionne, on le déplace, on change sa couleur.
+
+L'aspect de référence est celui de la maquette v2 et du catalogue validé (copie dans `docs/maquettes/decors-catalogue.html`) : vue de dessus, contour fin et sombre, reflets légers en haut à gauche, ombre portée en bas à droite.
+
+### Le catalogue
+
+20 types au départ :
+
+| Famille | Type | Allure | Taille |
+|---|---|---|---|
+| **Arbres** | Chêne | grand feuillu en grappes, la base des forêts | grande |
+| | Bouleau | feuillu léger, vert clair, quelques traits d'écorce blanche | moyenne |
+| | Saule pleureur | rameaux qui retombent tout autour d'un cœur de feuillage | grande |
+| | Sapin | conifère sombre en étoile, étagé | moyenne |
+| | Pin | plusieurs touffes d'aiguilles bleutées, branches visibles entre elles | grande |
+| | Épicéa enneigé | conifère sombre saupoudré de neige | moyenne |
+| | Arbre mort | branches nues qui rayonnent du tronc | moyenne |
+| **Végétation basse** | Buisson | rond et dense | petite |
+| | Buisson à baies | buisson piqué de baies rouges et violettes | petite |
+| | Ronces | fourré de tiges emmêlées et de feuilles sombres | petite |
+| | Fougères | frondes en étoile | petite |
+| | Roseaux | touffe de tiges fines avec des massettes brunes | petite |
+| | Hautes herbes | quelques touffes hautes et jaunissantes | petite |
+| | Champignons | petit groupe de chapeaux bruns tachetés | très petite |
+| **Roches** | Rocher | bloc gris facetté, plus gros qu'un « bloc de pierre » de détail | petite |
+| | Gros rocher moussu | grand bloc couvert de plaques de mousse | moyenne |
+| | Éboulis | amas de pierres de tailles variées | moyenne |
+| | Pierre dressée | pierre haute et étroite, avec une longue ombre et des lichens | petite |
+| **Bois** | Souche | tronc coupé, cernes visibles | petite |
+| | Tronc couché | tronc abattu, écorce et cernes à un bout, un peu de mousse | moyenne |
+
+- **Échelle :** à côté du mannequin, un grand arbre fait environ trois aventuriers de large, un arbre moyen deux, un buisson un.
+- **Variantes :** chaque type a **au moins trois formes** différentes. Au moment de la pose, la forme est tirée au hasard, avec une légère variation de taille et d'orientation, pour qu'aucune forêt ne ressemble à un copier-coller. L'ombre reste toujours en bas à droite, quelle que soit l'orientation.
+- **Superposition :** un élément plus bas à l'écran passe devant un élément plus haut, comme si on regardait légèrement de face. Les canopées voisines se chevauchent naturellement.
+- **Zoom :** le décor reste visible à tous les niveaux de zoom (contrairement aux détails, qui s'effacent).
+- De nouveaux types pourront s'ajouter sans toucher au jeu.
+- **Hors du palier :** les objets de village (barrière, tonneau, caisses, charrette, puits, panneau, tas de bûches) et l'arbre fruitier, esquissés dans le catalogue, viendront avec les bâtiments.
+
+### La couleur
+
+- Chaque type a sa **couleur naturelle**, celle du catalogue.
+- Dans le panneau, chaque type coché a une **pastille de couleur**. Par défaut elle vaut « naturelle » ; on peut choisir n'importe quelle couleur, puis revenir à « naturelle ». On peut ainsi poser dans un même trait des chênes verts et des bouleaux jaunis.
+- **Ce qui se teinte :** la masse principale (le feuillage, la pierre, le bois, les baies restent rouges). Le contour sombre, l'ombre portée et les reflets gardent leur rôle : un arbre teint reste dans le style du monde.
+- **Écart de couleur :** chaque élément posé reçoit un petit écart aléatoire autour de la couleur choisie, pour éviter l'effet clonage. Un réglage « Variation » le règle, de nul à marqué ; il est faible par défaut.
+- Un élément déjà posé se **recolore** avec l'outil de sélection.
+
+### Les outils
+
+Tous les outils de décor travaillent sur le **calque actif**, comme ceux des sols.
+
+- **Le panneau du décor :** la liste des 20 types, rangés par famille, avec une case à cocher, une pastille de couleur et un curseur de **proportion** pour chaque type. Les proportions sont égales par défaut. On coche un ou plusieurs types ; la pose au clic et le pinceau puisent dans les types cochés. Si rien n'est coché, ces outils ne posent rien et le jeu le dit : « Cochez au moins un type de décor. »
+- **Taille :** un réglage commun agrandit ou réduit tout ce qu'on pose, de la moitié au double de la taille normale.
+- **Pose au clic :**
+  - un **fantôme** suit le curseur : c'est l'élément qui sera posé, avec sa forme, sa couleur et son orientation déjà tirées ;
+  - un clic le pose, puis un nouvel élément est tiré parmi les types cochés, selon leurs proportions ;
+  - avec un seul type coché, on pose toujours ce type, dans des formes variées ;
+  - la pose au clic ignore l'espacement minimal : on peut serrer deux éléments à la main.
+- **Pinceau de décor :**
+  - il disperse les types cochés sous le pinceau, selon leurs proportions, pendant qu'on le promène ;
+  - réglages : **taille** du pinceau, **densité** (de quelques éléments épars à une forêt serrée) et **espacement minimal** entre deux éléments ;
+  - l'espacement compte aussi avec le décor déjà posé sur le calque actif : repasser sur une zone la complète sans empiler les arbres les uns sur les autres ;
+  - le résultat paraît naturel : ni alignement, ni grille, ni trou régulier.
+- **Sélection :**
+  - un clic sélectionne l'élément sous le curseur (celui de devant s'ils se chevauchent) ; tirer un **rectangle** sélectionne tout ce qu'il contient ;
+  - **Maj** ajoute ou retire de la sélection ; **Échap** la vide ;
+  - les éléments sélectionnés sont entourés ;
+  - sur la sélection, on peut :
+    - la **déplacer** en la faisant glisser ;
+    - la **faire pivoter** et l'**agrandir ou la réduire** ;
+    - la **recolorer** : une couleur choisie s'applique à tous les éléments sélectionnés, chacun gardant son petit écart ; « naturelle » leur rend leur couleur d'origine ;
+    - la **supprimer** (touche Suppr).
+  - seule la sélection du calque actif est possible : le décor des autres calques ne réagit pas. Changer de calque actif, ou cacher ou verrouiller le calque, vide la sélection ;
+  - un élément ne peut pas être déplacé sur un bloc verrouillé : le déplacement est refusé, la sélection reste à sa place et le jeu le dit une fois : « Le décor ne peut pas aller sur un bloc verrouillé. »
+- **Gomme :** la gomme gagne une case **« Décors »**, cochée avec « Tout ». Elle retire les éléments dont le pied est sous le pinceau. Une liste permet de la limiter à certains types (tous par défaut).
+- **Annuler et rétablir** couvrent tout : un clic de pose, un trait de pinceau, un trait de gomme ou une action sur la sélection comptent chacun pour une étape.
+- **Pas à ce palier :** copier-coller une sélection, et déplacer du décor d'un calque à un autre.
+
+### Le décor et les calques
+
+- **Le décor appartient à un calque.** Cacher un calque cache son décor ; un calque verrouillé ne laisse ni poser, ni sélectionner, ni gommer son décor. L'opacité du calque s'applique aussi à son décor.
+- **Le décor est toujours au-dessus du sol** : un sol peint sur un calque du dessus ne recouvre pas les arbres d'un calque du dessous. Pour dégager une clairière, on gomme le décor. Entre deux calques, le décor du calque du dessus passe devant.
+- **Repeindre le sol** sous du décor ne le supprime pas.
+- **Fusionner** deux calques réunit leur décor ; **dupliquer** un calque duplique son décor.
+- **Le décor ne se pose que sur les blocs débloqués.** Un élément peut déborder sur un bloc voisin, même verrouillé : c'est son pied qui compte.
+
+### La génération et les modèles
+
+- **Générer un bloc** (au déblocage en mode « Généré » ou avec l'outil) sème aussi du décor sur le calque actif, en accord avec les sols : bosquets et lisières sur l'herbe, conifères et épicéas enneigés sur la neige, rochers et éboulis sur la roche, roseaux et arbres morts dans la boue, rien sur le sable nu. Comme le reste, la même graine redonne le même décor. Générer remplace tout le contenu du calque actif dans le bloc, décor compris.
+- **Le modèle d'exemple** gagne un quatrième calque, « Décors », qui montre tout le catalogue : une forêt de feuillus, un bois de conifères sur la neige, des rochers sur la crête, des roseaux et arbres morts dans le marais, des souches et troncs couchés en lisière.
+- **Un monde déjà sauvegardé** s'ouvre sans décor, et sans autre changement.
 
 **Le palier est atteint quand :**
-- on peut recréer la forêt de la maquette v2 ;
-- l'édition et la navigation restent fluides avec une forêt dense sur tous les blocs débloqués.
+- on peut recréer la forêt de la maquette v2, puis la teinter (par exemple en automne) sans perdre son style ;
+- les 20 types existent avec au moins trois formes chacun, et un même trait de pinceau mélange plusieurs types selon leurs proportions, de façon naturelle ;
+- poser au clic, sélectionner (clic et rectangle), déplacer, faire pivoter, redimensionner, recolorer, supprimer et gommer fonctionnent, et tout s'annule ;
+- cacher, verrouiller, fusionner et dupliquer un calque agissent aussi sur son décor ;
+- l'édition et la navigation restent fluides avec une forêt dense sur tous les blocs débloqués ;
+- un monde sauvegardé puis rechargé garde son décor à l'identique (position, forme, taille, orientation, couleur, calque).

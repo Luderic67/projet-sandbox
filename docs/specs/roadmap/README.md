@@ -7,9 +7,9 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | **A. Le monde** | 0 · Socle (caméra, blocs, nouveau monde, sauvegarde) | [Le monde](../world/README.md) | **Fait (2026-12-04)** ¹ |
 | | 1 · Terrain et terraforming | [Le monde](../world/README.md) | **En vérification** |
 | | 1b · Calques et détails (petites herbes, fleurs, cailloux) | [Le monde](../world/README.md#calques-et-détails-palier-1b) | **En vérification** |
-| | 1c · Sols et détails enrichis (11 sols, 22 détails, traces qui s'adaptent au sol) | [Le monde](../world/README.md#sols-et-détails-enrichis-palier-1c) | **En conception** |
+| | 1c · Sols et détails enrichis (11 sols, 22 détails, traces qui s'adaptent au sol) | [Le monde](../world/README.md#sols-et-détails-enrichis-palier-1c) | **En vérification** |
+| | 3 · Décor (20 types, pose au clic et au pinceau, couleur, sélection) ² | [Le monde](../world/README.md#décor-palier-3) | **En conception** |
 | | 2 · Eau et chemins | [Le monde](../world/README.md) | **À construire** |
-| | 3 · Décor | [Le monde](../world/README.md) | **À construire** |
 | | Bâtiments | — | Reporté |
 | | Zones (régions, villes, points d'apparition) | — | Reporté |
 | **B. La vie** | Aventuriers (apparition, déplacements, journée type) | — | Plus tard |
@@ -35,3 +35,5 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | Hors phase | Relief sculptable (collines, falaises) | — | Repoussé |
 
 ¹ Au déblocage, l'outil propose « Vierge » ou « Généré ».
+
+² Le décor passe avant l'eau et les chemins (décidé le 2026-12-05). Les règles du décor liées à l'eau et aux routes arriveront avec le palier 2.
