@@ -24,3 +24,4 @@ Les ADR contiennent **le technique** : chacun enregistre une décision structura
 | [0012](2026-12-04-0012-rendu-procedural-des-sols.md) | 2026-12-04 | Rendu procédural des sols (« texturé peint » calculé) | Accepté le 2026-12-04 |
 | [0013](2026-12-04-0013-calques-et-details.md) | 2026-12-04 | Calques de paysage et détails, combinés par bloc | Accepté le 2026-12-04 ; stockage des détails : remplacement proposé par ADR-0014 |
 | [0014](2026-12-04-0014-sols-enrichis-et-catalogue-de-details.md) | 2026-12-04 | Sols enrichis, catalogue de détails par palette et traces adaptées au sol | Proposé le 2026-12-04 |
+| [0015](2026-12-05-0015-decor-objets-par-calque.md) | 2026-12-05 | Décor : objets posés par calque, dessinés en atlas | Accepté le 2026-12-05 |
