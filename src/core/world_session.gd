@@ -89,7 +89,7 @@ func new_world(world_name: String, seed_text: String, template := Template.EXEMP
 func load_world_dir(dir: String) -> WorldLoadResult:
 	if is_busy():
 		return WorldLoadResult.failed(MSG_BUSY)
-	var r := WorldSerializer.load_world(_worlds_root.path_join(dir), registry)
+	var r := WorldSerializer.load_world(_worlds_root.path_join(dir), registry, decor_registry)
 	if r.world == null:
 		return r
 	dir_name = dir

@@ -2,9 +2,10 @@ class_name WorldSerializer
 extends RefCounted
 ## Readable save format (ADR-0004): a folder with world.json + layers/<id>/<x>_<y>_ground{0,1}.png and
 ## <x>_<y>_details{0,1}.png and <x>_<y>_trace.png (format 3, ADR-0014). Formats 1 (chunks/<x>_<y>_ground{0,1}.png)
-## and 2 (one <x>_<y>_details.png per chunk, a channel per kind) are still read and converted.
+## and 2 (one <x>_<y>_details.png per chunk, a channel per kind) are still read and converted. Format 4 adds a
+## "decors" list to each layer (ADR-0015 §5); older worlds open without decor.
 
-const FORMAT_VERSION := 3
+const FORMAT_VERSION := 4
 const WORLDS_ROOT := "user://worlds"
 const WORLD_FILE := "world.json"
 const CHUNKS_DIR := "chunks" # format 1
@@ -14,6 +15,7 @@ const ERR_UNREADABLE := "Fichier world.json introuvable ou illisible."
 const ERR_FUTURE := "Ce monde vient d'une version plus récente du jeu (format %d)."
 const ERR_CHUNK := "Données du bloc (%d, %d) manquantes ou invalides."
 const WARN_UNKNOWN_GROUND := "Type de sol inconnu : %s"
+const WARN_UNKNOWN_DECOR := "Type de décor inconnu : %s"
 const MAX_DIR_NAME_LENGTH := 100
 const RESERVED_NAMES := ["CON", "PRN", "AUX", "NUL",
 	"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
@@ -69,7 +71,7 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 					return err
 			chunk_entries.append(entry)
 		layer_entries.append({"id": l.id, "name": l.name, "visible": l.visible, "locked": l.locked,
-			"opacity": l.opacity, "folder": l.folder_id, "chunks": chunk_entries})
+			"opacity": l.opacity, "folder": l.folder_id, "chunks": chunk_entries, "decors": _decor_entries(l)})
 		_remove_files_except(lpath, expected_files)
 	var data := {
 		"format_version": FORMAT_VERSION,
@@ -95,7 +97,9 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 	return OK
 
 
-static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldLoadResult:
+## decor_registry: to warn about unknown decor types (none when null).
+static func load_world(dir_path: String, registry: GroundTypeRegistry,
+		decor_registry: DecorTypeRegistry = null) -> WorldLoadResult:
 	var json_path := dir_path.path_join(WORLD_FILE)
 	if not FileAccess.file_exists(json_path):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
@@ -112,7 +116,7 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry) -> WorldL
 	world.world_seed = str(data["seed"]).to_int() if typeof(data["seed"]) == TYPE_STRING else int(data["seed"])
 	if version <= 1:
 		return _load_v1(data, dir_path, world, registry)
-	return _load_v2(data, dir_path, world, registry, version)
+	return _load_v2(data, dir_path, world, registry, version, decor_registry)
 
 
 ## Format 1 (palier 1): one set of chunks becomes the layer "Terrain" (id 1); chunks that are 100 % vierge
@@ -148,7 +152,7 @@ static func _load_v1(data: Dictionary, dir_path: String, world: WorldData, regis
 
 
 static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, registry: GroundTypeRegistry,
-		version: int) -> WorldLoadResult:
+		version: int, decor_registry: DecorTypeRegistry) -> WorldLoadResult:
 	if typeof(data.get("unlocked")) != TYPE_ARRAY or typeof(data.get("layers")) != TYPE_ARRAY \
 			or typeof(data.get("folders", [])) != TYPE_ARRAY or not _is_number(data.get("active_layer", -1)):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
@@ -179,6 +183,8 @@ static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, regis
 	var warned := {}
 	var layers: Array[LayerData] = []
 	var max_layer := 0
+	var max_decor := 0
+	var decor_ids := {}
 	for e in data["layers"]:
 		if typeof(e) != TYPE_DICTIONARY or not _is_number(e.get("id")) or typeof(e.get("name")) != TYPE_STRING \
 				or not _is_number(e.get("opacity", 1.0)) or not _is_number(e.get("folder", -1)) \
@@ -224,14 +230,73 @@ static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, regis
 			var chunk := ChunkData.from_images(c, palette, images[0], images[1])
 			chunk.genere_intact = ce.get("genere_intact", false)
 			l.set_chunk(chunk)
+		if version >= 4:
+			var decors = e.get("decors", [])
+			if typeof(decors) != TYPE_ARRAY:
+				return WorldLoadResult.failed(ERR_UNREADABLE)
+			for de in decors:
+				var it := _decor_from_entry(de)
+				if it == null or decor_ids.has(it.id):
+					return WorldLoadResult.failed(ERR_UNREADABLE)
+				decor_ids[it.id] = true
+				max_decor = maxi(max_decor, it.id)
+				if decor_registry != null and not decor_registry.has(it.type_id) and not warned.has("decor:" + it.type_id):
+					warned["decor:" + it.type_id] = true
+					result.warnings.append(WARN_UNKNOWN_DECOR % it.type_id)
+				l.decor.add(it)
 		layers.append(l)
 		max_layer = maxi(max_layer, id)
 	world.reserve_ids(max_layer, max_folder)
+	world.reserve_decor_ids(max_decor)
 	world.set_stack(layers, folders)
 	var active := int(data.get("active_layer", -1))
 	result.active_layer_id = active if world.layer_by_id(active) != null else -1
 	result.world = world
 	return result
+
+
+## {"id", "type", "x", "y", "forme", "taille", "angle" (degrees), "couleur": "naturelle" | "#rrggbb",
+## "ecart": [t, s, v], "opacite" (omitted at 1)}.
+static func _decor_entries(l: LayerData) -> Array:
+	var out := []
+	for it in l.decor.all():
+		var e := {"id": it.id, "type": it.type_id, "x": it.pos.x, "y": it.pos.y, "forme": it.forme,
+			"taille": it.taille, "angle": rad_to_deg(it.angle),
+			"couleur": "naturelle" if it.naturelle else "#" + it.couleur.to_html(false),
+			"ecart": [it.ecart.x, it.ecart.y, it.ecart.z]}
+		if not is_equal_approx(it.opacite, 1.0):
+			e["opacite"] = it.opacite
+		out.append(e)
+	return out
+
+
+## The element an entry describes, null when the entry is invalid. An unknown type is kept.
+static func _decor_from_entry(e: Variant) -> DecorItem:
+	if typeof(e) != TYPE_DICTIONARY or not _has_fields(e, ["id", "type", "x", "y", "forme", "taille", "angle", "couleur", "ecart"]):
+		return null
+	for k in ["id", "x", "y", "forme", "taille", "angle"]:
+		if not _is_number(e[k]):
+			return null
+	if typeof(e["type"]) != TYPE_STRING or (e["type"] as String).is_empty() or typeof(e["couleur"]) != TYPE_STRING \
+			or not _is_number(e.get("opacite", 1.0)) or typeof(e["ecart"]) != TYPE_ARRAY or e["ecart"].size() != 3 \
+			or not (e["ecart"] as Array).all(_is_number) or int(e["id"]) < 1 or int(e["forme"]) < 0:
+		return null
+	var couleur: String = e["couleur"]
+	if couleur != "naturelle" and not (couleur.length() == 7 and couleur.begins_with("#") and Color.html_is_valid(couleur)):
+		return null
+	var it := DecorItem.new()
+	it.id = int(e["id"])
+	it.type_id = e["type"]
+	it.pos = Vector2(float(e["x"]), float(e["y"]))
+	it.forme = int(e["forme"])
+	it.taille = float(e["taille"])
+	it.angle = fposmod(deg_to_rad(float(e["angle"])), TAU)
+	it.naturelle = couleur == "naturelle"
+	if not it.naturelle:
+		it.couleur = Color.html(couleur)
+	it.ecart = Vector3(float(e["ecart"][0]), float(e["ecart"][1]), float(e["ecart"][2]))
+	it.opacite = clampf(float(e.get("opacite", 1.0)), 0.0, 1.0)
+	return it
 
 
 static func _valid_chunk_entry(entry) -> bool:

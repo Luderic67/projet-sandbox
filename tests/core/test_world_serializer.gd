@@ -80,7 +80,7 @@ func test_version_future_refusee():
 	var w := _filled("m", 1, "herbe")
 	var dir := tmp_dir().path_join("futur")
 	WorldSerializer.save_world(w, dir)
-	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"format_version": 3', '"format_version": 99')
+	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"format_version": %d' % WorldSerializer.FORMAT_VERSION, '"format_version": 99')
 	_write(dir.path_join("world.json"), txt)
 	var r := WorldSerializer.load_world(dir, reg)
 	assert_null(r.world)
@@ -423,3 +423,136 @@ func _ecrire_monde_v1() -> String:
 			{"x": 7, "y": 6, "palette": ["herbe", "vierge"]},
 			{"x": 8, "y": 6, "palette": ["herbe"], "genere_intact": true}]}, "\t"))
 	return dir
+
+
+# --- Format 4 (décor, ADR-0015) ---
+
+func _decor_registry() -> DecorTypeRegistry:
+	var r := DecorTypeRegistry.new()
+	r.load_from_file(DecorTypeRegistry.DEFAULT_PATH)
+	return r
+
+
+func _with_decor() -> WorldData:
+	var w := _filled("m", 1, "herbe")
+	var l := w.layers[0]
+	var a := DecorItem.new()
+	a.id = w.new_decor_id()
+	a.type_id = "chene"
+	a.pos = Vector2(6500.25, 6600.5)
+	a.forme = 2
+	a.taille = 1.37
+	a.angle = deg_to_rad(123.0)
+	a.ecart = Vector3(0.01, -0.2, 0.15)
+	l.add_decor(a)
+	var b := DecorItem.new()
+	b.id = w.new_decor_id()
+	b.type_id = "rocher"
+	b.pos = Vector2(6700, 6550)
+	b.naturelle = false
+	b.couleur = Color("#a03c28")
+	b.opacite = 0.5
+	l.add_decor(b)
+	return w
+
+
+func test_decor_aller_retour_garde_chaque_champ():
+	var w := _with_decor()
+	var dir := tmp_dir().path_join("d4")
+	assert_eq(WorldSerializer.save_world(w, dir), OK)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
+	assert_eq(int(data["format_version"]), 4)
+	var entries: Array = data["layers"][0]["decors"]
+	assert_eq(entries.size(), 2)
+	assert_almost_eq(float(entries[0]["angle"]), 123.0, "angle en degrés", 1e-4)
+	assert_eq(entries[0]["couleur"], "naturelle")
+	assert_false(entries[0].has("opacite"), "opacité 1 omise")
+	assert_eq(entries[1]["couleur"], "#a03c28")
+	var r := WorldSerializer.load_world(dir, reg, _decor_registry())
+	assert_eq(r.error, "")
+	assert_eq(r.warnings.size(), 0, str(r.warnings))
+	var src := w.layers[0].decor.all()
+	var got := r.world.layers[0].decor.all()
+	assert_eq(got.size(), 2)
+	for i in 2:
+		assert_eq(got[i].id, src[i].id)
+		assert_eq(got[i].type_id, src[i].type_id)
+		assert_eq(got[i].pos, src[i].pos)
+		assert_eq(got[i].forme, src[i].forme)
+		assert_almost_eq(got[i].taille, src[i].taille, "taille", 1e-6)
+		assert_almost_eq(got[i].angle, src[i].angle, "angle", 1e-6)
+		assert_eq(got[i].naturelle, src[i].naturelle)
+		assert_eq(got[i].couleur.to_html(false), src[i].couleur.to_html(false))
+		assert_true(got[i].ecart.is_equal_approx(src[i].ecart), str(got[i].ecart))
+		assert_almost_eq(got[i].opacite, src[i].opacite, "opacité", 1e-6)
+
+
+func test_compteur_d_ids_de_decor_repart_au_dessus():
+	var w := _with_decor()
+	var dir := tmp_dir().path_join("d4ids")
+	WorldSerializer.save_world(w, dir)
+	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"id": 2,', '"id": 57,')
+	_write(dir.path_join("world.json"), txt)
+	var r := WorldSerializer.load_world(dir, reg, _decor_registry())
+	assert_eq(r.error, "")
+	assert_true(r.world.layers[0].decor.has(57))
+	assert_eq(r.world.new_decor_id(), 58)
+
+
+func test_monde_format_3_s_ouvre_sans_decor():
+	var w := _with_decor()
+	var dir := tmp_dir().path_join("d3")
+	WorldSerializer.save_world(w, dir)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
+	data["format_version"] = 3
+	data["layers"][0].erase("decors")
+	_write(dir.path_join("world.json"), JSON.stringify(data))
+	var r := WorldSerializer.load_world(dir, reg, _decor_registry())
+	assert_eq(r.error, "")
+	assert_true(r.world.layers[0].decor.is_empty())
+	assert_eq(r.world.new_decor_id(), 1)
+
+
+func test_type_de_decor_inconnu_garde_et_reecrit_avec_avertissement():
+	var w := _with_decor()
+	var dir := tmp_dir().path_join("d4inc")
+	WorldSerializer.save_world(w, dir)
+	var txt := FileAccess.get_file_as_string(dir.path_join("world.json")).replace('"rocher"', '"baobab"')
+	_write(dir.path_join("world.json"), txt)
+	var r := WorldSerializer.load_world(dir, reg, _decor_registry())
+	assert_eq(r.error, "")
+	assert_eq(r.warnings, PackedStringArray(["Type de décor inconnu : baobab"]))
+	assert_eq(r.world.layers[0].decor.get_item(2).type_id, "baobab")
+	var dir2 := tmp_dir().path_join("d4inc2")
+	WorldSerializer.save_world(r.world, dir2)
+	assert_true(FileAccess.get_file_as_string(dir2.path_join("world.json")).contains('"baobab"'))
+
+
+func test_entree_de_decor_invalide_illisible():
+	var w := _with_decor()
+	var dir := tmp_dir().path_join("d4bad")
+	WorldSerializer.save_world(w, dir)
+	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
+	var bad_entries := [
+		"pas un objet",
+		{"id": 1, "type": "chene", "x": 1, "y": 2, "forme": 0, "taille": 1, "angle": 0, "couleur": "naturelle"},
+		{"id": 1, "type": "chene", "x": "a", "y": 2, "forme": 0, "taille": 1, "angle": 0, "couleur": "naturelle", "ecart": [0, 0, 0]},
+		{"id": 1, "type": "chene", "x": 1, "y": 2, "forme": 0, "taille": 1, "angle": 0, "couleur": "rouge", "ecart": [0, 0, 0]},
+		{"id": 1, "type": "chene", "x": 1, "y": 2, "forme": 0, "taille": 1, "angle": 0, "couleur": "naturelle", "ecart": [0, 0]},
+		{"id": 0, "type": "chene", "x": 1, "y": 2, "forme": 0, "taille": 1, "angle": 0, "couleur": "naturelle", "ecart": [0, 0, 0]},
+		{"id": 1, "type": "chene", "x": 1, "y": 2, "forme": 0, "taille": 1, "angle": 0, "couleur": "naturelle", "ecart": [0, 0, 0], "opacite": "x"},
+	]
+	for bad in bad_entries:
+		var data: Dictionary = good.duplicate(true)
+		data["layers"][0]["decors"] = [bad]
+		_write(dir.path_join("world.json"), JSON.stringify(data))
+		var r := WorldSerializer.load_world(dir, reg, _decor_registry())
+		assert_eq(r.error, WorldSerializer.ERR_UNREADABLE, str(bad))
+	var dup: Dictionary = good.duplicate(true)
+	dup["layers"][0]["decors"] = [good["layers"][0]["decors"][0], good["layers"][0]["decors"][0]]
+	_write(dir.path_join("world.json"), JSON.stringify(dup))
+	assert_eq(WorldSerializer.load_world(dir, reg, _decor_registry()).error, WorldSerializer.ERR_UNREADABLE, "id en double")
+	var not_list: Dictionary = good.duplicate(true)
+	not_list["layers"][0]["decors"] = {}
+	_write(dir.path_join("world.json"), JSON.stringify(not_list))
+	assert_eq(WorldSerializer.load_world(dir, reg, _decor_registry()).error, WorldSerializer.ERR_UNREADABLE, "pas une liste")
