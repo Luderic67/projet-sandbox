@@ -37,6 +37,9 @@ func _ready() -> void:
 	var ui := EditorUI.new()
 	layer.add_child(ui)
 	ui.setup(session, world_view, camera)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tool=") and OS.is_debug_build(): # debug: opens on a tool (EditorUI.Tool index)
+			ui._set_tool(a.trim_prefix("--tool=").to_int())
 	_handle_screenshot_arg()
 
 

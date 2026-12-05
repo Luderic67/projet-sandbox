@@ -2,7 +2,7 @@ class_name EditorUI
 extends Control
 ## Editing interface: menu, tools and their settings, status bar, dialogs. Delegates every change to WorldSession.
 
-enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, MANNEQUIN }
+enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, DECOR_PLACE, DECOR_BRUSH, SELECT, MANNEQUIN }
 
 const SAVED_MESSAGE_SECONDS := 3.0
 const NOTICE_SECONDS := 4.0
@@ -11,6 +11,7 @@ const TOOL_PANEL_TOP := 56.0
 const TOOL_PANEL_BOTTOM_MARGIN := 44.0 # status bar and a gap
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
 		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
+		[Tool.DECOR_PLACE, "Poser un décor"], [Tool.DECOR_BRUSH, "Pinceau de décor"], [Tool.SELECT, "Sélection"],
 		[Tool.MANNEQUIN, "Mannequin"]]
 
 var _session: WorldSession
@@ -64,6 +65,25 @@ var _progress_bar: ProgressBar
 var _stroking := false
 var _filling := false
 var _fill_started := 0.0
+## Decor (ADR-0015 §2).
+const ROTATE_STEP := 15.0
+const SCALE_STEP := 1.1
+## A press released closer than this (screen pixels) is a click, not a rectangle.
+const CLICK_SLOP := 4.0
+var _decor_panel: DecorPanel
+var _erase_decor: CheckBox
+var _erase_decor_checks: Array[CheckBox] = []
+var _erase_decor_ids := PackedStringArray()
+var _selection_box: VBoxContainer
+var _selection_label: Label
+var _selection_buttons: Array[Control] = []
+var _recolor: ColorPickerButton
+var _ghost: DecorItem
+var _decor_stroking := false
+var _moving := false
+var _rect_dragging := false
+var _drag_start := Vector2.ZERO
+var _drag_shift := false
 
 
 func setup(session: WorldSession, world_view: WorldView, camera: CameraController) -> void:
@@ -84,6 +104,8 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_session.world_replaced.connect(func(_w): _world_view.clear_mannequins(); _refresh())
 	_session.notice.connect(func(text): _show_status(text, NOTICE_SECONDS))
 	_world_view.notice.connect(func(text): _show_status(text, NOTICE_SECONDS))
+	_session.selection_changed.connect(_on_selection_changed)
+	_on_selection_changed()
 	_refresh()
 	var problems := PackedStringArray()
 	if not _session.registry_errors.is_empty():
@@ -233,8 +255,41 @@ func _build_settings(col: VBoxContainer) -> void:
 	_erase_ground.button_pressed = true
 	erase.add_child(_erase_ground)
 	erase.add_child(_detail_list(_erase_checks, true))
+	_erase_decor = CheckBox.new()
+	_erase_decor.text = "Décors"
+	_erase_decor.button_pressed = true
+	erase.add_child(_erase_decor)
+	erase.add_child(_decor_type_list())
 	_erase_box = erase
 	col.add_child(erase)
+	# Decor: place and brush (ADR-0015 §2).
+	_decor_panel = DecorPanel.new()
+	_decor_panel.setup(_session.decor_registry, _slider_row)
+	_decor_panel.changed.connect(func(): _ghost = null)
+	col.add_child(_decor_panel)
+	# Selection.
+	_selection_box = VBoxContainer.new()
+	_selection_label = _label("")
+	_selection_box.add_child(_selection_label)
+	var turn := HBoxContainer.new()
+	for entry in [["↺ 15°", -ROTATE_STEP], ["↻ 15°", ROTATE_STEP]]:
+		var angle: float = entry[1]
+		turn.add_child(_button(entry[0], func(): _session.rotate_selection(angle)))
+	for entry in [["−", 1.0 / SCALE_STEP], ["+", SCALE_STEP]]:
+		var factor: float = entry[1]
+		turn.add_child(_button(entry[0], func(): _session.scale_selection(factor)))
+	_selection_box.add_child(turn)
+	_recolor = ColorPickerButton.new()
+	_recolor.text = "Recolorer"
+	_recolor.edit_alpha = false
+	_recolor.color = Color("#a0522d")
+	_recolor.popup_closed.connect(func(): _session.recolor_selection(_recolor.color, false))
+	_selection_box.add_child(_recolor)
+	_selection_box.add_child(_button("Couleur naturelle", func(): _session.recolor_selection(Color.WHITE, true)))
+	_selection_box.add_child(_button("Supprimer", func(): _session.delete_selection()))
+	for n in _selection_box.find_children("*", "BaseButton", true, false):
+		_selection_buttons.append(n)
+	col.add_child(_selection_box)
 	# Brush.
 	var brush := VBoxContainer.new()
 	_size_slider = _slider_row(brush, "Taille", GroundBrush.MIN_DIAMETER, GroundBrush.MAX_DIAMETER, 96.0, "")
@@ -288,6 +343,9 @@ func _update_settings_visibility() -> void:
 	_size_box.visible = _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH
 	_strength_box.visible = _size_box.visible or _tool == Tool.FILL
 	_threshold_box.visible = _tool == Tool.FILL
+	_decor_panel.visible = _tool == Tool.DECOR_PLACE or _tool == Tool.DECOR_BRUSH
+	_decor_panel.brush_box.visible = _tool == Tool.DECOR_BRUSH
+	_selection_box.visible = _tool == Tool.SELECT
 	# « Aucun sol » is for the brush only.
 	_ground_list.set_item_disabled(0, _tool == Tool.FILL)
 	if _tool == Tool.FILL and _ground_list.selected == 0 and _ground_list.item_count > 1:
@@ -462,6 +520,9 @@ func _set_tool(t: int) -> void:
 	_world_view.set_hover_chunk(Vector2i.ZERO, false)
 	_world_view.set_brush_cursor(Vector2.ZERO, 0.0, false)
 	_world_view.set_mannequin_ghost(Vector2.ZERO, false)
+	_world_view.set_decor_ghost(null)
+	_world_view.set_selection_rect(Rect2(), false)
+	_ghost = null
 	if _tool_buttons.size() > t:
 		_tool_buttons[t].set_pressed_no_signal(true)
 	_update_settings_visibility()
@@ -504,7 +565,94 @@ func brush_settings() -> BrushSettings:
 		for i in _erase_checks.size():
 			if _erase_checks[i].button_pressed:
 				b.erase_ids.append(_detail_ids[i])
+		b.erase_decor = _erase_decor.button_pressed
+		for i in _erase_decor_checks.size():
+			if _erase_decor_checks[i].button_pressed:
+				b.erase_decor_ids.append(_erase_decor_ids[i])
 	return b
+
+
+## Current settings of the decor tools: the checked types, their colours and proportions (ADR-0015 §2).
+func decor_settings() -> DecorSettings:
+	return _decor_panel.settings()
+
+
+## Place tool: puts the ghost at pos, then a new element will be drawn. Without a checked type, says so.
+func _place_decor(pos: Vector2) -> bool:
+	if _ghost == null:
+		_ghost = _session.next_decor(decor_settings())
+		if _ghost == null:
+			return false
+	if not _session.place_decor(_ghost, pos):
+		return false
+	_ghost = null
+	return true
+
+
+func _begin_decor_stroke(pos: Vector2) -> void:
+	_session.begin_decor_stroke(decor_settings())
+	if _session.is_busy():
+		_decor_stroking = true
+		_session.decor_stroke_to(pos)
+		_refresh()
+
+
+func _end_decor_stroke() -> void:
+	_decor_stroking = false
+	_session.end_decor_stroke()
+	_refresh()
+
+
+## Selection tool press: on a selected element (or an unselected one, which gets selected) starts a move;
+## elsewhere, or with Shift, starts a rectangle (a click when released in place).
+func _begin_select(pos: Vector2, shift: bool) -> void:
+	_drag_start = pos
+	_drag_shift = shift
+	var layer := _session.active_layer()
+	var id := layer.decor.pick(pos, _session.decor_registry) if layer != null else -1
+	if not shift and id >= 0:
+		if not _session.selection.has(id):
+			_session.select_at(pos, false)
+		_session.begin_move()
+		_moving = _session.is_busy()
+		return
+	_rect_dragging = true
+
+
+func _end_select(pos: Vector2) -> void:
+	if _moving:
+		_moving = false
+		_session.preview_move(pos - _drag_start)
+		_session.end_move()
+		_refresh()
+	elif _rect_dragging:
+		_rect_dragging = false
+		_world_view.set_selection_rect(Rect2(), false)
+		var slop := CLICK_SLOP / maxf(_camera.zoom.x, 0.001)
+		if pos.distance_to(_drag_start) <= slop:
+			_session.select_at(_drag_start, _drag_shift)
+		else:
+			_session.select_rect(Rect2(_drag_start, pos - _drag_start), _drag_shift)
+
+
+func _on_selection_changed() -> void:
+	var n := _session.selection.size()
+	_selection_label.text = "Aucune sélection" if n == 0 else ("%d sélectionné" % n if n == 1 else "%d sélectionnés" % n)
+	for b in _selection_buttons:
+		(b as BaseButton).disabled = n == 0
+	_world_view.set_decor_selection(_session.active_layer_id, _session.selection)
+
+
+## Selection tool keys: Échap, Suppr, R / Maj+R, + / −. True when handled.
+func _selection_key(k: InputEventKey) -> bool:
+	match k.keycode:
+		KEY_ESCAPE: _session.clear_selection()
+		KEY_DELETE: _session.delete_selection()
+		KEY_R: _session.rotate_selection(-ROTATE_STEP if k.shift_pressed else ROTATE_STEP)
+		KEY_PLUS, KEY_EQUAL, KEY_KP_ADD: _session.scale_selection(SCALE_STEP)
+		KEY_MINUS, KEY_KP_SUBTRACT: _session.scale_selection(1.0 / SCALE_STEP)
+		_: return false
+	return true
 
 
 func _begin_stroke(pos: Vector2) -> void:
@@ -549,6 +697,20 @@ func _show_message(text: String) -> void:
 
 ## While a stroke is in progress, mouse moves and the release are followed even over the panels.
 func _input(event: InputEvent) -> void:
+	if _decor_stroking or _moving or _rect_dragging:
+		var pos := _world_view.get_global_mouse_position()
+		var release: bool = event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+		if _decor_stroking and (event is InputEventMouseMotion or release):
+			_session.decor_stroke_to(pos)
+			if release:
+				_end_decor_stroke()
+		elif release:
+			_end_select(pos)
+		elif event is InputEventMouseMotion and _moving:
+			_session.preview_move(pos - _drag_start)
+		elif event is InputEventMouseMotion:
+			_world_view.set_selection_rect(Rect2(_drag_start, pos - _drag_start), true)
+		return
 	if not _stroking:
 		return
 	if event is InputEventMouseMotion:
@@ -568,6 +730,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			Tool.PAINT, Tool.ERASE, Tool.SMOOTH: _begin_stroke(pos)
 			Tool.FILL: _start_fill(pos)
 			Tool.GENERATE: _session.generate_at(pos)
+			Tool.DECOR_PLACE: _place_decor(pos)
+			Tool.DECOR_BRUSH: _begin_decor_stroke(pos)
+			Tool.SELECT: _begin_select(pos, (event as InputEventMouseButton).shift_pressed)
 			Tool.MANNEQUIN: _world_view.toggle_mannequin_at(pos)
 			_: return
 		get_viewport().set_input_as_handled()
@@ -588,6 +753,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_Y: _session.redo()
 				_: return
 			get_viewport().set_input_as_handled()
+		elif _tool == Tool.SELECT and not _session.is_busy() and _selection_key(k):
+			if is_inside_tree():
+				get_viewport().set_input_as_handled()
 		elif k.keycode == KEY_F9 and OS.is_debug_build():
 			_session.execute(UnlockAllCommand.new(_session.world))
 			get_viewport().set_input_as_handled()
@@ -601,8 +769,18 @@ func _process(_delta: float) -> void:
 	if _tool == Tool.UNLOCK:
 		_world_view.set_hover_chunk(c, true)
 	var brush_tool := _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH
-	_world_view.set_brush_cursor(mouse, _size_slider.value, brush_tool)
+	if _tool == Tool.DECOR_BRUSH:
+		_world_view.set_brush_cursor(mouse, _decor_panel.brush_diameter(), true)
+	else:
+		_world_view.set_brush_cursor(mouse, _size_slider.value, brush_tool)
 	_world_view.set_mannequin_ghost(mouse, _tool == Tool.MANNEQUIN)
+	if _tool == Tool.DECOR_PLACE:
+		# The ghost: the element the next click puts, already drawn (shape, colour, angle).
+		if _ghost == null and _decor_panel.has_checked_type():
+			_ghost = _session.next_decor(decor_settings())
+		if _ghost != null:
+			_ghost.pos = mouse
+		_world_view.set_decor_ghost(_ghost)
 	var now := Time.get_ticks_msec() / 1000.0
 	if _stroking:
 		_session.process_stroke()
@@ -667,4 +845,30 @@ func _detail_list(checks: Array[CheckBox], pressed: bool) -> ScrollContainer:
 			checks.append(cb)
 			if fill_ids:
 				_detail_ids.append(d.id)
+	return scroll
+
+
+## Eraser: one check per decor type (all checked), under the titles of their families. The checks go into
+## _erase_decor_checks, in the order of _erase_decor_ids.
+func _decor_type_list() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 140)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	for f in DecorTypeDef.FAMILIES.size():
+		var defs := _session.decor_registry.by_family(DecorTypeDef.FAMILIES[f])
+		if defs.is_empty():
+			continue
+		var title := _label(DecorTypeDef.FAMILY_TITLES[f])
+		title.add_theme_color_override("font_color", EditorTheme.TITLE)
+		list.add_child(title)
+		for d in defs:
+			var cb := CheckBox.new()
+			cb.text = d.name
+			cb.button_pressed = true
+			list.add_child(cb)
+			_erase_decor_checks.append(cb)
+			_erase_decor_ids.append(d.id)
 	return scroll

@@ -86,7 +86,8 @@ func test_outils_et_reglages():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
-	assert_eq(ui._tool_names(), ["Navigation", "Débloquer un bloc", "Pinceau", "Gomme", "Remplissage", "Adoucir", "Générer un bloc", "Mannequin"])
+	assert_eq(ui._tool_names(), ["Navigation", "Débloquer un bloc", "Pinceau", "Gomme", "Remplissage", "Adoucir", "Générer un bloc",
+		"Poser un décor", "Pinceau de décor", "Sélection", "Mannequin"])
 	assert_eq(ui._ground_ids, PackedStringArray(["herbe", "terre_battue", "terre_craquelee", "roche", "sable_ride", "sable_fin", "boue_retournee", "boue_argileuse", "neige_poudreuse", "neige_soufflee", "neige_tassee"]))
 	assert_eq(ui._size_slider.value, 96.0)
 	assert_eq(ui._hardness_slider.value, 30.0)
@@ -226,3 +227,113 @@ func test_panneau_doutils_tient_entre_les_barres():
 	ui._fit_tool_panel()
 	assert_almost_eq(ui._tool_scroll.custom_minimum_size.y,
 		EditorUI.tool_panel_height(ui._tool_col.get_combined_minimum_size().y, ui.get_viewport_rect().size.y))
+
+
+# --- Décor (ADR-0015 §2) ---
+
+func test_outils_de_decor_et_leurs_reglages():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui._set_tool(EditorUI.Tool.DECOR_PLACE)
+	assert_true(ui._decor_panel.visible)
+	assert_false(ui._decor_panel.brush_box.visible)
+	assert_false(ui._selection_box.visible)
+	ui._set_tool(EditorUI.Tool.DECOR_BRUSH)
+	assert_true(ui._decor_panel.visible)
+	assert_true(ui._decor_panel.brush_box.visible)
+	ui._set_tool(EditorUI.Tool.SELECT)
+	assert_false(ui._decor_panel.visible)
+	assert_true(ui._selection_box.visible)
+	ui._set_tool(EditorUI.Tool.PAINT)
+	assert_false(ui._decor_panel.visible)
+	assert_false(ui._selection_box.visible)
+	var titles := []
+	for n in ui._decor_panel.find_children("*", "Label", true, false):
+		titles.append(n.text)
+	for t in DecorTypeDef.FAMILY_TITLES:
+		assert_true(titles.has(t), t)
+
+
+func test_decor_settings_rend_les_types_coches():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	var panel: DecorPanel = ui._decor_panel
+	var d := ui.decor_settings()
+	assert_eq(d.choices.size(), 1, "le chêne est coché par défaut")
+	assert_eq(d.choices[0]["type"], "chene")
+	assert_true(d.choices[0]["naturelle"])
+	(panel.type_row("chene")["check"] as CheckBox).button_pressed = false
+	(panel.type_row("bouleau")["check"] as CheckBox).button_pressed = true
+	(panel.type_row("rocher")["check"] as CheckBox).button_pressed = true
+	assert_true((panel.type_row("rocher")["slider"] as HSlider).visible, "curseur de proportion sous un type coché")
+	(panel.type_row("rocher")["slider"] as HSlider).value = 20
+	panel.choose_color("bouleau", Color("#c8a040"))
+	d = ui.decor_settings()
+	assert_eq(d.choices.size(), 2)
+	assert_eq(d.choices[0]["type"], "bouleau")
+	assert_false(d.choices[0]["naturelle"])
+	assert_eq((d.choices[0]["couleur"] as Color).to_html(false), "c8a040")
+	assert_almost_eq(d.choices[0]["proportion"], 50.0, "proportions égales par défaut")
+	assert_eq(d.choices[1]["type"], "rocher")
+	assert_almost_eq(d.choices[1]["proportion"], 20.0, "proportion")
+	assert_true(d.choices[1]["naturelle"])
+	assert_almost_eq(d.taille, 1.0, "taille 100 %")
+	assert_almost_eq(d.variation, 0.25, "variation 25 %")
+
+
+func test_gomme_rend_le_decor_a_retirer():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui._set_tool(EditorUI.Tool.ERASE)
+	var b := ui.brush_settings()
+	assert_true(b.erase_decor, "« Décors » coché par défaut")
+	assert_eq(b.erase_decor_ids.size(), 20, "tous les types")
+	ui._erase_decor_checks[ui._erase_decor_ids.find("rocher")].button_pressed = false
+	assert_false(ui.brush_settings().erase_decor_ids.has("rocher"))
+	ui._erase_decor.button_pressed = false
+	assert_false(ui.brush_settings().erase_decor)
+
+
+func test_pose_au_clic_puis_nouveau_fantome():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.add_layer("A")
+	var ui := _make_ui(s)
+	ui._set_tool(EditorUI.Tool.DECOR_PLACE)
+	ui._process(0.0)
+	var ghost: DecorItem = ui._ghost
+	assert_not_null(ghost)
+	assert_true(ui._place_decor(Vector2(7000, 7000)))
+	assert_eq(s.active_layer().decor.count(), 1)
+	assert_eq(s.active_layer().decor.all()[0].forme, ghost.forme, "l'élément posé est le fantôme")
+	assert_null(ui._ghost, "un nouvel élément sera tiré")
+
+
+func test_suppr_supprime_la_selection():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.add_layer("A")
+	var it := DecorItem.new()
+	it.type_id = "chene"
+	s.place_decor(it, Vector2(7000, 7000))
+	var ui := _make_ui(s)
+	ui._set_tool(EditorUI.Tool.SELECT)
+	s.select_at(Vector2(7000, 7000), false)
+	assert_eq(ui._selection_label.text, "1 sélectionné")
+	var key := InputEventKey.new()
+	key.keycode = KEY_DELETE
+	key.pressed = true
+	ui._unhandled_input(key)
+	assert_eq(s.active_layer().decor.count(), 0)
+	assert_eq(ui._selection_label.text, "Aucune sélection")
+	s.undo()
+	s.select_at(Vector2(7000, 7000), false)
+	key.keycode = KEY_R
+	ui._unhandled_input(key)
+	assert_almost_eq(s.active_layer().decor.all()[0].angle, deg_to_rad(15.0), "R pivote de 15°", 1e-3)
+	key.keycode = KEY_ESCAPE
+	ui._unhandled_input(key)
+	assert_eq(s.selection.size(), 0)
