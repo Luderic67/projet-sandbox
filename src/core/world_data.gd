@@ -11,6 +11,8 @@ signal layers_changed
 signal layer_chunk_changed(layer_id: int, coord: Vector2i)
 ## A decor element of a layer was added, changed or removed (relay of LayerData.decor_changed).
 signal layer_decor_changed(layer_id: int, id: int)
+## The races of the world changed: added, removed, renamed or edited (ADR-0016).
+signal races_changed
 
 const CHUNK_SIZE := 1024
 const TEXELS_PER_CHUNK := 256
@@ -23,11 +25,14 @@ var world_seed := 0
 ## Bottom to top.
 var layers: Array[LayerData] = []
 var folders: Array[LayerFolder] = []
+## The peoples of the world, in list order (ADR-0016).
+var races: Array[RaceDef] = []
 
 var _unlocked: Dictionary = {} # Vector2i -> true
 var _next_layer_id := 1
 var _next_folder_id := 1
 var _next_decor_id := 1
+var _next_race_id := 1
 var _relays: Dictionary = {} # LayerData -> Callable
 var _decor_relays: Dictionary = {} # LayerData -> Callable
 
@@ -229,3 +234,31 @@ func _relay(c: Vector2i, layer_id: int) -> void:
 
 func _relay_decor(id: int, layer_id: int) -> void:
 	layer_decor_changed.emit(layer_id, id)
+
+
+# --- Races (ADR-0016) -----------------------------------------------------------------------------------
+
+func new_race_id() -> int:
+	var id := _next_race_id
+	_next_race_id += 1
+	return id
+
+
+## Ids handed out afterwards are above max_id (after loading).
+func reserve_race_ids(max_id: int) -> void:
+	_next_race_id = maxi(_next_race_id, max_id + 1)
+
+
+func race_by_id(id: int) -> RaceDef:
+	for r in races:
+		if r.id == id:
+			return r
+	return null
+
+
+func race_name_taken(race_name: String, except_id := -1) -> bool:
+	for r in races:
+		if r.name == race_name and r.id != except_id:
+			return true
+	return false
+

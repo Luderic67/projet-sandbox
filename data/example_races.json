@@ -1,0 +1,29 @@
+{
+	"races": [
+		{"id": 1, "nom": "Humains", "taille": 1.0, "carrure": 1.0, "tete": 1.0, "ecart": 0.08,
+			"peaux": ["#f3dcc4", "#e2b893", "#b9835e", "#8a5a3e"], "cheveux": ["#4a3426", "#1f1a18", "#c9a55a", "#9a4a2a"],
+			"tenues": ["#7a8a6a", "#8a6a5a", "#5a6a8a", "#8a7a5a"],
+			"pieces": {"yeux": ["points", "reflet", "mi_clos"], "oreilles": ["rondes"],
+				"coiffure": ["courte", "meche", "chignon", "longue", "couettes"], "cornes": ["aucune"], "queue": ["aucune"],
+				"bouche": ["rien", "sourire"], "nez": ["aucun", "point"], "pilosite": ["aucune", "courte", "moustache"],
+				"motifs": ["aucun", "rousseur", "cicatrice"], "ailes": ["aucune"]}},
+		{"id": 2, "nom": "Elfes sylvains", "taille": 1.12, "carrure": 0.86, "tete": 0.94, "ecart": 0.05,
+			"peaux": ["#eef1de", "#dde8cc", "#cfd9b6"], "cheveux": ["#e0d8b0", "#a8c070", "#6a7a4a", "#c8c8c0"],
+			"tenues": ["#5f7a4a", "#4a6a5a", "#7a8a5a"],
+			"pieces": {"yeux": ["grands", "reflet"], "oreilles": ["elfe"], "coiffure": ["longue", "meche", "chignon"],
+				"cornes": ["aucune"], "queue": ["aucune"], "bouche": ["rien", "sourire"], "nez": ["aucun"],
+				"pilosite": ["aucune"], "motifs": ["aucun", "peinture"], "ailes": ["aucune"]}},
+		{"id": 3, "nom": "Orcs", "taille": 1.06, "carrure": 1.22, "tete": 0.92, "ecart": 0.1,
+			"peaux": ["#8a9a5a", "#7a8a4a", "#9aa868", "#6f7d48"], "cheveux": ["#1f1a18", "#3a2a20"],
+			"tenues": ["#6a5a4a", "#5a4a3a", "#7a6a5a"],
+			"pieces": {"yeux": ["points", "fentes"], "oreilles": ["pointues_courtes"], "coiffure": ["crete", "aucune", "herissee"],
+				"cornes": ["aucune", "bosses"], "queue": ["aucune"], "bouche": ["defenses"], "nez": ["groin", "point"],
+				"pilosite": ["aucune", "courte"], "motifs": ["aucun", "cicatrice", "peinture"], "ailes": ["aucune"]}},
+		{"id": 4, "nom": "Lapinins", "taille": 0.86, "carrure": 0.95, "tete": 1.06, "ecart": 0.06,
+			"peaux": ["#efe6d8", "#c8b8a0", "#8a7a6a", "#f2f0ea"], "cheveux": ["#efe6d8", "#8a7a6a"],
+			"tenues": ["#8a6a7a", "#6a7a8a", "#8a8a6a"],
+			"pieces": {"yeux": ["reflet", "grands", "points"], "oreilles": ["lapin"], "coiffure": ["aucune", "meche"],
+				"cornes": ["aucune"], "queue": ["pompon"], "bouche": ["sourire", "rien"], "nez": ["truffe"],
+				"pilosite": ["aucune"], "motifs": ["aucun", "taches"], "ailes": ["aucune"]}}
+	]
+}

@@ -24,11 +24,16 @@ const MSG_MERGE_TOO_MANY := "Fusion impossible : un bloc contiendrait plus de 8 
 const MSG_MERGE_TOO_MANY_DETAILS := "Fusion impossible : un bloc contiendrait plus de 8 sortes de détails."
 const MSG_MERGE_HIDDEN := "Fusion impossible : un des deux calques est caché."
 const MSG_NO_DECOR_TYPE := "Cochez au moins un type de décor."
+const MSG_LAST_RACE := "Un monde garde au moins une race."
+const MSG_RACE_NAME_TAKEN := "Une race porte déjà ce nom."
+const EXAMPLE_RACES_PATH := "res://data/example_races.json"
 const MSG_DECOR_LOCKED := "Le décor ne peut pas aller sur un bloc verrouillé."
 
 var registry := GroundTypeRegistry.new()
 var detail_registry := DetailTypeRegistry.new()
 var decor_registry := DecorTypeRegistry.new()
+## The catalogue of race parts (ADR-0016 §1).
+var race_parts := RacePartRegistry.new()
 var world: WorldData
 var history := CommandHistory.new()
 var dir_name := ""
@@ -63,6 +68,7 @@ func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 	registry.warnings.append_array(detail_registry.warnings)
 	registry_errors.append_array(decor_registry.load_from_file(DecorTypeRegistry.DEFAULT_PATH))
 	registry.warnings.append_array(decor_registry.warnings)
+	registry_errors.append_array(race_parts.load_from_file(RacePartRegistry.DEFAULT_PATH))
 	generation_rules = GenerationRules.load_from_file()
 	registry_errors.append_array(generation_rules.errors)
 
@@ -80,7 +86,11 @@ func new_world(world_name: String, seed_text: String, template := Template.EXEMP
 		return
 	dir_name = WorldSerializer.unique_dir_name(
 		WorldSerializer.sanitize_dir_name(world_name), WorldSerializer.existing_dir_names(_worlds_root))
-	_set_world(WorldData.create_new(world_name, WorldData.parse_seed(seed_text)), -1)
+	var w := WorldData.create_new(world_name, WorldData.parse_seed(seed_text))
+	w.races = example_races()
+	for r in w.races:
+		w.reserve_race_ids(r.id)
+	_set_world(w, -1)
 	if template == Template.EXEMPLE:
 		ExampleTemplate.apply(self)
 	_set_dirty(true) # not on disk yet
@@ -948,3 +958,143 @@ func _set_dirty(value: bool) -> void:
 		return
 	is_dirty = value
 	dirty_changed.emit(value)
+
+
+# --- Races (ADR-0016) -----------------------------------------------------------------------------------
+# Race edits mark the world as modified but are not undoable (spec: no undo in the race editor at this stage).
+
+## Fresh copies of the four example races (data/example_races.json), ids 1 to 4.
+static func example_races() -> Array[RaceDef]:
+	var out: Array[RaceDef] = []
+	var data = JSON.parse_string(FileAccess.get_file_as_string(EXAMPLE_RACES_PATH))
+	if typeof(data) == TYPE_DICTIONARY and typeof(data.get("races")) == TYPE_ARRAY:
+		for d in data["races"]:
+			if typeof(d) == TYPE_DICTIONARY:
+				out.append(RaceDef.from_dict(d))
+	return out
+
+
+## A copy of the Humans named « Nouvelle race » (numbered when taken). Returns its id.
+func add_race() -> int:
+	var r := example_races()[0]
+	r.name = _free_race_name("Nouvelle race")
+	return _insert_race(r, world.races.size())
+
+
+## A copy of race id under « … (copie) », right after it. Returns its id, or -1.
+func duplicate_race(id: int) -> int:
+	var src := world.race_by_id(id)
+	if src == null:
+		return -1
+	var r := src.copy()
+	var base := "%s (copie)" % src.name
+	r.name = base
+	var n := 2
+	while world.race_name_taken(r.name):
+		r.name = "%s (copie %d)" % [src.name, n]
+		n += 1
+	return _insert_race(r, world.races.find(src) + 1)
+
+
+## Refused for the last race (with a notice).
+func remove_race(id: int) -> bool:
+	var r := world.race_by_id(id)
+	if r == null:
+		return false
+	if world.races.size() <= 1:
+		notice.emit(MSG_LAST_RACE)
+		return false
+	world.races.erase(r)
+	_races_edited()
+	return true
+
+
+## A whole race drawn at random (rng_seed -1: a random seed), named « Race surprise ». Returns its id.
+func surprise_race(rng_seed := -1) -> int:
+	var r := RaceSurprise.make(randi() if rng_seed == -1 else rng_seed, race_parts)
+	r.name = _free_race_name("Race surprise")
+	return _insert_race(r, world.races.size())
+
+
+## Names are trimmed, not empty and unique (a taken name gives a notice).
+func rename_race(id: int, race_name: String) -> bool:
+	var r := world.race_by_id(id)
+	var n := race_name.strip_edges()
+	if r == null or n.is_empty() or n == r.name:
+		return false
+	if world.race_name_taken(n, id):
+		notice.emit(MSG_RACE_NAME_TAKEN)
+		return false
+	r.name = n
+	_race_edited(r)
+	return true
+
+
+## key: taille, carrure, tete or ecart; the value is clamped to its range.
+func set_race_value(id: int, key: String, v: float) -> bool:
+	var r := world.race_by_id(id)
+	if r == null or not RaceDef.RANGES.has(key):
+		return false
+	r.set(key, RaceDef.clamp_value(key, v))
+	_race_edited(r)
+	return true
+
+
+## palette: peaux, cheveux or tenues; 1 to 8 colours.
+func set_race_colors(id: int, palette: String, colors: PackedColorArray) -> bool:
+	var r := world.race_by_id(id)
+	if r == null or not palette in RaceDef.PALETTES or colors.is_empty() or colors.size() > RaceDef.MAX_COLORS:
+		return false
+	r.set(palette, colors.duplicate())
+	_race_edited(r)
+	return true
+
+
+## Allows or forbids one variant of a part; the last allowed variant of a part stays.
+func set_race_variant(id: int, part: String, variant_id: String, allowed: bool) -> bool:
+	var r := world.race_by_id(id)
+	if r == null or not race_parts.has_variant(part, variant_id):
+		return false
+	var ids: PackedStringArray = r.permis.get(part, PackedStringArray()).duplicate()
+	if allowed == (variant_id in ids):
+		return false
+	if allowed:
+		ids.append(variant_id)
+	else:
+		var known := 0
+		for v in ids:
+			if race_parts.has_variant(part, v):
+				known += 1
+		if known <= 1:
+			return false
+		ids.remove_at(ids.find(variant_id))
+	r.permis[part] = ids
+	_race_edited(r)
+	return true
+
+
+func _insert_race(r: RaceDef, index: int) -> int:
+	r.id = world.new_race_id()
+	world.races.insert(clampi(index, 0, world.races.size()), r)
+	_races_edited()
+	return r.id
+
+
+func _free_race_name(base: String) -> String:
+	var n := base
+	var i := 2
+	while world.race_name_taken(n):
+		n = "%s %d" % [base, i]
+		i += 1
+	return n
+
+
+func _race_edited(r: RaceDef) -> void:
+	r.revision += 1
+	_races_edited()
+
+
+func _races_edited() -> void:
+	_set_dirty(true)
+	world.races_changed.emit()
+
