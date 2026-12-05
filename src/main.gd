@@ -41,6 +41,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tool=") and OS.is_debug_build(): # debug: opens on a tool (EditorUI.Tool index)
 			ui._set_tool(a.trim_prefix("--tool=").to_int())
+		if a == "--tab=races" and OS.is_debug_build(): # debug: opens on the race editor
+			ui.set_tab(EditorUI.Tab.RACES)
 	_handle_screenshot_arg()
 
 

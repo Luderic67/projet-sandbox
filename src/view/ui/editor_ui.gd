@@ -3,6 +3,8 @@ extends Control
 ## Editing interface: menu, tools and their settings, status bar, dialogs. Delegates every change to WorldSession.
 
 enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, DECOR_PLACE, DECOR_BRUSH, SELECT, MANNEQUIN }
+## The two tabs of the top bar (ADR-0016 §4): the map, or the race editor in full screen.
+enum Tab { CARTE, RACES }
 
 const SAVED_MESSAGE_SECONDS := 3.0
 const NOTICE_SECONDS := 4.0
@@ -18,6 +20,11 @@ var _session: WorldSession
 var _world_view: WorldView
 var _camera: CameraController
 var _tool := Tool.NAVIGATE
+var _tab := Tab.CARTE
+var _tab_buttons: Array[Button] = []
+var _race_editor: RaceEditor
+var _top_bar: PanelContainer
+var _status_bar: PanelContainer
 
 var _title: Label
 var _status: Label
@@ -98,6 +105,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_build_tool_panel()
 	_build_layers_panel()
 	_build_status_bar()
+	_build_race_editor()
 	_build_dialogs()
 	get_tree().auto_accept_quit = false # closing goes through request_quit()
 	_session.history.changed.connect(_refresh)
@@ -123,9 +131,22 @@ func _build_top_bar() -> void:
 	var bar := PanelContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	add_child(bar)
+	_top_bar = bar
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	bar.add_child(row)
+	var tabs := ButtonGroup.new()
+	for entry in [[Tab.CARTE, "Carte"], [Tab.RACES, "Races"]]:
+		var b := Button.new()
+		b.text = entry[1]
+		b.toggle_mode = true
+		b.button_group = tabs
+		b.button_pressed = entry[0] == _tab
+		var t: int = entry[0]
+		b.pressed.connect(func(): set_tab(t))
+		row.add_child(b)
+		_tab_buttons.append(b)
+	row.add_child(VSeparator.new())
 	_new_btn = _button("Nouveau", func(): _guard_unsaved(_open_new_dialog))
 	_load_btn = _button("Charger", func(): _guard_unsaved(_open_load_dialog))
 	_save_btn = _button("Sauvegarder", _save)
@@ -382,11 +403,42 @@ func _tool_names() -> Array:
 	return out
 
 
+## The race editor, full screen between the top bar and the status bar, shown by the « Races » tab.
+func _build_race_editor() -> void:
+	_race_editor = RaceEditor.new()
+	_race_editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_race_editor.offset_top = TOOL_PANEL_TOP - 8.0
+	_race_editor.offset_bottom = -TOOL_PANEL_BOTTOM_MARGIN + 12.0
+	_race_editor.visible = false
+	add_child(_race_editor)
+	_race_editor.setup(_session, _world_view.character_atlas())
+
+
+## Shows the map or the race editor. Ignored while a fill or a load is running.
+func set_tab(t: int) -> void:
+	if _session.is_busy():
+		_tab_buttons[_tab].set_pressed_no_signal(true)
+		return
+	_tab = t
+	var races := t == Tab.RACES
+	_tab_buttons[t].set_pressed_no_signal(true)
+	_race_editor.visible = races
+	_tool_panel.visible = not races
+	_layers_panel.visible = not races
+	_world_view.visible = not races
+	_camera.set_process_unhandled_input(not races)
+	_camera.set_process(not races)
+	if races:
+		_world_view.set_mannequin_ghost(Vector2.ZERO, -1, false)
+		_world_view.set_brush_cursor(Vector2.ZERO, 0.0, false)
+
+
 func _build_status_bar() -> void:
 	var bar := PanelContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(bar)
+	_status_bar = bar
 	_status = Label.new()
 	bar.add_child(_status)
 
@@ -729,7 +781,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _session.is_busy():
+		if _session.is_busy() or _tab == Tab.RACES:
 			return
 		var pos := _world_view.get_global_mouse_position()
 		match _tool:
@@ -773,6 +825,9 @@ func _process(_delta: float) -> void:
 		return
 	var mouse := _world_view.get_global_mouse_position()
 	var c := WorldData.chunk_coord_at(mouse)
+	if _tab == Tab.RACES:
+		_status.text = _status_message if Time.get_ticks_msec() / 1000.0 < _status_message_until else ""
+		return
 	if _tool == Tool.UNLOCK:
 		_world_view.set_hover_chunk(c, true)
 	var brush_tool := _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH

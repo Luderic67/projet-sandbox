@@ -1,0 +1,172 @@
+extends TestCase
+
+var _nodes: Array[Node] = []
+
+
+func after_each():
+	for n in _nodes:
+		n.free()
+	_nodes.clear()
+
+
+func _ui(s: WorldSession) -> EditorUI:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var view := WorldView.new()
+	var cam := CameraController.new()
+	var ui := EditorUI.new()
+	for n in [view, cam, ui]:
+		root.add_child(n)
+		_nodes.append(n)
+	view.bind_world(s.world, s.registry, null, null, s.race_parts)
+	ui.setup(s, view, cam)
+	return ui
+
+
+func _session() -> WorldSession:
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	return s
+
+
+func _editor(s: WorldSession) -> RaceEditor:
+	var ui := _ui(s)
+	ui.set_tab(EditorUI.Tab.RACES)
+	return ui._race_editor
+
+
+func test_onglet_races_cache_la_carte():
+	var s := _session()
+	var ui := _ui(s)
+	assert_false(ui._race_editor.visible)
+	ui.set_tab(EditorUI.Tab.RACES)
+	assert_true(ui._race_editor.visible)
+	assert_false(ui._tool_panel.visible)
+	assert_false(ui._layers_panel.visible)
+	assert_false(ui._world_view.visible)
+	assert_false(ui._camera.is_processing_unhandled_input())
+	ui.set_tab(EditorUI.Tab.CARTE)
+	assert_false(ui._race_editor.visible)
+	assert_true(ui._tool_panel.visible)
+	assert_true(ui._layers_panel.visible)
+	assert_true(ui._world_view.visible)
+	assert_true(ui._camera.is_processing_unhandled_input())
+
+
+func test_la_liste_a_les_quatre_races_et_choisit_la_premiere():
+	var e := _editor(_session())
+	assert_eq(e.race_list().item_count, 4)
+	assert_eq(e.race_list().get_item_text(2), "Orcs")
+	assert_eq(e.selected_id, 1)
+	assert_eq(e.name_edit().text, "Humains")
+
+
+func test_ajouter_une_race_la_choisit():
+	var s := _session()
+	var e := _editor(s)
+	e.add_button().pressed.emit()
+	assert_eq(e.race_list().item_count, 5)
+	assert_eq(s.world.race_by_id(e.selected_id).name, "Nouvelle race")
+	assert_eq(e.name_edit().text, "Nouvelle race")
+	assert_eq(e.race_list().get_selected_items(), PackedInt32Array([4]))
+
+
+func test_dupliquer_et_race_surprise():
+	var s := _session()
+	var e := _editor(s)
+	e.select(2)
+	e.duplicate_button().pressed.emit()
+	assert_eq(s.world.race_by_id(e.selected_id).name, "Elfes sylvains (copie)")
+	e.surprise_button().pressed.emit()
+	assert_eq(s.world.race_by_id(e.selected_id).name, "Race surprise")
+	assert_eq(e.race_list().item_count, 6)
+
+
+func test_supprimer_jusqu_a_la_derniere():
+	var s := _session()
+	var e := _editor(s)
+	var notices := []
+	s.notice.connect(func(t): notices.append(t))
+	for i in 4:
+		e.delete_selected()
+	assert_eq(s.world.races.size(), 1)
+	assert_eq(notices, [WorldSession.MSG_LAST_RACE])
+	assert_eq(e.race_list().item_count, 1)
+	assert_eq(e.selected_id, s.world.races[0].id)
+
+
+func test_la_derniere_variante_reste_cochee():
+	var s := _session()
+	var e := _editor(s)
+	var chip := e.chip("oreilles", "rondes")
+	assert_true(chip.button_pressed)
+	chip.button_pressed = false
+	assert_true(e.chip("oreilles", "rondes").button_pressed)
+	assert_eq(Array(s.world.race_by_id(1).permis["oreilles"]), ["rondes"])
+	e.chip("oreilles", "elfe").button_pressed = true
+	assert_eq(Array(s.world.race_by_id(1).permis["oreilles"]), ["rondes", "elfe"])
+	assert_eq(e.part_count("oreilles"), "2 / 7")
+
+
+func test_curseur_taille_a_140():
+	var s := _session()
+	var e := _editor(s)
+	e.slider("taille").value = 140
+	assert_eq(s.world.race_by_id(1).taille, 1.4)
+	e.slider("ecart").value = 15
+	assert_eq(s.world.race_by_id(1).ecart, 0.15)
+
+
+func test_palettes():
+	var s := _session()
+	var e := _editor(s)
+	var n := s.world.race_by_id(1).tenues.size()
+	e.add_color("tenues")
+	assert_eq(s.world.race_by_id(1).tenues.size(), n + 1)
+	assert_eq(e.palette_buttons("tenues").size(), n + 1)
+	e.remove_color("tenues", 0)
+	assert_eq(s.world.race_by_id(1).tenues.size(), n)
+	s.set_race_colors(1, "peaux", PackedColorArray([Color.RED]))
+	e.remove_color("peaux", 0) # the last colour stays
+	assert_eq(s.world.race_by_id(1).peaux, PackedColorArray([Color.RED]))
+	assert_eq(e.palette_buttons("peaux").size(), 1)
+
+
+func test_renommer_refuse_vide_ou_pris():
+	var s := _session()
+	var e := _editor(s)
+	e.name_edit().text = "Orcs"
+	e.name_edit().text_submitted.emit("Orcs")
+	assert_eq(s.world.race_by_id(1).name, "Humains")
+	assert_eq(e.name_edit().text, "Humains")
+	e.name_edit().text = "  "
+	e.name_edit().text_submitted.emit("  ")
+	assert_eq(e.name_edit().text, "Humains")
+	e.name_edit().text = "Nains"
+	e.name_edit().text_submitted.emit("Nains")
+	assert_eq(s.world.race_by_id(1).name, "Nains")
+	assert_eq(e.race_list().get_item_text(0), "Nains")
+
+
+func test_changer_de_monde_reprend_la_premiere_race():
+	var s := _session()
+	var e := _editor(s)
+	e.select(3)
+	s.add_race()
+	s.new_world("n", "2", WorldSession.Template.VIERGE)
+	assert_eq(e.race_list().item_count, 4)
+	assert_eq(e.selected_id, 1)
+	assert_eq(e.name_edit().text, "Humains")
+
+
+func test_l_apercu_montre_la_race_choisie():
+	var s := _session()
+	var e := _editor(s)
+	e.select(4)
+	var groups := e.preview().character_view().groups()
+	assert_true(groups.size() >= 73, str(groups.size())) # 1 + 12 + 60
+	for g in groups:
+		for m in g.members:
+			assert_eq(m.x, 4)
+	e.preview().set_view_mode(RacePreview.View.GROUPES)
+	var sizes := e.preview().character_view().groups().map(func(g): return g.members.size())
+	assert_eq(sizes.slice(0, 3), [1, 2, 3])

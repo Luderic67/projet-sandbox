@@ -167,6 +167,11 @@ func set_mannequin_ghost(world_pos: Vector2, race_id: int, visible_flag: bool) -
 	_ghost_characters.set_groups([g] as Array[CharacterGroup])
 
 
+## The atlas of the character parts (null until a race catalogue is bound).
+func character_atlas() -> CharacterAtlas:
+	return _character_atlas
+
+
 func character_view() -> CharacterView:
 	return _characters
 

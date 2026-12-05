@@ -162,3 +162,11 @@ func test_aller_retour_dictionnaire():
 	assert_eq(JSON.stringify(back.to_dict()), JSON.stringify(r.to_dict()))
 	assert_eq(r.to_dict()["nom"], "Elfes sylvains")
 	assert_eq(r.to_dict()["peaux"][0], "#eef1de")
+
+
+func test_la_palette_rendue_est_une_copie():
+	var r := RaceDef.examples()[0]
+	var n := r.peaux.size()
+	var p := r.palette("peaux")
+	p.remove_at(0)
+	assert_eq(r.peaux.size(), n)

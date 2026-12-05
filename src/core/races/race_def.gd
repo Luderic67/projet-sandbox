@@ -45,11 +45,12 @@ static func clamp_value(key: String, v: float) -> float:
 	return clampf(v, r[0], r[1])
 
 
+## A copy of palette key (editing it does not change the race).
 func palette(key: String) -> PackedColorArray:
 	match key:
-		"peaux": return peaux
-		"cheveux": return cheveux
-		_: return tenues
+		"peaux": return peaux.duplicate()
+		"cheveux": return cheveux.duplicate()
+		_: return tenues.duplicate()
 
 
 ## The race as written in world.json and example_races.json (ADR-0016 §5). Colours as #rrggbb.
