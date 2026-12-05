@@ -8,7 +8,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | 1 · Terrain et terraforming | [Le monde](../world/README.md) | **En vérification** |
 | | 1b · Calques et détails (petites herbes, fleurs, cailloux) | [Le monde](../world/README.md#calques-et-détails-palier-1b) | **En vérification** |
 | | 1c · Sols et détails enrichis (11 sols, 22 détails, traces qui s'adaptent au sol) | [Le monde](../world/README.md#sols-et-détails-enrichis-palier-1c) | **En vérification** |
-| | 3 · Décor (20 types, pose au clic et au pinceau, couleur, sélection) ² | [Le monde](../world/README.md#décor-palier-3) | **En conception** |
+| | 3 · Décor (20 types, pose au clic et au pinceau, couleur, sélection) ² | [Le monde](../world/README.md#décor-palier-3) | **En vérification** |
 | | 2 · Eau et chemins | [Le monde](../world/README.md) | **À construire** |
 | | Bâtiments | — | Reporté |
 | | Zones (régions, villes, points d'apparition) | — | Reporté |

@@ -27,6 +27,7 @@ L'ADR-0013 prévoyait déjà que le décor serait « une autre sorte de calque (
   - `dessin` : le nom d'une fonction de dessin connue du jeu ;
   - `couleur` : la couleur naturelle de la masse, en `#rrggbb` ;
   - `etendue` : la taille en unités du monde de la case de dessin, à la taille 1 ;
+    - *Mise à jour (2026-12-05, tâche 12) :* l'étendue découle du rayon. Les dessins n'occupent pas la même part de leur case : un rocher y est bien plus petit qu'un chêne. `DecorPainter.MASS_RADIUS` donne le rayon de masse de chaque dessin en unités d'esquisse, et `etendue = rayon × 150 ÷ ce rayon`. La masse dessinée mesure ainsi son `rayon` dans le monde, qui suit l'échelle de la spec (un buisson ≈ un aventurier). Un test vérifie cette règle à 10 % près pour chaque type. Les valeurs du plan donnaient de 33 à 86 % du rayon.
   - `rayon` : le rayon de la masse en unités, pour la sélection au clic ;
   - `ombre` : `[rx, ry]`, les rayons de l'ombre en unités ;
   - `formes` : le nombre de formes, au moins 3.
