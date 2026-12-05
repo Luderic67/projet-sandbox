@@ -69,6 +69,7 @@ La maquette validée (`docs/maquettes/races-editeur.html`) contient les dessins 
   - des cases de **192 px** qui couvrent **24 × 24 unités**, soit **8 px par unité**. C'est net à 400 % sur la carte, même pour une race à 140 %, et presque à 1 pour 1 dans l'aperçu à 600 % ;
   - un rendu en `SubViewport` sur-échantillonné, lu une fois en `Image` avec mipmaps ;
   - environ 75 cases sur 8 colonnes, soit environ 47 Mo de mémoire vidéo avec les mipmaps. C'est à mesurer. Si c'est trop, on passe à 6 px par unité, ce qui reste à 1 pour 1 à 400 % pour une race normale.
+    - *Mise à jour (2026-12-05, tâche 6) :* les cases de 192 px couvrent **32 × 32 unités, soit 6 px par unité**. Les oreilles de lapin montent à 14,7 unités au-dessus du centre de la tête, et les bois de cerf et les ailes débordent aussi d'une case de 24 unités. Chaque case est centrée sur l'ancre de son dessin (`CharacterPainter.anchor`) : le centre de la tête pour les pièces de tête, le point à 12 unités au-dessus du pied pour le corps, la queue et les ailes, le centre pour l'ombre et l'anneau. L'atlas compte 72 cases sur 9 rangées (1 536 × 1 728 px), environ 14 Mo par atlas avec les mipmaps, 42 Mo pour les trois.
 - La couleur `"fixe"` d'une variante est dessinée telle quelle dans `dessus`, avec un `masse` vide.
 
 ### 3. Affichage
