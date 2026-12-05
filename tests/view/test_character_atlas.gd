@@ -33,6 +33,8 @@ func test_chaque_dessin_a_sa_case_avant_la_cuisson():
 		assert_false(seen.has(c), "case en double : %s" % d)
 		seen[c] = true
 	assert_eq(atlas.cell("inconnu"), -1)
+	# The view packs the cell in 7 bits (half-float custom data, ADR-0016 §3 update of task 7).
+	assert_true(seen.size() <= 128, "%d cases" % seen.size())
 	var rows := ceili(float(seen.size()) / CharacterAtlas.COLUMNS)
 	assert_eq(atlas.size(), Vector2(8 * 192, rows * 192))
 	assert_eq(atlas.region(9), Rect2(192, 192, 192, 192))

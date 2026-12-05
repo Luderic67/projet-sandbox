@@ -190,6 +190,8 @@ func _refresh_portraits() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree(): # the map tab: no walking bands to rebuild
+		return
 	_time += delta
 	if _view_mode == View.GROUPES and not _bands.is_empty():
 		_move_bands()

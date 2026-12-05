@@ -170,3 +170,19 @@ func test_l_apercu_montre_la_race_choisie():
 	e.preview().set_view_mode(RacePreview.View.GROUPES)
 	var sizes := e.preview().character_view().groups().map(func(g): return g.members.size())
 	assert_eq(sizes.slice(0, 3), [1, 2, 3])
+
+
+func test_l_apercu_cache_ne_travaille_pas():
+	var s := _session()
+	var ui := _ui(s)
+	ui.set_tab(EditorUI.Tab.RACES)
+	var p := ui._race_editor.preview()
+	p.set_view_mode(RacePreview.View.GROUPES)
+	var band: CharacterGroup = p.character_view().groups()[3]
+	var before := band.foot
+	p._process(0.5)
+	assert_true(band.foot != before)
+	ui.set_tab(EditorUI.Tab.CARTE)
+	before = band.foot
+	p._process(0.5)
+	assert_eq(band.foot, before)
