@@ -11,6 +11,7 @@ extends Node
 ## `-- --demo-grounds` (debug builds) paints one patch of each ground type.
 ## `-- --demo-details` (debug builds) paints one patch of each detail kind on 6 different grounds.
 ## `-- --demo-decor` (debug builds) places the 3 shapes of each decor type on grass, then each type recoloured.
+## `-- --bench-decor` (debug builds) measures a dense forest on 16 then 64 blocks (ADR-0015, task 12), then quits.
 
 var session: WorldSession
 var world_view: WorldView
@@ -27,7 +28,7 @@ func _ready() -> void:
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
-			"--demo-details", "--bench-details", "--demo-decor"]
+			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -138,6 +139,11 @@ func _handle_screenshot_arg() -> void:
 	if OS.is_debug_build() and "--bench-details" in args:
 		await get_tree().create_timer(1.0).timeout
 		await _bench_details()
+		get_tree().quit()
+		return
+	if OS.is_debug_build() and "--bench-decor" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_decor()
 		get_tree().quit()
 		return
 	if OS.is_debug_build() and "--bench-stroke" in args:
@@ -413,6 +419,87 @@ func _bench_details() -> void:
 	await _bench_stroke(512.0, 8000.0, GroundBrush.Mode.PAINT)
 
 
+
+
+# --- Decor measures (ADR-0015, task 12) -----------------------------------------
+
+## Debug: a dense forest (density 1, spacing 40) on the 16 starting blocks, then on 64: frames per second zoomed out
+## and at 100 % (vsync off), the time per frame of a decor brush stroke, video memory.
+func _bench_decor() -> void:
+	var o := float(WorldData.CHUNK_SIZE)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	var vram0 := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
+	print("bench-decor mémoire vidéo au départ (atlas compris) : %.1f Mo, textures %.1f Mo" % [vram0 / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
+	session.decor_seed(1)
+	for side: int in [4, 8]:
+		var first: int = 8 - side / 2
+		for y in side:
+			for x in side:
+				var c := Vector2i(first + x, first + y)
+				if not session.world.is_unlocked(c):
+					session.execute(UnlockChunkCommand.new(session.world, c))
+		var area := Rect2(Vector2(first, first) * o, Vector2(side, side) * o)
+		session.set_active_layer(session.add_layer("Forêt %d" % (side * side)))
+		var t0 := Time.get_ticks_msec()
+		var forest := DecorSettings.of(PackedStringArray(["chene", "bouleau", "sapin", "buisson", "rocher"]))
+		forest.diametre = 512.0
+		forest.densite = 1.0
+		forest.espacement = 40.0
+		session.begin_decor_stroke(forest)
+		var y := area.position.y + 180.0
+		var k := 0
+		while y < area.end.y:
+			session.decor_stroke_to(Vector2(area.position.x + 180.0 if k % 2 == 0 else area.end.x - 180.0, y))
+			session.decor_stroke_to(Vector2(area.end.x - 180.0 if k % 2 == 0 else area.position.x + 180.0, y))
+			y += 360.0
+			k += 1
+		session.end_decor_stroke()
+		var total := 0
+		for l in session.world.layers:
+			total += l.decor.count()
+		print("bench-decor %d blocs : %d éléments posés en %d ms" % [side * side, total, Time.get_ticks_msec() - t0])
+		camera.position = area.get_center()
+		camera.zoom = Vector2.ONE * (get_viewport().get_visible_rect().size.y / area.size.y)
+		await _bench_idle()
+		var far := await _bench_fps(2.0)
+		camera.zoom = Vector2.ONE
+		await _bench_idle()
+		var near := await _bench_fps(2.0)
+		print("bench-decor %d blocs : dézoomé (%d %%) %.0f i/s (pire %.1f ms), à 100 %% %.0f i/s (pire %.1f ms), mémoire vidéo %.1f Mo" % [
+			side * side, roundi(get_viewport().get_visible_rect().size.y / area.size.y * 100.0), far[0], far[1],
+			near[0], near[1], Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	# A stroke of the decor brush at 100 %, 2000 units per second, on a fresh layer above the forests.
+	session.set_active_layer(session.add_layer("Trait"))
+	var stroke := DecorSettings.of(PackedStringArray(["chene", "buisson"]))
+	stroke.diametre = 512.0
+	stroke.densite = 1.0
+	var start := Vector2(5.2, 8.5) * o
+	session.begin_decor_stroke(stroke)
+	var last := Time.get_ticks_usec()
+	var t_start := last
+	var brush_us := 0
+	var worst := 0.0
+	var frames := 0
+	while true:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		worst = maxf(worst, (now - last) / 1000.0)
+		last = now
+		var p := start + Vector2((now - t_start) / 1e6 * 2000.0, 0.0)
+		camera.position = p
+		var b0 := Time.get_ticks_usec()
+		session.decor_stroke_to(p)
+		brush_us += Time.get_ticks_usec() - b0
+		frames += 1
+		if p.x > 10.8 * o:
+			break
+	session.end_decor_stroke()
+	print("bench-decor trait du pinceau de décor : %.2f ms de pinceau par image, pire image %.1f ms, %d images" % [
+		brush_us / 1000.0 / frames, worst, frames])
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 
 
 # --- Layer measures (ADR-0013, « Mesures ») -------------------------------------

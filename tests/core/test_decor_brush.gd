@@ -152,3 +152,26 @@ func test_gomme_sans_decor_ne_touche_pas_au_decor():
 		s.stroke_to(p)
 	s.end_stroke()
 	assert_eq(l.decor.count(), n)
+
+
+func test_foret_dense_sur_quatre_blocs_reste_rapide():
+	# Density 1, spacing 40 on 2 × 2 blocks (about 1 800 elements): the spacing checks must stay local.
+	var s := _session()
+	var st := _settings(["chene", "buisson"])
+	st.diametre = 512.0
+	var t0 := Time.get_ticks_msec()
+	s.begin_decor_stroke(st)
+	var y := 6.0 * O + 180.0
+	var k := 0
+	while y < 8.0 * O:
+		s.decor_stroke_to(Vector2(6.0 * O + 180.0 if k % 2 == 0 else 8.0 * O - 180.0, y))
+		s.decor_stroke_to(Vector2(8.0 * O - 180.0 if k % 2 == 0 else 6.0 * O + 180.0, y))
+		y += 360.0
+		k += 1
+	s.end_decor_stroke()
+	var ms := Time.get_ticks_msec() - t0
+	var n := s.active_layer().decor.count()
+	print("forêt dense 2 × 2 blocs : %d éléments en %d ms" % [n, ms])
+	assert_true(n > 1200, "forêt dense : %d" % n)
+	assert_true(ms < 500, "posée en %d ms" % ms)
+	assert_true(_min_distance(s.active_layer()) >= 40.0 - 1e-3)
