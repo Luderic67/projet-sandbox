@@ -26,6 +26,18 @@ float segDist(vec2 p, vec2 a, vec2 b, out float t) {
 }
 vec3 tint(vec3 c, float teinte) { float t = (teinte - 0.5) * 0.12; return c * vec3(1.0 + t, 1.0, 1.0 - t); }
 vec2 rot(vec2 p, float a) { return vec2(cos(a) * p.x + sin(a) * p.y, -sin(a) * p.x + cos(a) * p.y); }
+// fbm with each octave turned: for noise that a sharp threshold cuts into patches, where the lattices of a plain
+// fbm show as straight edges.
+float fbmTurned(vec2 x, float s, int octaves) {
+  float f = 0.0, amp = 0.5;
+  x = rot(x, 0.45);
+  for (int i = 0; i < octaves; i++) {
+    f += amp * vnoise(x, s + float(i) * 13.0);
+    x = rot(x * 2.03, 0.83);
+    amp *= 0.5;
+  }
+  return f / (1.0 - pow(0.5, float(octaves)));
+}
 
 vec3 terreBattue(vec2 wp, float B, float F, float detail) {
   vec3 base = vec3(124.0, 102.0, 74.0) / 255.0;
@@ -103,7 +115,9 @@ vec3 sableRides(vec2 wp, float B, float F, float detail) {
 }
 vec3 sableFin(vec2 wp, float B, float F, float detail) {
   vec3 base = vec3(200.0, 183.0, 144.0) / 255.0;
-  float D = fbm(wp / 120.0, 931.0, 4);
+  // damp patches: the threshold below brings out the square lattice of the noise, so every octave is turned
+  // (the lattices no longer line up: curved edges instead of straight ones)
+  float D = fbmTurned(wp / 120.0, 931.0, 4);
   base = mix(base, base * vec3(0.80, 0.78, 0.77), (1.0 - smoothstep(0.25, 0.42, D)) * 0.8);
   vec2 wn = normalize(WIND);
   vec2 wpp = vec2(-wn.y, wn.x);

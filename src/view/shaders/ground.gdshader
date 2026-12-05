@@ -44,15 +44,17 @@ float hash12(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
+// The seed offset is a whole number: every corner is then an exact integer, the same whichever cell computes it
+// (a fractional offset rounds differently from one cell to the next, and the hash turns that into seams).
 float vnoise(vec2 x, float s) {
 	vec2 i = floor(x);
 	vec2 f = x - i;
 	vec2 u = f * f * (3.0 - 2.0 * f);
-	vec2 o = vec2(s * 17.13, s * 31.71);
-	float a = hash12(i + o);
-	float b = hash12(i + vec2(1.0, 0.0) + o);
-	float c = hash12(i + vec2(0.0, 1.0) + o);
-	float d = hash12(i + vec2(1.0, 1.0) + o);
+	i += floor(vec2(s * 17.13, s * 31.71));
+	float a = hash12(i);
+	float b = hash12(i + vec2(1.0, 0.0));
+	float c = hash12(i + vec2(0.0, 1.0));
+	float d = hash12(i + vec2(1.0, 1.0));
 	return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
 }
 
