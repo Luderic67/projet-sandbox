@@ -194,3 +194,13 @@ func test_case_de_l_atlas_connue_avant_la_cuisson_des_textures():
 	assert_eq(_view.item_instance(l.id, it.id)["region"], Rect2(384, 0, 192, 192))
 	var uv: Rect2 = _view.item_instance(l.id, it.id)["uv"]
 	assert_true(uv.is_equal_approx(Rect2(0.25, 0.0, 0.125, 0.125)), "case en UV : %s" % uv)
+
+
+func test_etendue_donne_au_dessin_la_taille_de_son_rayon():
+	# La masse de chaque dessin, une fois la case mise à l'étendue, mesure son rayon dans le monde : c'est le rayon
+	# qui suit l'échelle de la spec (un grand arbre ≈ trois aventuriers de large, un buisson ≈ un).
+	for d in _registry.defs():
+		assert_true(DecorPainter.MASS_RADIUS.has(d.dessin), d.dessin)
+		var world_radius: float = DecorPainter.MASS_RADIUS.get(d.dessin, 0.0) * d.etendue / DecorPainter.SKETCH
+		assert_true(absf(world_radius - d.rayon) <= d.rayon * 0.1,
+			"%s : masse dessinée %.1f, rayon %.1f" % [d.id, world_radius, d.rayon])

@@ -17,6 +17,14 @@ const DARK := Color("#15130f")
 const ROCK_OUT := Color("#171513")
 const SKETCH := 150.0
 const CENTER := Vector2(75, 75)
+## Radius of each drawing's mass around CENTER, in sketch units: what the type's rayon measures in the world, so
+## that etendue = rayon × SKETCH ÷ this radius. For the log, a circle covering most of its length.
+const MASS_RADIUS := {
+	"chene": 36.0, "bouleau": 26.0, "saule": 36.0, "sapin": 30.0, "pin": 35.0, "epicea_neige": 30.0,
+	"arbre_mort": 40.0, "buisson": 19.0, "buisson_baies": 19.0, "ronces": 30.0, "fougeres": 30.0, "roseaux": 25.0,
+	"hautes_herbes": 30.0, "champignons": 17.0, "rocher": 22.0, "rocher_moussu": 32.0, "eboulis": 30.0,
+	"menhir": 19.0, "souche": 16.0, "tronc": 30.0,
+}
 
 var _ci: CanvasItem
 var _pass := 0

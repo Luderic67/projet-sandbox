@@ -27,7 +27,7 @@ func test_catalogue_par_defaut():
 	var chene := r.get_def("chene")
 	assert_eq(chene.name, "Chêne")
 	assert_eq(chene.famille, "arbres")
-	assert_eq(chene.etendue, 84.0)
+	assert_eq(chene.etendue, 108.0)
 	assert_eq(chene.rayon, 26.0)
 	assert_eq(chene.couleur.to_html(false), "3a4e2d")
 	assert_eq(chene.formes, 3)
