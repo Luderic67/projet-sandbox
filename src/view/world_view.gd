@@ -30,9 +30,13 @@ var _hover_visible := false
 var _background: LockedBackground
 var _cursor: BrushCursor
 var _mannequins: Mannequins
+var _decor: DecorView
+var _decor_atlas: DecorAtlas
 
 
-func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailTypeRegistry = null) -> void:
+## decor: the decor catalogue (ADR-0015); without it no decor is shown.
+func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailTypeRegistry = null,
+		decor: DecorTypeRegistry = null) -> void:
 	if _world != null:
 		_world.chunk_unlocked.disconnect(_on_chunk_unlocked)
 		_world.chunk_locked.disconnect(_on_chunk_locked)
@@ -57,6 +61,9 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	_world.layers_changed.connect(_on_layers_changed)
 	for c in _world.unlocked_coords():
 		_add_view(c)
+	if decor != null:
+		_ensure_decor(decor)
+		_decor.bind(world, decor, _decor_atlas)
 	clear_mannequins()
 	_hover_visible = false
 	queue_redraw()
@@ -254,3 +261,36 @@ class BrushCursor extends Node2D:
 
 	func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 96, BRUSH_COLOR, -1.0)
+
+
+# --- Decor (ADR-0015 §4) ---------------------------------------------------------------------------------
+
+## Ghost of the element the place tool would put (null hides it).
+func set_decor_ghost(item: DecorItem) -> void:
+	if _decor != null:
+		_decor.set_ghost(item)
+
+
+func set_decor_selection(layer_id: int, ids: PackedInt32Array) -> void:
+	if _decor != null:
+		_decor.set_selection(layer_id, ids)
+
+
+func set_selection_rect(r: Rect2, visible_flag: bool) -> void:
+	if _decor != null:
+		_decor.set_selection_rect(r, visible_flag)
+
+
+func decor_view() -> DecorView:
+	return _decor
+
+
+func _ensure_decor(registry: DecorTypeRegistry) -> void:
+	if _decor != null:
+		return
+	_decor_atlas = DecorAtlas.new()
+	add_child(_decor_atlas)
+	_decor_atlas.build(registry)
+	_decor = DecorView.new()
+	_decor.z_index = 1 # above the chunks, under the mannequins and the brush cursor
+	add_child(_decor)

@@ -10,6 +10,7 @@ extends Node
 ## `-- --demo-layers` (debug builds) builds the layers mockup scene: grass, a dirt path, details, a regular band.
 ## `-- --demo-grounds` (debug builds) paints one patch of each ground type.
 ## `-- --demo-details` (debug builds) paints one patch of each detail kind on 6 different grounds.
+## `-- --demo-decor` (debug builds) places the 3 shapes of each decor type on grass, then each type recoloured.
 
 var session: WorldSession
 var world_view: WorldView
@@ -26,7 +27,7 @@ func _ready() -> void:
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
-			"--demo-details", "--bench-details"]
+			"--demo-details", "--bench-details", "--demo-decor"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -40,7 +41,7 @@ func _ready() -> void:
 
 
 func _on_world_replaced(world: WorldData) -> void:
-	world_view.bind_world(world, session.registry, session.detail_registry)
+	world_view.bind_world(world, session.registry, session.detail_registry, session.decor_registry)
 	camera.frame_rect(_unlocked_rect(world))
 
 
@@ -154,6 +155,8 @@ func _handle_screenshot_arg() -> void:
 		_demo_grounds()
 	if OS.is_debug_build() and "--demo-details" in args:
 		_demo_details()
+	if OS.is_debug_build() and "--demo-decor" in args:
+		_demo_decor()
 	if OS.is_debug_build() and "--demo-layers" in args:
 		_demo_layers()
 	for arg in args:
@@ -313,6 +316,35 @@ func _demo_details() -> void:
 			session.stroke_to(c + Vector2(-40, 0))
 			session.stroke_to(c + Vector2(40, 0))
 		session.end_stroke()
+
+
+## Debug: the decor catalogue in game (ADR-0015 §4): rows of 4 per type (its 3 shapes, then shape 0 recoloured),
+## 5 types per row, on grass. Origin: the top-left unlocked chunk.
+func _demo_decor() -> void:
+	var o := float(WorldData.CHUNK_SIZE)
+	var top_left := Vector2i(99, 99)
+	for c in session.world.unlocked_coords():
+		top_left = Vector2i(mini(top_left.x, c.x), mini(top_left.y, c.y))
+	var origin := Vector2(top_left) * o
+	session.add_layer("Sol")
+	for row in 4:
+		session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 512.0, 1.0, 1.0))
+		session.stroke_to(origin + Vector2(80, 200 + row * 512))
+		session.stroke_to(origin + Vector2(2 * o - 80, 200 + row * 512))
+		session.end_stroke()
+	session.add_layer("Décors")
+	var defs := session.decor_registry.defs()
+	var tints := [Color("#a0522d"), Color("#6a4c8a"), Color("#b8a040"), Color("#40708a")]
+	for t in defs.size():
+		var cell := origin + Vector2(70 + (t % 5) * 300, 90 + (t / 5) * 150)
+		for k in 4:
+			var it := DecorItem.new()
+			it.type_id = defs[t].id
+			it.forme = k % 3
+			if k == 3:
+				it.naturelle = false
+				it.couleur = tints[t % tints.size()]
+			session.place_decor(it, cell + Vector2(k * 70, 0))
 
 
 func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:
