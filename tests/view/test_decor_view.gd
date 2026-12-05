@@ -54,62 +54,6 @@ func test_peintre_connait_les_20_dessins():
 		assert_true(DecorPainter.new().has_method("_d_" + d.dessin), d.dessin)
 
 
-func test_ajouter_cree_noeud_et_ombre_retirer_les_libere():
-	var w := _world_with_layers(1)
-	var l := w.layers[0]
-	_view.bind(w, _registry, _atlas)
-	var it := _item(w, "chene", MID)
-	l.add_decor(it)
-	var node := _view.item_node(l.id, it.id)
-	assert_not_null(node)
-	assert_not_null(_view.shadow_node(l.id, it.id))
-	l.remove_decor(it.id)
-	assert_null(_view.item_node(l.id, it.id))
-	assert_null(_view.shadow_node(l.id, it.id))
-	assert_true(node.is_queued_for_deletion())
-
-
-func test_noeud_a_la_position_angle_taille_et_couleur():
-	var w := _world_with_layers(1)
-	var l := w.layers[0]
-	var it := _item(w, "rocher", MID + Vector2(3, 4))
-	it.angle = 1.25
-	it.taille = 1.5
-	it.forme = 2
-	it.naturelle = false
-	it.couleur = Color("#a03c28")
-	it.ecart = Vector3(0.02, 0.1, -0.1)
-	it.opacite = 0.5
-	l.add_decor(it)
-	_view.bind(w, _registry, _atlas)
-	var node := _view.item_node(l.id, it.id)
-	var def := _registry.get_def("rocher")
-	assert_eq(node.position, MID + Vector2(3, 4))
-	assert_almost_eq(node.rotation, 1.25, "angle")
-	assert_almost_eq(node.scale.x, 1.5 * def.etendue / DecorAtlas.CELL, "taille × étendue ÷ case")
-	assert_eq(node.region_rect, _atlas.region("rocher", 2))
-	var fc := it.final_color(def.couleur)
-	assert_true(node.self_modulate.is_equal_approx(Color(fc.r, fc.g, fc.b, 0.5)), str(node.self_modulate))
-	var moved := it.copy()
-	moved.pos = MID + Vector2(50, 0)
-	moved.naturelle = true
-	l.replace_decor(moved)
-	assert_eq(_view.item_node(l.id, it.id).position, MID + Vector2(50, 0), "suit la modification")
-	var natural := moved.final_color(def.couleur)
-	assert_true(_view.item_node(l.id, it.id).self_modulate.is_equal_approx(Color(natural.r, natural.g, natural.b, 0.5)))
-
-
-func test_ombre_decalee_en_bas_a_droite_et_sans_rotation():
-	var w := _world_with_layers(1)
-	var it := _item(w, "chene", MID)
-	it.angle = 2.0
-	w.layers[0].add_decor(it)
-	_view.bind(w, _registry, _atlas)
-	var sh := _view.shadow_node(w.layers[0].id, it.id)
-	assert_true(sh.position.x > MID.x and sh.position.y > MID.y, str(sh.position))
-	assert_almost_eq(sh.rotation, 0.0, "ne tourne pas")
-
-
 func test_calques_suivent_ordre_visibilite_et_opacite():
 	var w := _world_with_layers(3)
 	_view.bind(w, _registry, _atlas)
@@ -129,15 +73,6 @@ func test_calques_suivent_ordre_visibilite_et_opacite():
 	assert_null(_view.layer_node(removed.id))
 
 
-func test_type_inconnu_sans_noeud():
-	var w := _world_with_layers(1)
-	var it := _item(w, "baobab", MID)
-	w.layers[0].add_decor(it)
-	_view.bind(w, _registry, _atlas)
-	assert_null(_view.item_node(w.layers[0].id, it.id))
-	assert_null(_view.shadow_node(w.layers[0].id, it.id))
-
-
 func test_fantome_et_selection():
 	var w := _world_with_layers(1)
 	var it := _item(w, "chene", MID)
@@ -152,3 +87,110 @@ func test_fantome_et_selection():
 	_view.set_selection(w.layers[0].id, PackedInt32Array([it.id]))
 	assert_eq(_view.selection_circles().size(), 1)
 	assert_almost_eq(_view.selection_circles()[0].z, _registry.get_def("chene").rayon, "rayon × taille")
+func test_ajouter_cree_instance_et_ombre_retirer_les_enleve():
+	var w := _world_with_layers(1)
+	var l := w.layers[0]
+	_view.bind(w, _registry, _atlas)
+	var it := _item(w, "chene", MID)
+	l.add_decor(it)
+	assert_false(_view.item_instance(l.id, it.id).is_empty())
+	assert_false(_view.shadow_instance(l.id, it.id).is_empty())
+	assert_eq(_view.draw_order(l.id), PackedInt32Array([it.id]))
+	l.remove_decor(it.id)
+	assert_true(_view.item_instance(l.id, it.id).is_empty())
+	assert_true(_view.shadow_instance(l.id, it.id).is_empty())
+	assert_eq(_view.draw_order(l.id).size(), 0)
+
+
+func test_instance_a_la_position_angle_taille_et_couleur():
+	var w := _world_with_layers(1)
+	var l := w.layers[0]
+	var it := _item(w, "rocher", MID + Vector2(3, 4))
+	it.angle = 1.25
+	it.taille = 1.5
+	it.forme = 2
+	it.naturelle = false
+	it.couleur = Color("#a03c28")
+	it.ecart = Vector3(0.02, 0.1, -0.1)
+	it.opacite = 0.5
+	l.add_decor(it)
+	_view.bind(w, _registry, _atlas)
+	var inst: Dictionary = _view.item_instance(l.id, it.id)
+	var def := _registry.get_def("rocher")
+	var t: Transform2D = inst["transform"]
+	assert_true(t.origin.is_equal_approx(MID + Vector2(3, 4)), str(t.origin))
+	assert_almost_eq(t.get_rotation(), 1.25, "angle")
+	assert_almost_eq(t.get_scale().x, 1.5 * def.etendue / DecorAtlas.CELL, "taille × étendue ÷ case")
+	assert_eq(inst["region"], _atlas.region("rocher", 2))
+	var fc := it.final_color(def.couleur)
+	var c: Color = inst["color"]
+	assert_true(c.is_equal_approx(Color(fc.r, fc.g, fc.b, 0.5)), str(c))
+	var moved := it.copy()
+	moved.pos = MID + Vector2(50, 0)
+	moved.naturelle = true
+	l.replace_decor(moved)
+	inst = _view.item_instance(l.id, it.id)
+	assert_true((inst["transform"] as Transform2D).origin.is_equal_approx(MID + Vector2(50, 0)), "suit la modification")
+	var natural := moved.final_color(def.couleur)
+	assert_true((inst["color"] as Color).is_equal_approx(Color(natural.r, natural.g, natural.b, 0.5)))
+
+
+func test_ombre_decalee_en_bas_a_droite_et_sans_rotation():
+	var w := _world_with_layers(1)
+	var it := _item(w, "chene", MID)
+	it.angle = 2.0
+	w.layers[0].add_decor(it)
+	_view.bind(w, _registry, _atlas)
+	var t: Transform2D = _view.shadow_instance(w.layers[0].id, it.id)["transform"]
+	assert_true(t.origin.x > MID.x and t.origin.y > MID.y, str(t.origin))
+	assert_almost_eq(t.get_rotation(), 0.0, "ne tourne pas")
+
+
+func test_dessin_du_haut_vers_le_bas_par_rangees_de_blocs():
+	var w := _world_with_layers(1)
+	var l := w.layers[0]
+	_view.bind(w, _registry, _atlas)
+	var low := _item(w, "chene", MID + Vector2(0, 300))
+	l.add_decor(low)
+	var high := _item(w, "sapin", MID + Vector2(40, 100))
+	l.add_decor(high)
+	var mid := _item(w, "rocher", MID + Vector2(-40, 200))
+	l.add_decor(mid)
+	var next_row := _item(w, "chene", MID + Vector2(0, 1024))
+	l.add_decor(next_row)
+	var row_above := _item(w, "pin", MID - Vector2(0, 1024))
+	l.add_decor(row_above)
+	assert_eq(_view.draw_order(l.id), PackedInt32Array([row_above.id, high.id, mid.id, low.id, next_row.id]))
+	assert_eq(_view.row_count(l.id), 3, "une rangée par rangée de blocs occupée")
+	var moved := high.copy()
+	moved.pos = MID + Vector2(40, 1100)
+	l.replace_decor(moved)
+	assert_eq(_view.draw_order(l.id), PackedInt32Array([row_above.id, mid.id, low.id, next_row.id, high.id]),
+		"change de rangée en se déplaçant")
+	for id in [row_above.id, next_row.id, high.id]:
+		l.remove_decor(id)
+	assert_eq(_view.row_count(l.id), 1, "une rangée vide disparaît")
+
+
+func test_type_inconnu_sans_instance():
+	var w := _world_with_layers(1)
+	var it := _item(w, "baobab", MID)
+	w.layers[0].add_decor(it)
+	_view.bind(w, _registry, _atlas)
+	assert_true(_view.item_instance(w.layers[0].id, it.id).is_empty())
+	assert_true(_view.shadow_instance(w.layers[0].id, it.id).is_empty())
+
+
+func test_case_de_l_atlas_connue_avant_la_cuisson_des_textures():
+	# En jeu, les éléments arrivent avant que les atlas soient cuits : la case ne dépend que de la disposition.
+	_atlas._textures.clear()
+	var w := _world_with_layers(1)
+	var it := _item(w, "chene", MID)
+	it.forme = 2
+	w.layers[0].add_decor(it)
+	_view.bind(w, _registry, _atlas)
+	assert_eq(_atlas.size(), Vector2(1536, 1536))
+	var l := w.layers[0]
+	assert_eq(_view.item_instance(l.id, it.id)["region"], Rect2(384, 0, 192, 192))
+	var uv: Rect2 = _view.item_instance(l.id, it.id)["uv"]
+	assert_true(uv.is_equal_approx(Rect2(0.25, 0.0, 0.125, 0.125)), "case en UV : %s" % uv)

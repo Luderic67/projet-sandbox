@@ -43,6 +43,7 @@ L'ADR-0013 prévoyait déjà que le décor serait « une autre sorte de calque (
 
   La couleur affichée vaut : la couleur naturelle du type si `naturelle`, sinon `couleur`, puis décalée par `ecart` en TSV.
 - **Rangement :** chaque `LayerData` porte un `DecorSet`. Il indexe les éléments par id et par bloc du pied, ce qui permet les recherches par rectangle, par cercle et par point. Les modifications passent par `LayerData`, qui émet `decor_changed(id)`. `WorldData` le relaie en `layer_decor_changed(layer_id, id)`.
+  - *Mise à jour (2026-12-05, tâche 12) :* `DecorSet` indexe aussi les éléments sur une grille de cases de 64 unités. Les recherches de voisinage (l'espacement du pinceau, le clic, les petits rectangles) passent par cette grille. Avec l'index par bloc seul, une forêt dense posée au pinceau coûtait environ 0,75 ms par élément, soit près de 70 ms par tampon d'un pinceau de 512 à densité 1. Avec la grille, il faut 102 ms pour 1 643 éléments sur 2 × 2 blocs, contre 1 245 ms avant, pour le même résultat.
 - **Annulation ([ADR-0007](2026-12-03-0007-historique-annulation-par-commandes.md)) :** une seule commande, `DecorEditCommand`. Elle garde des copies des éléments touchés, avant et après. Un élément absent d'un côté a été ajouté ou supprimé ; présent des deux côtés, il a été modifié. Un clic de pose, un trait de pinceau ou de gomme, un déplacement, une rotation, un changement de taille, une recoloration ou une suppression font chacun une commande.
 - **Calques :**
   - dupliquer un calque copie ses éléments sous de nouveaux ids ;
@@ -105,6 +106,13 @@ L'ADR-0013 prévoyait déjà que le décor serait « une autre sorte de calque (
   - les **éléments** : un `Sprite2D` par élément, dans un nœud trié en `y` (`y_sort_enabled`).
 
   Tous les éléments utilisent le même atlas et le même matériau, ce qui permet de les dessiner par lots. Le fantôme et la sélection sont dessinés par-dessus.
+
+  *Mise à jour (2026-12-05, tâche 12) :* la mesure n'a pas tenu avec un `Sprite2D` par élément (voir les conséquences). On passe au repli : un `MultiMesh` par rangée de blocs.
+  - Dans chaque calque, les éléments sont regroupés par rangée de blocs, selon le bloc de leur pied. Chaque rangée a un `MultiMeshInstance2D` d'ombres et un `MultiMeshInstance2D` d'éléments.
+  - Dans une rangée, les instances sont rangées selon le `y` du pied, puis selon l'id. Les rangées sont dessinées de haut en bas. Le résultat est le même qu'avec un tri en `y` : tout pied d'une rangée est plus bas que tous les pieds des rangées au-dessus. La limite de l'option « un `MultiMesh` par bloc » est levée parce que la rangée couvre toute la largeur du monde.
+  - Chaque instance porte sa transformation, sa couleur finale avec son opacité, et sa case de l'atlas en UV (`INSTANCE_CUSTOM`, lue par `decor.gdshader` en mode `instanced`). La case est calculée d'après la disposition de l'atlas (`DecorAtlas.size()`), pas d'après ses textures : en jeu, les éléments arrivent avant que les atlas soient cuits.
+  - Une modification marque sa rangée. Les rangées marquées sont reconstruites une fois par image : tri natif des clés, puis un seul tampon par `MultiMesh`.
+  - Le fantôme de l'outil de pose reste un `Sprite2D`.
 - Le décor ne passe pas par la combinaison des blocs : le coût de l'affichage des sols ne change pas.
 
 ### 5. Sauvegarde ([ADR-0004](2026-12-03-0004-format-de-sauvegarde-lisible.md)) : `format_version` 4
@@ -125,6 +133,15 @@ L'ADR-0013 prévoyait déjà que le décor serait « une autre sorte de calque (
 
 - L'éclairage peint dans l'atlas (reflets en haut à gauche) tourne avec l'élément. L'ombre, elle, reste fixe. On accepte cet écart : il ne se voit pas sur des formes rondes vues de dessus.
 - Les atlas coûtent environ 3 × 1 536² × 4 octets, plus les mipmaps, soit environ 38 Mo de mémoire vidéo. C'est à vérifier contre le budget de l'ADR-0013 : le scénario mémoire est remesuré à la tâche 12.
+  - *Mise à jour (2026-12-05, tâche 12) :* au départ, la mémoire vidéo est de 107,3 Mo, atlas compris (textures : 92,7 Mo). Le décor n'ajoute presque rien au-delà : 107,8 Mo avec 5 911 éléments sur 16 blocs. Sur 64 blocs, elle monte à 266,5 Mo, à cause des sols des 48 blocs ajoutés. La mesure faite avec un `Sprite2D` par élément donnait 265,3 Mo.
 - En headless, les `SubViewport` ne rendent rien. Les atlas y restent vides, et les tests vérifient les données et les nœuds, pas les pixels.
 - Le nombre de nœuds croît avec la forêt : deux par élément. La mesure de la tâche 12 dira si une forêt dense sur 16 blocs (et sur 64) reste fluide. Le repli est un `MultiMesh` par rangée de blocs.
+  - *Mise à jour (2026-12-05, tâche 12) — mesures (`--bench-decor`, vsync coupée) :* forêt dense de chênes, bouleaux, sapins, buissons et rochers, posée au pinceau (diamètre 512, densité 1, espacement 40).
+
+    | Blocs | Éléments | Pose | Un `Sprite2D` par élément | Un `MultiMesh` par rangée |
+    |---|---|---|---|---|
+    | 16 | 5 911 | 526 ms | dézoomé 41 i/s (pire 37,1 ms), 100 % 146 i/s | dézoomé 617 i/s (pire 5,2 ms), 100 % 439 i/s |
+    | 64 | 30 234 | 2 265 ms | dézoomé 9 i/s (pire 137,2 ms), 100 % 45 i/s | dézoomé 608 i/s (pire 5,7 ms), 100 % 405 i/s |
+
+    Trait du pinceau de décor à 2 000 unités par seconde, au-dessus des forêts : 0,08 ms de pinceau par image, pire image 10,3 ms (0,88 ms et 37,4 ms avec les `Sprite2D`). Le coût venait du nombre de nœuds triés à chaque image, pas du dessin : il croissait avec la forêt entière, même hors de l'écran.
 - Les règles liées à l'eau et aux routes (palier 2) s'ajouteront à `DecorBrush` et `DecorGenerator`.

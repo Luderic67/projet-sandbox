@@ -50,6 +50,11 @@ func region(type_id: String, forme: int) -> Rect2:
 	return Rect2((i % COLUMNS) * CELL, (i / COLUMNS) * CELL, CELL, CELL)
 
 
+## The size of each atlas in pixels, known from the layout as soon as build() returns (before the textures are baked).
+func size() -> Vector2:
+	return Vector2(COLUMNS * CELL, _rows * CELL)
+
+
 ## [dessous, masse, dessus]; empty before the first build.
 func textures() -> Array[Texture2D]:
 	return _textures
