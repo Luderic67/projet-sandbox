@@ -387,13 +387,26 @@ func merge_layer_down(id: int) -> bool:
 			after_snaps.append(ChunkSnapshot.capture(chunk, full, details_d))
 		lo.chunk_ground_changed.emit(c)
 	var ground := GroundEditCommand.new(lo, label, before_snaps, after_snaps)
+	var parts: Array[EditCommand] = [ground]
+	# Decor (ADR-0015 §1): the elements of both layers end on the lower one, opacity multiplied by their layer's.
+	if not hi.decor.is_empty() or (not lo.decor.is_empty() and not is_equal_approx(lo.opacity, 1.0)):
+		var decor_after: Array[DecorItem] = []
+		for pair in [[lo, lo.opacity], [hi, hi.opacity]]:
+			for it in (pair[0] as LayerData).decor.all():
+				var c := it.copy()
+				c.opacite *= pair[1]
+				decor_after.append(c)
+		var decor_cmd := DecorEditCommand.new(lo, label, lo.decor.all(), decor_after)
+		decor_cmd.apply()
+		parts.append(decor_cmd)
 	var before := LayerStackCommand.capture(world)
 	var stack := world.layers.duplicate()
 	stack.erase(hi)
 	lo.opacity = 1.0
 	_set_stack(stack, world.folders)
 	var stack_cmd := LayerStackCommand.new(world, label, before, LayerStackCommand.capture(world))
-	_push(CompositeCommand.new([ground, stack_cmd] as Array[EditCommand], label))
+	parts.append(stack_cmd)
+	_push(CompositeCommand.new(parts, label))
 	set_active_layer(lo.id)
 	return true
 

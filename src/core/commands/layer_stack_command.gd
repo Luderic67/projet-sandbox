@@ -42,13 +42,14 @@ func label() -> String:
 	return _label
 
 
-## Layers present in only one of the two states: their chunks are kept alive by this command.
+## Layers present in only one of the two states: their chunks and decor are kept alive by this command.
 func memory_cost() -> int:
 	var total := 0
 	for state in [[_before, _after], [_after, _before]]:
 		for l in state[0]["layers"]:
 			if not state[1]["layers"].has(l):
 				total += CHUNK_COST * (l as LayerData).chunk_coords().size()
+				total += DecorEditCommand.ITEM_COST * (l as LayerData).decor.count()
 	return total
 
 
