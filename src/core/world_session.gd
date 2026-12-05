@@ -45,6 +45,8 @@ var _fill: GroundFill
 var _pending: Array[EditCommand] = []
 var _active_index_hint := 0
 var _picker := DecorPicker.new(randi())
+var _decor_brush: DecorBrush
+var _decor_eraser: DecorEraser
 
 
 func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
@@ -60,7 +62,7 @@ func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 
 ## True while a stroke or a fill is in progress: other edits, undo and save are refused.
 func is_busy() -> bool:
-	return _brush != null or _fill != null
+	return _brush != null or _fill != null or _decor_brush != null
 
 
 
@@ -563,11 +565,15 @@ func begin_stroke(settings: BrushSettings) -> void:
 		return
 	_pending = parts
 	_brush = GroundBrush.new(_new_canvas(layer, label), settings)
+	if settings.mode == GroundBrush.Mode.PAINT and settings.ground_id == ChunkData.TRANSPARENT and settings.erase_decor:
+		_decor_eraser = DecorEraser.new(layer, label, settings.diameter, settings.erase_decor_ids)
 
 
 func stroke_to(world_pos: Vector2) -> void:
 	if _brush != null:
 		_brush.stroke_to(world_pos)
+	if _decor_eraser != null:
+		_decor_eraser.stroke_to(world_pos)
 
 
 func process_stroke(budget_usec := 6000) -> void:
@@ -578,8 +584,13 @@ func process_stroke(budget_usec := 6000) -> void:
 func end_stroke() -> void:
 	if _brush == null:
 		return
-	var cmd := _brush.finish()
+	var cmd: EditCommand = _brush.finish()
 	_brush = null
+	if _decor_eraser != null:
+		var decor_cmd := _decor_eraser.finish()
+		_decor_eraser = null
+		if decor_cmd != null:
+			cmd = decor_cmd if cmd == null else CompositeCommand.new([cmd, decor_cmd] as Array[EditCommand], cmd.label())
 	_push_with_pending(cmd)
 
 
@@ -656,6 +667,42 @@ func place_decor(item: DecorItem, pos: Vector2) -> bool:
 	parts.append(cmd)
 	_push(parts[0] if parts.size() == 1 else CompositeCommand.new(parts, cmd.label()))
 	return true
+
+
+## Starts a decor brush stroke on the active layer. Nothing starts (with a notice) when no type is checked, or when
+## the active layer refuses edits.
+func begin_decor_stroke(settings: DecorSettings) -> void:
+	if is_busy():
+		return
+	if not _has_decor_type(settings):
+		notice.emit(MSG_NO_DECOR_TYPE)
+		return
+	var parts: Array[EditCommand] = []
+	var layer := _edit_target(parts)
+	if layer == null:
+		return
+	_pending = parts
+	_decor_brush = DecorBrush.new(layer, "Pinceau de décor", settings, decor_registry, _picker)
+
+
+func decor_stroke_to(world_pos: Vector2) -> void:
+	if _decor_brush != null:
+		_decor_brush.stroke_to(world_pos)
+
+
+func end_decor_stroke() -> void:
+	if _decor_brush == null:
+		return
+	var cmd := _decor_brush.finish()
+	_decor_brush = null
+	_push_with_pending(cmd)
+
+
+func _has_decor_type(settings: DecorSettings) -> bool:
+	for ch in settings.choices:
+		if decor_registry.has(ch["type"]) and float(ch["proportion"]) > 0.0:
+			return true
+	return false
 
 
 func _new_canvas(layer: LayerData, label: String) -> GroundCanvas:

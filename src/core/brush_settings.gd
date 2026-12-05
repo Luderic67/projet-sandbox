@@ -16,6 +16,9 @@ var regular := false
 var erase_ground := true
 ## Eraser: detail kinds to remove.
 var erase_ids := PackedStringArray()
+## Eraser: removes decor elements (ADR-0015 §2), of the types listed in erase_decor_ids.
+var erase_decor := false
+var erase_decor_ids := PackedStringArray()
 
 
 ## Settings for a ground-only stroke or fill.

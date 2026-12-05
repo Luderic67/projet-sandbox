@@ -65,6 +65,7 @@ L'ADR-0013 prévoyait déjà que le décor serait « une autre sorte de calque (
   La pose au clic montre l'élément tiré en fantôme, le pose, puis en tire un autre.
 - **Pinceau (`DecorBrush`) :** un tampon tous les quarts de diamètre le long du trait.
   - Chaque tampon vise `densite` × (aire du tampon ÷ (0,9 × `espacement`²)) éléments dans son cercle.
+    - *Mise à jour (2026-12-05, tâche 4) :* la cible devient `densite` × 0,7 × aire ÷ `espacement`². 0,7 est le maximum qu'on atteint en posant des points au hasard à `espacement` les uns des autres. Avec l'ancienne formule, la densité 1 saturait et donnait presque le même résultat que 0,3.
   - Il tire des points au hasard et garde ceux dont le pied est sur un bloc débloqué, à au moins `espacement` de tout élément du calque actif, posé avant ou pendant le trait, tant que la cible du tampon n'est pas atteinte.
 
   On obtient une répartition sans grille ni alignement.
