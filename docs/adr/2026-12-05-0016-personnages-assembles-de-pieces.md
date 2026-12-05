@@ -91,6 +91,15 @@ La maquette validée (`docs/maquettes/races-editeur.html`) contient les dessins 
     - **w** : l'échelle de l'individu.
 
   Le shader en déduit l'UV de la case (colonnes et taille en uniformes, comme `DecorAtlas.size()`).
+  - *Mise à jour (2026-12-05, tâche 7) :* deux essais ont changé ce découpage.
+    - **`VERTEX` ne contient pas la transformation de l'instance.** Dans le `vertex()` d'un `MultiMesh` 2D en Compatibility, c'est le sommet du quad, dans le repère de la pièce ; la transformation de l'instance vient après. Comme cette transformation ne fait jamais tourner (elle agrandit, tasse, retourne et déplace), on garde l'animation dans le shader, en unités locales : il suffit de lui passer deux rapports d'échelle.
+    - **Les données personnalisées sont des demi-flottants** en Compatibility : les entiers ne sont exacts que jusqu'à 2 048, et la partie décimale se perd au-delà de quelques centaines. Le découpage devient :
+      - **x** = case + 128 × segment + 1 024 si miroir. Les segments : 0 sol, 1 jambe gauche, 2 jambe droite, 3 corps (torse, ailes, queue), 4 tête, 5 yeux. Au plus 128 cases ;
+      - **y** = phase en 16 pas + 16 × rythme de clignement en 16 pas (2,5 à 6 s) + 256 × animation ;
+      - **z** = l'échelle de l'individu sur l'échelle verticale de la pièce (1 ÷ `tete` pour les pièces de tête, 1 sinon). Le rebond et le lever de jambe, en unités du personnage, sont multipliés par `z` ;
+      - **w** = l'échelle verticale de la pièce sur son échelle horizontale, signée par les miroirs.
+    - **La penchée** est un cisaillement autour du pied : `dx = penchée × w × (h × z − VERTEX.y)`, où `h` est la hauteur de l'ancre au-dessus du pied en unités du personnage : 12 pour le corps, 16,2 pour la tête. Le repli prévu (une rotation dans la transformation de l'instance) n'est pas nécessaire.
+    - **Le quad** mesure `CharacterAtlas.UNITS` unités et il est centré sur l'ancre du dessin. La transformation de l'instance vaut `pied + (m × e × t.x, e × t.y)` et `diag(m × e × k.x, e × k.y)`, avec `e` l'échelle de l'individu (`taille × size × display_scale`), `m` le miroir, `t` l'ancre de la pièce et `k` son tassement (carrure, profil, `tete`).
 - **Animation dans `character.gdshader`**, sans reconstruire le tampon :
   - le `vertex()` calcule, à partir de `TIME`, de la phase et du segment :
     - le lever de chaque jambe ;
