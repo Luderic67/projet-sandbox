@@ -9,6 +9,8 @@ signal chunk_locked(coord: Vector2i)
 signal layers_changed
 ## A layer chunk's weights, palette or details changed (relay of LayerData.chunk_ground_changed).
 signal layer_chunk_changed(layer_id: int, coord: Vector2i)
+## A decor element of a layer was added, changed or removed (relay of LayerData.decor_changed).
+signal layer_decor_changed(layer_id: int, id: int)
 
 const CHUNK_SIZE := 1024
 const TEXELS_PER_CHUNK := 256
@@ -25,7 +27,9 @@ var folders: Array[LayerFolder] = []
 var _unlocked: Dictionary = {} # Vector2i -> true
 var _next_layer_id := 1
 var _next_folder_id := 1
+var _next_decor_id := 1
 var _relays: Dictionary = {} # LayerData -> Callable
+var _decor_relays: Dictionary = {} # LayerData -> Callable
 
 
 ## Unlocks the 4 × 4 chunks at the centre; no layer.
@@ -121,6 +125,16 @@ func new_folder_id() -> int:
 	return _next_folder_id - 1
 
 
+## Growing counter of decor element ids, never reused (ADR-0015).
+func new_decor_id() -> int:
+	_next_decor_id += 1
+	return _next_decor_id - 1
+
+
+func reserve_decor_ids(max_id: int) -> void:
+	_next_decor_id = maxi(_next_decor_id, max_id + 1)
+
+
 ## The loader keeps the counters above the ids it read.
 func reserve_ids(max_layer_id: int, max_folder_id: int) -> void:
 	_next_layer_id = maxi(_next_layer_id, max_layer_id + 1)
@@ -170,13 +184,20 @@ func set_stack(p_layers: Array[LayerData], p_folders: Array[LayerFolder]) -> voi
 	for l in _relays:
 		if is_instance_valid(l) and l.chunk_ground_changed.is_connected(_relays[l]):
 			l.chunk_ground_changed.disconnect(_relays[l])
+	for l in _decor_relays:
+		if is_instance_valid(l) and l.decor_changed.is_connected(_decor_relays[l]):
+			l.decor_changed.disconnect(_decor_relays[l])
 	_relays.clear()
+	_decor_relays.clear()
 	layers = p_layers.duplicate()
 	folders = p_folders.duplicate()
 	for l in layers:
 		var relay := _relay.bind(l.id)
 		l.chunk_ground_changed.connect(relay)
 		_relays[l] = relay
+		var decor_relay := _relay_decor.bind(l.id)
+		l.decor_changed.connect(decor_relay)
+		_decor_relays[l] = decor_relay
 	layers_changed.emit()
 
 
@@ -204,3 +225,7 @@ static func _first_free(pattern: String, taken: Dictionary) -> String:
 
 func _relay(c: Vector2i, layer_id: int) -> void:
 	layer_chunk_changed.emit(layer_id, c)
+
+
+func _relay_decor(id: int, layer_id: int) -> void:
+	layer_decor_changed.emit(layer_id, id)

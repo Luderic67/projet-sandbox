@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Weights, palette or details of a layer chunk changed (paint, undo, generation, load).
 signal chunk_ground_changed(c: Vector2i)
+## A decor element was added, changed or removed (ADR-0015).
+signal decor_changed(id: int)
 
 var id := -1
 var name := ""
@@ -18,6 +20,8 @@ var folder_id := -1
 var _world_ref: WeakRef # the world holds its layers: a strong reference back would leak both
 var _chunks: Dictionary = {} # Vector2i -> ChunkData
 var _details: Dictionary = {} # Vector2i -> DetailChunk (ADR-0014)
+## Decor elements of the layer (ADR-0015). Read freely; change through add_decor, remove_decor, replace_decor.
+var decor := DecorSet.new()
 
 
 func _init(world: WorldData, p_id: int, p_name: String) -> void:
@@ -91,6 +95,25 @@ func set_details(c: Vector2i, d: DetailChunk) -> void:
 		_details[c] = d
 
 
+## Adds (or replaces) the element, stored as given.
+func add_decor(item: DecorItem) -> void:
+	decor.add(item)
+	decor_changed.emit(item.id)
+
+
+## The removed element, null when absent.
+func remove_decor(id: int) -> DecorItem:
+	var item := decor.remove(id)
+	if item != null:
+		decor_changed.emit(id)
+	return item
+
+
+## Replaces the element with the same id (moved, turned, recoloured...).
+func replace_decor(item: DecorItem) -> void:
+	add_decor(item)
+
+
 func props() -> Dictionary:
 	return {"name": name, "visible": visible, "locked": locked, "opacity": opacity, "folder_id": folder_id}
 
@@ -115,4 +138,8 @@ func duplicate_as(new_id: int, new_name: String) -> LayerData:
 		l._chunks[c] = ch
 	for c in _details:
 		l._details[c] = (_details[c] as DetailChunk).duplicate_chunk()
+	for it in decor.all():
+		var copy := it.copy()
+		copy.id = world().new_decor_id()
+		l.decor.add(copy)
 	return l
