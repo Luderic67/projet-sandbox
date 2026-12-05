@@ -12,6 +12,10 @@ extends Node
 ## `-- --demo-details` (debug builds) paints one patch of each detail kind on 6 different grounds.
 ## `-- --demo-decor` (debug builds) places the 3 shapes of each decor type on grass, then each type recoloured.
 ## `-- --bench-decor` (debug builds) measures a dense forest on 16 then 64 blocks (ADR-0015, task 12), then quits.
+## `-- --bench-races` (debug builds) measures 500 then 2000 walking individuals of the 4 example races, in place then
+## moving, at 100 % and zoomed out (ADR-0016 §6), then quits.
+## `-- --demo-races` (debug builds) places a crowd of each example race and a row of the 4 directions × 4 races.
+## `-- --tab=races` (debug builds) opens on the race editor.
 
 var session: WorldSession
 var world_view: WorldView
@@ -28,7 +32,7 @@ func _ready() -> void:
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
-			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor"]
+			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -148,6 +152,11 @@ func _handle_screenshot_arg() -> void:
 		await _bench_decor()
 		get_tree().quit()
 		return
+	if OS.is_debug_build() and "--bench-races" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_races()
+		get_tree().quit()
+		return
 	if OS.is_debug_build() and "--bench-stroke" in args:
 		await get_tree().create_timer(1.0).timeout
 		for d in [96.0, 512.0]:
@@ -168,6 +177,8 @@ func _handle_screenshot_arg() -> void:
 		_demo_details()
 	if OS.is_debug_build() and "--demo-decor" in args:
 		_demo_decor()
+	if OS.is_debug_build() and "--demo-races" in args:
+		_demo_races()
 	if OS.is_debug_build() and "--demo-layers" in args:
 		_demo_layers()
 	for arg in args:
@@ -356,6 +367,87 @@ func _demo_decor() -> void:
 				it.naturelle = false
 				it.couleur = tints[t % tints.size()]
 			session.place_decor(it, cell + Vector2(k * 70, 0))
+
+
+## Debug: a crowd of each example race around the centre of the unlocked area, and above them a row of single
+## individuals: the 4 directions of each of the 4 races. Prints where to look.
+func _demo_races() -> void:
+	var r := _unlocked_rect(session.world)
+	var c := r.get_center()
+	var ids := session.world.races.map(func(x: RaceDef): return x.id)
+	for i in mini(4, ids.size()):
+		world_view.place_mannequin(c + Vector2((i % 2) * 520 - 260, (i / 2) * 460 - 120), ids[i], true)
+	var row := c + Vector2(-240, -520)
+	for i in mini(4, ids.size()):
+		for d in 4:
+			world_view._mannequins.add(row + Vector2(d * 34 + i * 150, 0), ids[i], 1, d)
+	world_view.character_view().set_groups(world_view._mannequins.groups)
+	print("demo-races : foules autour de %s, rangée en %s" % [c, row])
+
+
+## Debug: 500 then 2000 individuals of the example races, in groups of 1 to 3, walking, all on screen: in place (the
+## shader alone), then moving (every foot each frame, the view rebuilt each frame), at 100 % and zoomed out.
+func _bench_races() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var view := world_view.character_view()
+	var screen := get_viewport().get_visible_rect().size
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	print("bench-races mémoire vidéo au départ (atlas compris) : %.1f Mo, textures %.1f Mo" % [
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
+	var ids := session.world.races.map(func(x: RaceDef): return x.id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for total: int in [500, 2000]:
+		for zoom: float in [1.0, 0.25]:
+			var area := Rect2(Vector2(20, 40), (screen - Vector2(40, 60))) # on screen, in screen pixels
+			var groups: Array[CharacterGroup] = []
+			var placed := 0
+			var id := 1
+			while placed < total:
+				var n := mini(total - placed, rng.randi_range(1, 3))
+				var members := []
+				var race: int = ids[rng.randi() % ids.size()]
+				for k in n:
+					members.append(Vector2i(race, rng.randi()))
+				var foot := (area.position + Vector2(rng.randf(), rng.randf()) * area.size) / zoom
+				groups.append(CharacterGroup.make(id, foot, rng.randi() % 4, members, CharacterModel.Anim.MARCHE))
+				id += 1
+				placed += n
+			camera.zoom = Vector2.ONE * zoom
+			camera.position = screen / 2.0 / zoom
+			var t0 := Time.get_ticks_usec()
+			view.set_groups(groups)
+			view._flush()
+			var flush_ms := (Time.get_ticks_usec() - t0) / 1000.0
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var still := await _bench_fps(2.0)
+			# Moving: every foot moves each frame, so the view rebuilds each frame.
+			var t_move := Time.get_ticks_usec()
+			var frames := 0
+			var last := t_move
+			var worst := 0.0
+			var rebuild_us := 0
+			while Time.get_ticks_usec() - t_move < 2e6:
+				for g in groups:
+					g.foot.x += 0.5 / zoom
+				var tb := Time.get_ticks_usec()
+				view.mark_dirty()
+				view._flush()
+				rebuild_us += Time.get_ticks_usec() - tb
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				worst = maxf(worst, (now - last) / 1000.0)
+				last = now
+				frames += 1
+			var moving := frames / ((Time.get_ticks_usec() - t_move) / 1e6)
+			print("bench-races %d individus à %d %% : %d instances, reconstruction %.1f ms ; en place %.0f i/s (pire %.1f ms) ; en déplacement %.0f i/s (pire %.1f ms, reconstruction %.1f ms/img) ; mémoire vidéo %.1f Mo" % [
+				total, roundi(zoom * 100.0), view.body_instances().size() + view.mark_instances().size(), flush_ms,
+				still[0], still[1], moving, worst, rebuild_us / 1000.0 / frames,
+				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	view.set_groups([] as Array[CharacterGroup])
 
 
 func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:

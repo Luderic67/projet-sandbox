@@ -142,6 +142,18 @@ La maquette validée (`docs/maquettes/races-editeur.html`) contient les dessins 
 - Deux cas sont mesurés :
   - **en place :** tous marchent sans se déplacer. Seul le shader travaille. Cible : 60 images par seconde à 500 ;
   - **en déplacement :** tous les pieds bougent à chaque image, et la vue se reconstruit à chaque image. Ce cas prépare la phase B. On le mesure et on le note, sans cible à ce palier.
+- *Mise à jour (2026-12-05, tâche 10) : mesures.* Machine : RTX 3070, fenêtre 1 600 × 900, synchronisation verticale coupée, modèle vierge, les 4 races d'exemple qui marchent.
+
+  | Individus | Instances | Zoom | En place | En déplacement | Reconstruction |
+  |---|---|---|---|---|---|
+  | 500 | 5 400 | 100 % | 1 138 i/s (pire 6,9 ms) | 45 i/s (pire 30 ms) | 21 ms par image |
+  | 500 | 5 200 | 25 % | 1 718 i/s (pire 2,3 ms) | 44 i/s (pire 36 ms) | 21 ms par image |
+  | 2 000 | 21 200 | 100 % | 1 390 i/s (pire 3,5 ms) | 11 i/s (pire 102 ms) | 89 ms par image |
+  | 2 000 | 21 600 | 25 % | 1 742 i/s (pire 2,2 ms) | 11 i/s (pire 104 ms) | 86 ms par image |
+
+  - **La cible est tenue :** en place, le shader seul anime 2 000 individus à plus de 1 000 images par seconde.
+  - **La reconstruction coûte environ 4 µs par instance en GDScript** (une dizaine d'instances par individu). La première reconstruction coûte plus cher : elle tire les individus, puis les garde en cache. À 500 individus qui bougent tous, la reconstruction prend toute l'image. Pour la phase B, deux pistes : garder par individu ses instances relatives au pied (un déplacement ne change alors que l'origine), et découper par rangée de blocs comme le décor, pour ne reconstruire que les rangées touchées.
+  - **Mémoire vidéo :** l'atlas pèse environ 42 Mo (§2). Les tampons d'instances de 2 000 individus ajoutent moins de 1 Mo.
 
 ## Options considérées
 
