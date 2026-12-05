@@ -45,7 +45,7 @@ func _ready() -> void:
 
 
 func _on_world_replaced(world: WorldData) -> void:
-	world_view.bind_world(world, session.registry, session.detail_registry, session.decor_registry)
+	world_view.bind_world(world, session.registry, session.detail_registry, session.decor_registry, session.race_parts)
 	camera.frame_rect(_unlocked_rect(world))
 
 

@@ -71,6 +71,7 @@ const SCALE_STEP := 1.1
 ## A press released closer than this (screen pixels) is a click, not a rectangle.
 const CLICK_SLOP := 4.0
 var _decor_panel: DecorPanel
+var _mannequin_panel: MannequinPanel
 var _erase_decor: CheckBox
 var _erase_decor_checks: Array[CheckBox] = []
 var _erase_decor_ids := PackedStringArray()
@@ -267,6 +268,11 @@ func _build_settings(col: VBoxContainer) -> void:
 	_decor_panel.setup(_session.decor_registry, _slider_row)
 	_decor_panel.changed.connect(func(): _ghost = null)
 	col.add_child(_decor_panel)
+	# Mannequins of the races (ADR-0016 §4).
+	_mannequin_panel = MannequinPanel.new()
+	_mannequin_panel.setup(_session)
+	_mannequin_panel.clear_button().pressed.connect(func(): _world_view.clear_mannequins())
+	col.add_child(_mannequin_panel)
 	# Selection.
 	_selection_box = VBoxContainer.new()
 	_selection_label = _label("")
@@ -346,6 +352,7 @@ func _update_settings_visibility() -> void:
 	_decor_panel.visible = _tool == Tool.DECOR_PLACE or _tool == Tool.DECOR_BRUSH
 	_decor_panel.brush_box.visible = _tool == Tool.DECOR_BRUSH
 	_selection_box.visible = _tool == Tool.SELECT
+	_mannequin_panel.visible = _tool == Tool.MANNEQUIN
 	# « Aucun sol » is for the brush only.
 	_ground_list.set_item_disabled(0, _tool == Tool.FILL)
 	if _tool == Tool.FILL and _ground_list.selected == 0 and _ground_list.item_count > 1:
@@ -519,7 +526,7 @@ func _set_tool(t: int) -> void:
 	_tool = t
 	_world_view.set_hover_chunk(Vector2i.ZERO, false)
 	_world_view.set_brush_cursor(Vector2.ZERO, 0.0, false)
-	_world_view.set_mannequin_ghost(Vector2.ZERO, false)
+	_world_view.set_mannequin_ghost(Vector2.ZERO, -1, false)
 	_world_view.set_decor_ghost(null)
 	_world_view.set_selection_rect(Rect2(), false)
 	_ghost = null
@@ -733,7 +740,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Tool.DECOR_PLACE: _place_decor(pos)
 			Tool.DECOR_BRUSH: _begin_decor_stroke(pos)
 			Tool.SELECT: _begin_select(pos, (event as InputEventMouseButton).shift_pressed)
-			Tool.MANNEQUIN: _world_view.toggle_mannequin_at(pos)
+			Tool.MANNEQUIN: _world_view.place_mannequin(pos, _mannequin_panel.race_id(), _mannequin_panel.crowd())
 			_: return
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_G \
@@ -773,7 +780,7 @@ func _process(_delta: float) -> void:
 		_world_view.set_brush_cursor(mouse, _decor_panel.brush_diameter(), true)
 	else:
 		_world_view.set_brush_cursor(mouse, _size_slider.value, brush_tool)
-	_world_view.set_mannequin_ghost(mouse, _tool == Tool.MANNEQUIN)
+	_world_view.set_mannequin_ghost(mouse, _mannequin_panel.race_id(), _tool == Tool.MANNEQUIN)
 	if _tool == Tool.DECOR_PLACE:
 		# The ghost: the element the next click puts, already drawn (shape, colour, angle).
 		if _ghost == null and _decor_panel.has_checked_type():

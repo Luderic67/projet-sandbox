@@ -11,10 +11,9 @@ const LOCKED_SHADER := preload("res://src/view/shaders/locked_grid.gdshader")
 const GRID_CELLS_PER_CHUNK := 8
 const HOVER_COLOR := Color(0.85, 0.82, 0.75, 0.6)
 const BRUSH_COLOR := Color("#c8a86a")
-## Height of a mannequin, head to feet (an average adventurer, ADR-0003).
-const MANNEQUIN_HEIGHT := 22.0
-## A click this close to a mannequin (world units, or 10 pixels on screen when zoomed out) removes it.
-const MANNEQUIN_PICK_RADIUS := 14.0
+## Individuals in a crowd of mannequins (spec « Le mannequin sur la carte »).
+const CROWD_SIZE := 50
+const GHOST_ALPHA := 0.55
 
 var grid_everywhere := false
 var refresh_count := 0 ## number of layer slices re-sent (tests, debugging)
@@ -29,19 +28,26 @@ var _hover := Vector2i.ZERO
 var _hover_visible := false
 var _background: LockedBackground
 var _cursor: BrushCursor
-var _mannequins: Mannequins
+var _mannequins := Mannequins.new()
+var _race_parts: RacePartRegistry
+var _character_atlas: CharacterAtlas
+var _characters: CharacterView
+var _ghost_characters: CharacterView
 var _decor: DecorView
 var _decor_atlas: DecorAtlas
 
 
-## decor: the decor catalogue (ADR-0015); without it no decor is shown.
+## decor: the decor catalogue (ADR-0015); without it no decor is shown. race_parts: the catalogue of the race parts
+## (ADR-0016); without it no mannequin is shown.
 func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailTypeRegistry = null,
-		decor: DecorTypeRegistry = null) -> void:
+		decor: DecorTypeRegistry = null, race_parts: RacePartRegistry = null) -> void:
 	if _world != null:
 		_world.chunk_unlocked.disconnect(_on_chunk_unlocked)
 		_world.chunk_locked.disconnect(_on_chunk_locked)
 		_world.layer_chunk_changed.disconnect(_on_layer_chunk_changed)
 		_world.layers_changed.disconnect(_on_layers_changed)
+		if _world.races_changed.is_connected(_on_races_changed):
+			_world.races_changed.disconnect(_on_races_changed)
 	for v in _views.values():
 		v.queue_free()
 	_views.clear()
@@ -64,7 +70,11 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	if decor != null:
 		_ensure_decor(decor)
 		_decor.bind(world, decor, _decor_atlas)
+	if race_parts != null:
+		_ensure_characters(race_parts)
+		_world.races_changed.connect(_on_races_changed)
 	clear_mannequins()
+	_on_races_changed()
 	_hover_visible = false
 	queue_redraw()
 
@@ -99,45 +109,111 @@ func set_brush_cursor(world_pos: Vector2, diameter: float, visible_flag: bool) -
 		_cursor.queue_redraw()
 
 
-## Places a mannequin at world_pos, or removes the one under it. True when one was placed.
-func toggle_mannequin_at(world_pos: Vector2) -> bool:
-	_ensure_mannequins()
+## Places mannequins of race race_id at world_pos: one individual, or a crowd of CROWD_SIZE in groups of 1 to 3 on
+## unlocked chunks. A click on a group (its ring, or the shadow of a lone individual, at least 10 pixels on screen)
+## removes it instead. Returns the number of individuals placed.
+func place_mannequin(world_pos: Vector2, race_id: int, crowd: bool) -> int:
+	if _characters == null or _world == null or _world.race_by_id(race_id) == null:
+		return 0
 	var zoom := get_viewport().get_canvas_transform().get_scale().x if is_inside_tree() else 1.0
-	var pick := maxf(MANNEQUIN_PICK_RADIUS, 10.0 / maxf(zoom, 0.001))
-	for i in _mannequins.points.size():
-		if _mannequins.points[i].distance_to(world_pos) <= pick:
-			_mannequins.points.remove_at(i)
-			_mannequins.queue_redraw()
-			return false
-	_mannequins.points.append(world_pos)
-	_mannequins.queue_redraw()
-	return true
+	var hit := _mannequins.index_at(world_pos, _races_by_id(), 10.0 / maxf(zoom, 0.001))
+	if hit >= 0:
+		_mannequins.groups.remove_at(hit)
+		_characters.set_groups(_mannequins.groups)
+		return 0
+	var placed := 0
+	if crowd:
+		var w := _world
+		var can_stand := func(p: Vector2) -> bool: return w.is_unlocked(WorldData.chunk_coord_at(p))
+		for entry in CrowdPlacer.place(world_pos, CROWD_SIZE, _mannequins.next_seed, can_stand):
+			_mannequins.add(entry["foot"], race_id, entry["n"], entry["dir"])
+			placed += entry["n"]
+	else:
+		_mannequins.add(world_pos, race_id, 1, Mannequins.dir_of(_mannequins.next_seed))
+		placed = 1
+	_characters.set_groups(_mannequins.groups)
+	_update_ghost_seed()
+	return placed
 
 
-func mannequins() -> Array[Vector2]:
-	return _mannequins.points.duplicate() if _mannequins != null else [] as Array[Vector2]
+func mannequin_groups() -> Array[CharacterGroup]:
+	return _mannequins.groups.duplicate()
 
 
 func clear_mannequins() -> void:
-	if _mannequins != null:
-		_mannequins.points.clear()
-		_mannequins.queue_redraw()
+	_mannequins.clear()
+	if _characters != null:
+		_characters.set_groups(_mannequins.groups)
 
 
-## Translucent mannequin under the cursor while the mannequin tool is selected.
-func set_mannequin_ghost(world_pos: Vector2, visible_flag: bool) -> void:
-	_ensure_mannequins()
-	if _mannequins.ghost_visible != visible_flag or (visible_flag and _mannequins.ghost != world_pos):
-		_mannequins.ghost = world_pos
-		_mannequins.ghost_visible = visible_flag
-		_mannequins.queue_redraw()
+## The individual the next click places, translucent under the cursor while the mannequin tool is selected.
+func set_mannequin_ghost(world_pos: Vector2, race_id: int, visible_flag: bool) -> void:
+	if _ghost_characters == null:
+		return
+	var shown := visible_flag and _world != null and _world.race_by_id(race_id) != null
+	var current := _ghost_characters.groups()
+	if not shown:
+		if not current.is_empty():
+			_ghost_characters.set_groups([] as Array[CharacterGroup])
+		return
+	var graine := _mannequins.next_seed
+	if current.size() == 1 and current[0].members[0] == Vector2i(race_id, graine):
+		if current[0].foot != world_pos:
+			current[0].foot = world_pos
+			_ghost_characters.mark_dirty()
+		return
+	var g := CharacterGroup.make(0, world_pos, Mannequins.dir_of(graine), [Vector2i(race_id, graine)])
+	g.alpha = GHOST_ALPHA
+	_ghost_characters.set_groups([g] as Array[CharacterGroup])
 
 
-func _ensure_mannequins() -> void:
-	if _mannequins == null:
-		_mannequins = Mannequins.new()
-		_mannequins.z_index = 9 # above the ground, under the brush cursor
-		add_child(_mannequins)
+func character_view() -> CharacterView:
+	return _characters
+
+
+func ghost_view() -> CharacterView:
+	return _ghost_characters
+
+
+func _update_ghost_seed() -> void:
+	var current := _ghost_characters.groups()
+	if current.size() == 1:
+		set_mannequin_ghost(current[0].foot, current[0].members[0].x, true)
+
+
+func _races_by_id() -> Dictionary:
+	var out := {}
+	if _world != null:
+		for r in _world.races:
+			out[r.id] = r
+	return out
+
+
+func _on_races_changed() -> void:
+	if _characters == null or _world == null:
+		return
+	_characters.set_races(_world.races)
+	_ghost_characters.set_races(_world.races)
+	if _mannequins.remove_missing(_races_by_id()):
+		_characters.set_groups(_mannequins.groups)
+
+
+func _ensure_characters(race_parts: RacePartRegistry) -> void:
+	if _characters != null and _race_parts == race_parts:
+		return
+	_race_parts = race_parts
+	if _character_atlas == null:
+		_character_atlas = CharacterAtlas.new()
+		add_child(_character_atlas)
+		_characters = CharacterView.new()
+		_characters.z_index = 9 # above the ground and the decor, under the brush cursor
+		add_child(_characters)
+		_ghost_characters = CharacterView.new()
+		_ghost_characters.z_index = 9
+		add_child(_ghost_characters)
+	_character_atlas.build(race_parts)
+	_characters.bind(race_parts, _character_atlas)
+	_ghost_characters.bind(race_parts, _character_atlas)
 
 func _process(_delta: float) -> void:
 	if _compositor != null and get_viewport() != null:
