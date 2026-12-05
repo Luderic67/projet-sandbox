@@ -21,9 +21,12 @@ const MSG_LAYER_LOCKED := "Ce calque est verrouillé."
 const MSG_MERGE_TOO_MANY := "Fusion impossible : un bloc contiendrait plus de 8 types de sol."
 const MSG_MERGE_TOO_MANY_DETAILS := "Fusion impossible : un bloc contiendrait plus de 8 sortes de détails."
 const MSG_MERGE_HIDDEN := "Fusion impossible : un des deux calques est caché."
+const MSG_NO_DECOR_TYPE := "Cochez au moins un type de décor."
+const MSG_DECOR_LOCKED := "Le décor ne peut pas aller sur un bloc verrouillé."
 
 var registry := GroundTypeRegistry.new()
 var detail_registry := DetailTypeRegistry.new()
+var decor_registry := DecorTypeRegistry.new()
 var world: WorldData
 var history := CommandHistory.new()
 var dir_name := ""
@@ -41,6 +44,7 @@ var _fill: GroundFill
 ## Commands applied before the stroke or fill (implicit layer creation), pushed with it as one undo step.
 var _pending: Array[EditCommand] = []
 var _active_index_hint := 0
+var _picker := DecorPicker.new(randi())
 
 
 func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
@@ -48,6 +52,8 @@ func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 	registry_errors = registry.load_from_file(GroundTypeRegistry.DEFAULT_PATH)
 	registry_errors.append_array(detail_registry.load_from_file(DetailTypeRegistry.DEFAULT_PATH))
 	registry.warnings.append_array(detail_registry.warnings)
+	registry_errors.append_array(decor_registry.load_from_file(DecorTypeRegistry.DEFAULT_PATH))
+	registry.warnings.append_array(decor_registry.warnings)
 	generation_rules = GenerationRules.load_from_file()
 	registry_errors.append_array(generation_rules.errors)
 
@@ -614,6 +620,42 @@ func cancel_fill() -> void:
 	for i in range(_pending.size() - 1, -1, -1):
 		_pending[i].revert()
 	_pending = []
+
+
+# --- Decor (ADR-0015) -------------------------------------------------------------------------------
+
+## Fixes the random sequence of the decor tools (tests, templates).
+func decor_seed(s: int) -> void:
+	_picker = DecorPicker.new(s)
+
+
+## The next element to place (shown as a ghost by the place tool). Null, with a notice, when no type is checked.
+func next_decor(settings: DecorSettings) -> DecorItem:
+	var it := _picker.next(settings, decor_registry)
+	if it == null:
+		notice.emit(MSG_NO_DECOR_TYPE)
+	return it
+
+
+## Places a copy of item with its foot at pos on the active layer: one undo step. Refused without a word when the
+## foot is on a locked chunk; refused with a notice on a hidden or locked layer. Creates "Calque 1" without a layer.
+func place_decor(item: DecorItem, pos: Vector2) -> bool:
+	if item == null or is_busy() or not world.is_unlocked(WorldData.chunk_coord_at(pos)):
+		return false
+	var parts: Array[EditCommand] = []
+	var layer := _edit_target(parts)
+	if layer == null:
+		return false
+	var placed := item.copy()
+	placed.id = world.new_decor_id()
+	placed.pos = pos
+	var def := decor_registry.get_def(placed.type_id)
+	var cmd := DecorEditCommand.new(layer, "Poser (%s)" % (def.name if def != null else placed.type_id),
+		[] as Array[DecorItem], [placed] as Array[DecorItem])
+	cmd.apply()
+	parts.append(cmd)
+	_push(parts[0] if parts.size() == 1 else CompositeCommand.new(parts, cmd.label()))
+	return true
 
 
 func _new_canvas(layer: LayerData, label: String) -> GroundCanvas:
