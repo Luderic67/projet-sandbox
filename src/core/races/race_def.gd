@@ -6,6 +6,7 @@ extends RefCounted
 const RANGES := {"taille": [0.7, 1.4], "carrure": [0.7, 1.4], "tete": [0.8, 1.25], "ecart": [0.0, 0.2]}
 const PALETTES := ["peaux", "cheveux", "tenues"]
 const MAX_COLORS := 8
+const EXAMPLES_PATH := "res://data/example_races.json"
 
 var id := 0
 var name := ""
@@ -102,3 +103,15 @@ static func _colors(v, fallback: Color) -> PackedColorArray:
 	if out.is_empty():
 		out.append(fallback)
 	return out
+
+
+## Fresh copies of the four example races (data/example_races.json), ids 1 to 4.
+static func examples() -> Array[RaceDef]:
+	var out: Array[RaceDef] = []
+	var data = JSON.parse_string(FileAccess.get_file_as_string(EXAMPLES_PATH))
+	if typeof(data) == TYPE_DICTIONARY and typeof(data.get("races")) == TYPE_ARRAY:
+		for d in data["races"]:
+			if typeof(d) == TYPE_DICTIONARY:
+				out.append(from_dict(d))
+	return out
+

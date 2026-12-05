@@ -26,7 +26,6 @@ const MSG_MERGE_HIDDEN := "Fusion impossible : un des deux calques est caché."
 const MSG_NO_DECOR_TYPE := "Cochez au moins un type de décor."
 const MSG_LAST_RACE := "Un monde garde au moins une race."
 const MSG_RACE_NAME_TAKEN := "Une race porte déjà ce nom."
-const EXAMPLE_RACES_PATH := "res://data/example_races.json"
 const MSG_DECOR_LOCKED := "Le décor ne peut pas aller sur un bloc verrouillé."
 
 var registry := GroundTypeRegistry.new()
@@ -100,7 +99,7 @@ func new_world(world_name: String, seed_text: String, template := Template.EXEMP
 func load_world_dir(dir: String) -> WorldLoadResult:
 	if is_busy():
 		return WorldLoadResult.failed(MSG_BUSY)
-	var r := WorldSerializer.load_world(_worlds_root.path_join(dir), registry, decor_registry)
+	var r := WorldSerializer.load_world(_worlds_root.path_join(dir), registry, decor_registry, race_parts)
 	if r.world == null:
 		return r
 	dir_name = dir
@@ -965,13 +964,7 @@ func _set_dirty(value: bool) -> void:
 
 ## Fresh copies of the four example races (data/example_races.json), ids 1 to 4.
 static func example_races() -> Array[RaceDef]:
-	var out: Array[RaceDef] = []
-	var data = JSON.parse_string(FileAccess.get_file_as_string(EXAMPLE_RACES_PATH))
-	if typeof(data) == TYPE_DICTIONARY and typeof(data.get("races")) == TYPE_ARRAY:
-		for d in data["races"]:
-			if typeof(d) == TYPE_DICTIONARY:
-				out.append(RaceDef.from_dict(d))
-	return out
+	return RaceDef.examples()
 
 
 ## A copy of the Humans named « Nouvelle race » (numbered when taken). Returns its id.

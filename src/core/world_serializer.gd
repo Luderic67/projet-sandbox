@@ -3,9 +3,10 @@ extends RefCounted
 ## Readable save format (ADR-0004): a folder with world.json + layers/<id>/<x>_<y>_ground{0,1}.png and
 ## <x>_<y>_details{0,1}.png and <x>_<y>_trace.png (format 3, ADR-0014). Formats 1 (chunks/<x>_<y>_ground{0,1}.png)
 ## and 2 (one <x>_<y>_details.png per chunk, a channel per kind) are still read and converted. Format 4 adds a
-## "decors" list to each layer (ADR-0015 §5); older worlds open without decor.
+## "decors" list to each layer (ADR-0015 §5); older worlds open without decor. Format 5 adds the world's "races"
+## (ADR-0016 §5); older worlds, or a format-5 world without races, open with the example races.
 
-const FORMAT_VERSION := 4
+const FORMAT_VERSION := 5
 const WORLDS_ROOT := "user://worlds"
 const WORLD_FILE := "world.json"
 const CHUNKS_DIR := "chunks" # format 1
@@ -16,6 +17,7 @@ const ERR_FUTURE := "Ce monde vient d'une version plus récente du jeu (format %
 const ERR_CHUNK := "Données du bloc (%d, %d) manquantes ou invalides."
 const WARN_UNKNOWN_GROUND := "Type de sol inconnu : %s"
 const WARN_UNKNOWN_DECOR := "Type de décor inconnu : %s"
+const WARN_UNKNOWN_VARIANT := "Variante de race inconnue : %s"
 const MAX_DIR_NAME_LENGTH := 100
 const RESERVED_NAMES := ["CON", "PRN", "AUX", "NUL",
 	"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
@@ -82,6 +84,7 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 		"active_layer": active_layer_id,
 		"folders": folders,
 		"layers": layer_entries,
+		"races": world.races.map(func(r: RaceDef): return r.to_dict()),
 	}
 	var f := FileAccess.open(dir_path.path_join(WORLD_FILE), FileAccess.WRITE)
 	if f == null:
@@ -97,9 +100,10 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 	return OK
 
 
-## decor_registry: to warn about unknown decor types (none when null).
+## decor_registry: to warn about unknown decor types (none when null). race_parts: to warn about unknown race
+## variants and give a missing part its first variant (neither when null).
 static func load_world(dir_path: String, registry: GroundTypeRegistry,
-		decor_registry: DecorTypeRegistry = null) -> WorldLoadResult:
+		decor_registry: DecorTypeRegistry = null, race_parts: RacePartRegistry = null) -> WorldLoadResult:
 	var json_path := dir_path.path_join(WORLD_FILE)
 	if not FileAccess.file_exists(json_path):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
@@ -114,9 +118,48 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry,
 	var world := WorldData.new()
 	world.world_name = str(data["name"])
 	world.world_seed = str(data["seed"]).to_int() if typeof(data["seed"]) == TYPE_STRING else int(data["seed"])
+	var result: WorldLoadResult
 	if version <= 1:
-		return _load_v1(data, dir_path, world, registry)
-	return _load_v2(data, dir_path, world, registry, version, decor_registry)
+		result = _load_v1(data, dir_path, world, registry)
+	else:
+		result = _load_v2(data, dir_path, world, registry, version, decor_registry)
+	if result.world != null and not _load_races(data, version, result, race_parts):
+		return WorldLoadResult.failed(ERR_UNREADABLE)
+	return result
+
+
+## Format 5: the races of the world; before (or none listed), the example races. An entry that is not a dictionary,
+## or has no id or no nom, makes the world unreadable (false).
+static func _load_races(data: Dictionary, version: int, result: WorldLoadResult, race_parts: RacePartRegistry) -> bool:
+	var world := result.world
+	var entries = data.get("races", []) if version >= 5 else []
+	if typeof(entries) != TYPE_ARRAY:
+		return false
+	var races: Array[RaceDef] = []
+	var ids := {}
+	var warned := {}
+	for e in entries:
+		if typeof(e) != TYPE_DICTIONARY or not _is_number(e.get("id")) or typeof(e.get("nom")) != TYPE_STRING:
+			return false
+		var r := RaceDef.from_dict(e)
+		if r.id < 1 or ids.has(r.id) or r.name.strip_edges().is_empty():
+			return false
+		ids[r.id] = true
+		if race_parts != null:
+			for part in race_parts.part_ids():
+				if not r.permis.has(part):
+					r.permis[part] = PackedStringArray([race_parts.variant_ids(part)[0]])
+				for v in r.permis[part]:
+					if not race_parts.has_variant(part, v) and not warned.has(v):
+						warned[v] = true
+						result.warnings.append(WARN_UNKNOWN_VARIANT % v)
+		races.append(r)
+	if races.is_empty():
+		races = RaceDef.examples()
+	for r in races:
+		world.reserve_race_ids(r.id)
+	world.races = races
+	return true
 
 
 ## Format 1 (palier 1): one set of chunks becomes the layer "Terrain" (id 1); chunks that are 100 % vierge

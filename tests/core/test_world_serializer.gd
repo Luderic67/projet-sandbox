@@ -461,7 +461,7 @@ func test_decor_aller_retour_garde_chaque_champ():
 	var dir := tmp_dir().path_join("d4")
 	assert_eq(WorldSerializer.save_world(w, dir), OK)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
-	assert_eq(int(data["format_version"]), 4)
+	assert_eq(int(data["format_version"]), WorldSerializer.FORMAT_VERSION)
 	var entries: Array = data["layers"][0]["decors"]
 	assert_eq(entries.size(), 2)
 	assert_almost_eq(float(entries[0]["angle"]), 123.0, "angle en degrés", 1e-4)
@@ -556,3 +556,103 @@ func test_entree_de_decor_invalide_illisible():
 	not_list["layers"][0]["decors"] = {}
 	_write(dir.path_join("world.json"), JSON.stringify(not_list))
 	assert_eq(WorldSerializer.load_world(dir, reg, _decor_registry()).error, WorldSerializer.ERR_UNREADABLE, "pas une liste")
+
+
+# --- Races, format 5 (ADR-0016 §5) ------------------------------------------------------------------------
+
+func _races_session() -> WorldSession:
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("Peuples", "4", WorldSession.Template.VIERGE)
+	return s
+
+
+func _parts() -> RacePartRegistry:
+	var p := RacePartRegistry.new()
+	p.load_from_file(RacePartRegistry.DEFAULT_PATH)
+	return p
+
+
+func _edit_json(dir: String, change: Callable) -> void:
+	var path := dir.path_join("world.json")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	change.call(data)
+	_write(path, JSON.stringify(data, "\t"))
+
+
+func _race_dicts(w: WorldData) -> String:
+	return JSON.stringify(w.races.map(func(r: RaceDef): return r.to_dict()))
+
+
+func test_races_aller_retour():
+	var s := _races_session()
+	s.set_race_value(2, "taille", 1.3)
+	s.set_race_colors(3, "tenues", PackedColorArray([Color("#123456"), Color("#abcdef")]))
+	s.set_race_variant(4, "ailes", "fee", true)
+	var sid := s.surprise_race(11)
+	s.remove_race(1)
+	var dir := tmp_dir().path_join("peuples")
+	assert_eq(WorldSerializer.save_world(s.world, dir), OK)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
+	assert_eq(int(data["format_version"]), 5)
+	assert_eq(data["races"][0]["nom"], "Elfes sylvains")
+	var r := WorldSerializer.load_world(dir, reg, null, _parts())
+	assert_eq(r.error, "")
+	assert_eq(r.warnings.size(), 0)
+	assert_eq(_race_dicts(r.world), _race_dicts(s.world))
+	assert_true(r.world.new_race_id() > sid)
+
+
+func test_monde_de_format_4_recoit_les_races_d_exemple():
+	var s := _races_session()
+	s.remove_race(1)
+	var dir := tmp_dir().path_join("ancien")
+	WorldSerializer.save_world(s.world, dir)
+	_edit_json(dir, func(d: Dictionary): d["format_version"] = 4; d.erase("races"))
+	var r := WorldSerializer.load_world(dir, reg, null, _parts())
+	assert_eq(r.error, "")
+	assert_eq(r.world.races.map(func(x: RaceDef): return x.name), ["Humains", "Elfes sylvains", "Orcs", "Lapinins"])
+	assert_eq(r.world.new_race_id(), 5)
+
+
+func test_variante_inconnue_gardee_avec_avertissement():
+	var s := _races_session()
+	var dir := tmp_dir().path_join("retouche")
+	WorldSerializer.save_world(s.world, dir)
+	_edit_json(dir, func(d: Dictionary): d["races"][0]["pieces"]["cornes"] = ["antennes", "bosses"])
+	var r := WorldSerializer.load_world(dir, reg, null, _parts())
+	assert_eq(r.error, "")
+	assert_eq(Array(r.warnings), [WorldSerializer.WARN_UNKNOWN_VARIANT % "antennes"])
+	assert_eq(Array(r.world.race_by_id(1).permis["cornes"]), ["antennes", "bosses"])
+	var dir2 := tmp_dir().path_join("retouche2")
+	WorldSerializer.save_world(r.world, dir2)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir2.path_join("world.json")))
+	assert_eq(data["races"][0]["pieces"]["cornes"], ["antennes", "bosses"])
+
+
+func test_piece_absente_prend_sa_premiere_variante():
+	var s := _races_session()
+	var dir := tmp_dir().path_join("sans_ailes")
+	WorldSerializer.save_world(s.world, dir)
+	_edit_json(dir, func(d: Dictionary): d["races"][1]["pieces"].erase("ailes"))
+	var r := WorldSerializer.load_world(dir, reg, null, _parts())
+	assert_eq(r.error, "")
+	assert_eq(Array(r.world.race_by_id(2).permis["ailes"]), ["aucune"])
+
+
+func test_race_sans_nom_rend_le_monde_illisible():
+	var s := _races_session()
+	var dir := tmp_dir().path_join("sans_nom")
+	WorldSerializer.save_world(s.world, dir)
+	_edit_json(dir, func(d: Dictionary): d["races"][2].erase("nom"))
+	assert_eq(WorldSerializer.load_world(dir, reg, null, _parts()).error, WorldSerializer.ERR_UNREADABLE)
+	_edit_json(dir, func(d: Dictionary): d["races"][2] = 3)
+	assert_eq(WorldSerializer.load_world(dir, reg, null, _parts()).error, WorldSerializer.ERR_UNREADABLE)
+
+
+func test_la_session_recharge_ses_races():
+	var s := _races_session()
+	s.rename_race(1, "Gens")
+	assert_eq(s.save(), OK)
+	var s2 := WorldSession.new(s._worlds_root)
+	assert_eq(s2.load_world_dir(s.dir_name).error, "")
+	assert_eq(s2.world.race_by_id(1).name, "Gens")
