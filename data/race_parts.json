@@ -1,0 +1,87 @@
+{
+	"pieces": [
+		{"id": "yeux", "name": "Yeux", "variantes": [
+			{"id": "points", "name": "points", "dessin": "yeux_points", "couleur": "fixe"},
+			{"id": "reflet", "name": "reflet", "dessin": "yeux_reflet", "couleur": "fixe"},
+			{"id": "mi_clos", "name": "mi-clos", "dessin": "yeux_mi_clos", "couleur": "fixe"},
+			{"id": "heureux", "name": "heureux", "dessin": "yeux_heureux", "couleur": "fixe"},
+			{"id": "grands", "name": "grands (couleur)", "dessin": "yeux_grands", "couleur": "fixe"},
+			{"id": "fentes", "name": "fentes", "dessin": "yeux_fentes", "couleur": "fixe"},
+			{"id": "lueur", "name": "lueur", "dessin": "yeux_lueur", "couleur": "fixe"}
+		]},
+		{"id": "oreilles", "name": "Oreilles", "variantes": [
+			{"id": "rondes", "name": "rondes", "dessin": "oreilles_rondes", "couleur": "peau"},
+			{"id": "elfe", "name": "elfe", "dessin": "oreilles_elfe", "couleur": "peau"},
+			{"id": "pointues_courtes", "name": "pointues courtes", "dessin": "oreilles_pointues_courtes", "couleur": "peau"},
+			{"id": "lapin", "name": "lapin", "dessin": "oreilles_lapin", "couleur": "peau"},
+			{"id": "chat", "name": "chat", "dessin": "oreilles_chat", "couleur": "peau"},
+			{"id": "ours", "name": "ours", "dessin": "oreilles_ours", "couleur": "peau"},
+			{"id": "nageoires", "name": "nageoires", "dessin": "oreilles_nageoires", "couleur": "peau"}
+		]},
+		{"id": "coiffure", "name": "Coiffure", "variantes": [
+			{"id": "aucune", "name": "aucune", "dessin": "", "couleur": "fixe"},
+			{"id": "courte", "name": "courte", "dessin": "coiffure_courte", "couleur": "cheveux"},
+			{"id": "meche", "name": "mèche", "dessin": "coiffure_meche", "couleur": "cheveux"},
+			{"id": "chignon", "name": "chignon", "dessin": "coiffure_chignon", "couleur": "cheveux"},
+			{"id": "longue", "name": "longue", "dessin": "coiffure_longue", "couleur": "cheveux"},
+			{"id": "couettes", "name": "couettes", "dessin": "coiffure_couettes", "couleur": "cheveux"},
+			{"id": "herissee", "name": "hérissée", "dessin": "coiffure_herissee", "couleur": "cheveux"},
+			{"id": "crete", "name": "crête", "dessin": "coiffure_crete", "couleur": "cheveux"}
+		]},
+		{"id": "cornes", "name": "Cornes", "variantes": [
+			{"id": "aucune", "name": "aucune", "dessin": "", "couleur": "fixe"},
+			{"id": "bosses", "name": "bosses", "dessin": "cornes_bosses", "couleur": "fixe"},
+			{"id": "droites", "name": "droites", "dessin": "cornes_droites", "couleur": "fixe"},
+			{"id": "belier", "name": "bélier", "dessin": "cornes_belier", "couleur": "fixe"},
+			{"id": "licorne", "name": "licorne", "dessin": "cornes_licorne", "couleur": "fixe"},
+			{"id": "bois_de_cerf", "name": "bois de cerf", "dessin": "cornes_bois_de_cerf", "couleur": "fixe"}
+		]},
+		{"id": "queue", "name": "Queue", "variantes": [
+			{"id": "aucune", "name": "aucune", "dessin": "", "couleur": "fixe"},
+			{"id": "pompon", "name": "pompon", "dessin": "queue_pompon", "couleur": "cheveux"},
+			{"id": "chat", "name": "chat", "dessin": "queue_chat", "couleur": "cheveux"},
+			{"id": "renard", "name": "renard", "dessin": "queue_renard", "couleur": "fixe"},
+			{"id": "lezard", "name": "lézard", "dessin": "queue_lezard", "couleur": "peau"},
+			{"id": "diable", "name": "diable", "dessin": "queue_diable", "couleur": "fixe"}
+		]},
+		{"id": "bouche", "name": "Bouche", "variantes": [
+			{"id": "rien", "name": "rien", "dessin": "", "couleur": "fixe"},
+			{"id": "sourire", "name": "sourire", "dessin": "bouche_sourire", "couleur": "fixe"},
+			{"id": "defenses", "name": "défenses", "dessin": "bouche_defenses", "couleur": "fixe"},
+			{"id": "crocs", "name": "crocs", "dessin": "bouche_crocs", "couleur": "fixe"},
+			{"id": "bec", "name": "bec", "dessin": "bouche_bec", "couleur": "fixe"},
+			{"id": "moustaches_chat", "name": "moustaches de chat", "dessin": "bouche_moustaches_chat", "couleur": "fixe"}
+		]},
+		{"id": "nez", "name": "Nez / museau", "variantes": [
+			{"id": "aucun", "name": "aucun", "dessin": "", "couleur": "fixe"},
+			{"id": "point", "name": "point", "dessin": "nez_point", "couleur": "peau"},
+			{"id": "truffe", "name": "truffe", "dessin": "nez_truffe", "couleur": "fixe"},
+			{"id": "museau", "name": "museau", "dessin": "nez_museau", "couleur": "fixe"},
+			{"id": "groin", "name": "groin", "dessin": "nez_groin", "couleur": "fixe"},
+			{"id": "long_nez", "name": "long nez", "dessin": "nez_long_nez", "couleur": "peau"}
+		]},
+		{"id": "pilosite", "name": "Pilosité", "variantes": [
+			{"id": "aucune", "name": "aucune", "dessin": "", "couleur": "fixe"},
+			{"id": "courte", "name": "courte", "dessin": "pilosite_courte", "couleur": "cheveux"},
+			{"id": "longue", "name": "longue", "dessin": "pilosite_longue", "couleur": "cheveux"},
+			{"id": "moustache", "name": "moustache", "dessin": "pilosite_moustache", "couleur": "cheveux"},
+			{"id": "favoris", "name": "favoris", "dessin": "pilosite_favoris", "couleur": "cheveux"}
+		]},
+		{"id": "motifs", "name": "Motifs de peau", "variantes": [
+			{"id": "aucun", "name": "aucun", "dessin": "", "couleur": "fixe"},
+			{"id": "rousseur", "name": "rousseur", "dessin": "motifs_rousseur", "couleur": "fixe"},
+			{"id": "taches", "name": "taches", "dessin": "motifs_taches", "couleur": "peau"},
+			{"id": "rayures", "name": "rayures", "dessin": "motifs_rayures", "couleur": "fixe"},
+			{"id": "ecailles", "name": "écailles", "dessin": "motifs_ecailles", "couleur": "fixe"},
+			{"id": "peinture", "name": "peinture", "dessin": "motifs_peinture", "couleur": "fixe"},
+			{"id": "cicatrice", "name": "cicatrice", "dessin": "motifs_cicatrice", "couleur": "fixe"}
+		]},
+		{"id": "ailes", "name": "Ailes", "variantes": [
+			{"id": "aucune", "name": "aucune", "dessin": "", "couleur": "fixe"},
+			{"id": "plumes", "name": "plumes", "dessin": "ailes_plumes", "couleur": "fixe"},
+			{"id": "chauve_souris", "name": "chauve-souris", "dessin": "ailes_chauve_souris", "couleur": "fixe"},
+			{"id": "fee", "name": "fée", "dessin": "ailes_fee", "couleur": "fixe"},
+			{"id": "dragonnet", "name": "dragonnet", "dessin": "ailes_dragonnet", "couleur": "fixe"}
+		]}
+	]
+}
