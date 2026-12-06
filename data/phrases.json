@@ -1,0 +1,117 @@
+{
+  "salut": {
+    "enjoue": ["Salut tout le monde !", "Coucou {nom} !", "Yo ! Ça va ?", "Hey {nom}, content de te voir !", "Bonsoir les gens !", "Salut salut !", "Ah, du monde ! Salut !", "Hello {nom} :)", "Coucou, quoi de neuf ?"],
+    "neutre": ["Salut.", "Salut {nom}.", "Bonsoir.", "Yo.", "Hey.", "Salut, ça va ?", "Bonjour {nom}.", "Re.", "Salut à tous."],
+    "ronchon": ["Mouais, salut.", "'lut.", "Ah, {nom}. Salut.", "Salut. Enfin bref.", "Yo. Toujours rien ici ?", "Bon. Salut.", "Re. Pas grand monde, hein.", "Salut, si on veut.", "Tiens, {nom}."]
+  },
+  "au_revoir": {
+    "enjoue": ["Allez, à demain !", "Bonne soirée tout le monde !", "Je file, à plus !", "Bye bye !", "À la prochaine {nom} !", "C'était cool, à demain !", "Je déco, bisous !", "Ciao, bon jeu !"],
+    "neutre": ["Bon, j'y vais.", "À plus.", "Je déco.", "Bonne soirée.", "À demain.", "Je me déconnecte.", "Ciao {nom}.", "Allez, bye."],
+    "ronchon": ["Bon, j'en ai assez.", "Je me casse.", "Déco. Pas la peine de rester.", "À plus. Peut-être.", "Bon. Bye.", "J'arrête pour ce soir.", "Ça suffit pour aujourd'hui.", "Je vais faire autre chose."]
+  },
+  "plainte_recolte": {
+    "enjoue": ["Toujours rien à récolter, mais bon !", "Il n'y a rien à récolter ici…", "J'aimerais bien couper un arbre, moi !", "Vivement les métiers !", "Pas de minerai ? Tant pis, je cherche encore.", "Rien à ramasser… pour l'instant !", "J'ai ma pioche et rien à piocher, haha.", "Un jour je récolterai quelque chose !"],
+    "neutre": ["Encore rien à récolter par ici…", "Il n'y a rien à récolter ici…", "Pas une seule ressource.", "On ne peut rien récolter dans ce jeu ?", "Rien à couper, rien à miner.", "Je ne trouve rien à ramasser.", "Pas de récolte possible, apparemment.", "Toujours pas de minerai."],
+    "ronchon": ["Encore rien à récolter par ici…", "Il n'y a rien à récolter ici…", "Sérieux, aucune ressource ?", "C'est quoi ce jeu sans récolte ?", "Des arbres partout et rien à couper. Génial.", "J'ai perdu mon temps à chercher du bois.", "Zéro minerai. Comme d'hab.", "Même pas une herbe à ramasser."]
+  },
+  "plainte_monstres": {
+    "enjoue": ["Pas un seul monstre ? Ils se cachent bien !", "Je veux me battre, moi !", "Où sont les monstres ? Je suis prêt !", "Même pas un petit loup à taper…", "Aucun monstre, c'est calme, hein !", "J'ai sorti mon épée pour rien, haha.", "Un jour il y aura des monstres !", "Les monstres sont en vacances ?"],
+    "neutre": ["Aucun monstre dans le coin.", "Pas de monstres ici.", "Je ne trouve rien à combattre.", "Il n'y a aucun ennemi.", "Pas un seul mob.", "Rien à taper par ici.", "Aucun combat possible.", "Toujours pas de monstres."],
+    "ronchon": ["Aucun monstre. Super.", "Un MMO sans monstres, sérieux ?", "Je tape quoi, les arbres ?", "Rien à combattre, on s'ennuie ferme.", "Même pas un rat. Nul.", "À quoi sert mon épée ?", "Zéro mob. C'est vide.", "Je suis venu me battre, pas me promener."]
+  },
+  "plainte_quetes": {
+    "enjoue": ["Pas de quêtes ? J'en invente une !", "Personne n'a besoin d'aide ? Dommage !", "J'aimerais bien une petite quête…", "Où est le donneur de quêtes ?", "Aucune quête, mais l'endroit est sympa !", "Un PNJ, un seul, s'il vous plaît !", "Vivement les quêtes !", "Pas de point d'exclamation nulle part, haha."],
+    "neutre": ["Aucune quête par ici.", "Personne ne donne de quêtes.", "Je ne trouve pas de quête.", "Pas de PNJ à qui parler.", "Il n'y a rien à faire comme quête.", "Toujours aucune quête.", "Pas de mission en vue.", "Aucun donneur de quêtes."],
+    "ronchon": ["Aucune quête. Évidemment.", "Pas une seule quête, c'est une blague ?", "On fait quoi sans quêtes ?", "Pas de PNJ, pas d'histoire, rien.", "Je cherche une quête depuis des heures.", "Zéro quête. Bravo.", "Ce jeu n'a pas d'histoire ?", "Même pas une quête de livraison."]
+  },
+  "plainte_personne": {
+    "enjoue": ["Il n'y a personne ? Je vais attendre un peu !", "Ohé, quelqu'un ?", "Un peu seul ce soir…", "Personne pour jouer avec moi ?", "Je me fais des amis avec les arbres, haha.", "Allez, venez jouer !", "C'est calme, mais quelqu'un va bien passer !", "Je cherche des copains de jeu !"],
+    "neutre": ["Il n'y a personne.", "Personne avec qui jouer.", "Le serveur est vide ?", "Je suis tout seul ici.", "Pas un joueur en vue.", "Personne en ligne, on dirait.", "Seul, encore.", "Quelqu'un est connecté ?"],
+    "ronchon": ["Personne. Comme d'habitude.", "Un MMO tout seul, génial.", "Où sont les gens ?", "Serveur fantôme.", "Je parle tout seul, là.", "Personne avec qui jouer. Super.", "C'est un jeu solo, en fait ?", "Même pas un joueur à croiser."]
+  },
+  "plainte_tour": {
+    "enjoue": ["J'ai fait le tour, mais c'était joli !", "J'ai tout vu ! Vivement la suite !", "Plus rien à découvrir… pour l'instant !", "J'ai visité chaque coin, haha.", "Fini l'exploration, il faut d'autres terres !", "J'ai fait le tour. Il nous faut plus de carte !", "Tout exploré ! Et maintenant ?", "J'aimerais voir de nouveaux endroits !"],
+    "neutre": ["J'ai fait le tour.", "J'ai tout exploré.", "Plus rien de nouveau.", "C'est petit, comme monde.", "Je connais chaque recoin.", "Rien de neuf à voir.", "J'ai fait le tour du coin.", "Tout est déjà découvert."],
+    "ronchon": ["J'ai fait le tour.", "C'est minuscule, ce monde.", "Plus rien à voir. Super.", "Le même coin, encore et encore.", "J'ai tout vu en dix minutes.", "Il est où, le reste de la carte ?", "J'ai fait le tour, et c'est vide.", "Rien de neuf depuis hier."]
+  },
+  "question_recolte": {
+    "enjoue": ["Quelqu'un sait où on trouve du minerai ?", "Il y a du bois à couper quelque part ?", "Vous avez vu des ressources ?", "Un coin à récolter, quelqu'un ?", "On peut miner où, ici ?", "Des herbes à cueillir dans le coin ?", "Qui connaît un bon coin de récolte ?", "Vous savez où on trouve du fer ?"],
+    "neutre": ["Quelqu'un sait où on trouve du minerai ?", "Il y a des ressources quelque part ?", "On récolte où, ici ?", "Vous avez vu du minerai ?", "Il y a du bois à couper ?", "Un endroit pour récolter ?", "Quelqu'un a trouvé des ressources ?", "On trouve des herbes où ?"],
+    "ronchon": ["Quelqu'un sait où on trouve du minerai ?", "Il y a quoi à récolter dans ce jeu ?", "Y a vraiment aucune ressource ?", "On récolte quoi, ici, l'air ?", "Vous avez trouvé quelque chose, vous ?", "Il existe, le minerai ?", "Y a du bois, oui ou non ?", "Quelqu'un a vu une seule ressource ?"]
+  },
+  "question_monstres": {
+    "enjoue": ["Il y a des monstres quelque part ?", "Qui veut chasser avec moi ?", "Vous avez vu des bestioles ?", "Un coin avec des monstres ?", "On va taper du loup ?", "Des monstres dans le coin ?", "Quelqu'un a croisé un ennemi ?", "Où est-ce qu'on se bat ici ?"],
+    "neutre": ["Il y a des monstres quelque part ?", "Vous avez vu des ennemis ?", "On se bat où ?", "Des mobs dans le coin ?", "Quelqu'un a trouvé des monstres ?", "Il y a une zone de combat ?", "Des bêtes à chasser ?", "Où sont les monstres ?"],
+    "ronchon": ["Il y a des monstres, oui ou non ?", "Y a quoi à taper ici ?", "Quelqu'un a vu un seul mob ?", "Ils sont où, les monstres ?", "On se bat contre quoi, au juste ?", "Il y a un vrai combat dans ce jeu ?", "Des monstres ? Quelqu'un ?", "Vous avez trouvé un ennemi, vous ?"]
+  },
+  "question_quetes": {
+    "enjoue": ["Quelqu'un a trouvé une quête ?", "Il y a des quêtes quelque part ?", "Qui donne des missions ici ?", "Une quête à faire ensemble ?", "Vous avez vu un PNJ ?", "On fait une quête ?", "Il y a une histoire à suivre ?", "Des quêtes dans le coin ?"],
+    "neutre": ["Quelqu'un a trouvé une quête ?", "Il y a des quêtes ?", "Qui donne des quêtes ?", "Vous avez vu un PNJ ?", "Une mission quelque part ?", "On trouve des quêtes où ?", "Il y a un village avec des quêtes ?", "Des quêtes en vue ?"],
+    "ronchon": ["Il y a des quêtes, dans ce jeu ?", "Quelqu'un a vu un PNJ, un seul ?", "On fait quoi, sans quêtes ?", "Elles sont où, les quêtes ?", "Une quête, n'importe laquelle ?", "Il y a une histoire ou pas ?", "Quelqu'un a trouvé quoi que ce soit à faire ?", "Toujours pas de quêtes ?"]
+  },
+  "reponse_oui": {
+    "enjoue": ["Oui ! Par là-bas, je crois !", "Bien sûr, suis-moi !", "Oui, j'en ai vu tout à l'heure !", "Carrément !", "Oui oui, vers {lieu} !", "Ah oui, je crois bien !", "Yes ! Pas loin d'ici.", "Oui, viens voir !"],
+    "neutre": ["Oui, vers {lieu}.", "Je crois, oui.", "Oui, par là.", "Il me semble.", "Oui, j'ai vu ça.", "Peut-être vers {lieu}.", "Oui, pas loin.", "D'après moi, oui."],
+    "ronchon": ["Ouais, peut-être.", "Oui, enfin, si on veut.", "Vers {lieu}, mais bon.", "Ouais, rien de fou.", "Peut-être, j'sais pas.", "Oui. Et alors ?", "Ouais, par là.", "Bof, oui."]
+  },
+  "reponse_non": {
+    "enjoue": ["Pas encore, mais on va trouver !", "Non, mais je cherche aussi !", "Aucune idée, on cherche ensemble ?", "Non, pas vu, désolé !", "Pas pour l'instant !", "Hélas non ! Bientôt peut-être.", "Non, mais c'est joli quand même !", "Pas vu, mais je te dis si je trouve !"],
+    "neutre": ["Aucune idée, j'ai rien vu non plus.", "Non, rien vu.", "Pas à ma connaissance.", "Non.", "Je n'en sais rien.", "Pas vu, désolé.", "Aucune idée.", "Non, rien par ici."],
+    "ronchon": ["Aucune idée, j'ai rien vu non plus.", "Non. Il n'y a rien.", "Rien. Nada.", "Tu rêves.", "Pas vu. Et je cherche depuis des heures.", "Non, et ça m'énerve.", "Laisse tomber, il n'y a rien.", "Non. Ce jeu est vide."]
+  },
+  "decor_dense": {
+    "enjoue": ["Joli coin, ces {decor}.", "Waouh, que de {decor} !", "J'adore ces {decor} !", "C'est beau, tous ces {decor}.", "Ça pousse dru par ici !", "Quel endroit magnifique !", "Regardez-moi ces {decor} !", "On se croirait dans un conte, avec ces {decor}."],
+    "neutre": ["Joli coin, ces {decor}.", "Beaucoup de {decor} ici.", "C'est dense, par ici.", "Que de {decor}.", "Ça pousse, ici.", "Pas mal, ces {decor}.", "Coin chargé.", "On ne voit que des {decor}."],
+    "ronchon": ["Encore des {decor}.", "Des {decor} partout. Et après ?", "On ne passe plus, avec ces {decor}.", "C'est touffu, pour rien.", "Que des {decor}, aucun intérêt.", "Ça bouche la vue, tout ça.", "Des {decor}, des {decor}…", "Joli, mais inutile."]
+  },
+  "decor_vide": {
+    "enjoue": ["C'est calme par ici, j'aime bien.", "Grand espace ! On respire !", "Tout est dégagé, sympa !", "Un coin tranquille.", "Rien à l'horizon, c'est reposant.", "Ça manque d'arbres, mais c'est joli.", "Que d'espace !", "Une belle plaine !"],
+    "neutre": ["C'est vide par ici.", "Rien autour.", "Pas grand-chose ici.", "Coin désert.", "Juste de l'herbe.", "Il n'y a rien à voir.", "C'est plat et vide.", "Endroit dégagé."],
+    "ronchon": ["C'est vide par ici.", "Il n'y a rien. Rien.", "Désert. Super.", "Qui a dessiné ça ? C'est vide.", "Que du vide.", "On s'ennuie, ici.", "Pas un arbre, pas un caillou.", "Coin mort."]
+  },
+  "decor_vegetation": {
+    "enjoue": ["Que de {decor}, c'est mignon !", "J'adore ces {decor} !", "Plein de {decor}, trop joli !", "Ça sent bon la nature !", "Ces {decor} sont adorables.", "Quel beau jardin sauvage !", "On pourrait cueillir ces {decor}… un jour !", "Coin fleuri, j'aime !"],
+    "neutre": ["Beaucoup de {decor} ici.", "Des {decor} partout.", "Coin de verdure.", "C'est plein de {decor}.", "Pas mal de {decor}.", "Ça pousse bien ici.", "Des {decor}, encore.", "Végétation dense."],
+    "ronchon": ["Des {decor}. Et alors ?", "On ne peut même pas cueillir ces {decor}.", "Encore des {decor}.", "Des {decor}, ça ne sert à rien.", "Ça gratte, ces {decor}.", "Que des {decor}, c'est lassant.", "Pas comestibles, j'imagine.", "Des broussailles partout."]
+  },
+  "decor_rochers": {
+    "enjoue": ["Ces {decor}, c'est impressionnant !", "Belle vue sur les {decor} !", "On pourrait grimper sur ces {decor} !", "J'aime bien ces {decor}.", "Des {decor} ! Il y a peut-être du minerai !", "Quel paysage, avec ces {decor} !", "Ces {decor} ont l'air anciens.", "Superbe coin rocheux !"],
+    "neutre": ["Des {decor} par ici.", "Pas mal de {decor}.", "Coin rocheux.", "Beaucoup de {decor}.", "Des {decor}, rien d'autre.", "C'est caillouteux.", "Que des {decor}.", "Terrain rocheux."],
+    "ronchon": ["Des {decor}. Même pas minables.", "Des cailloux, encore des cailloux.", "On ne peut rien faire de ces {decor}.", "Des {decor} partout, aucun minerai.", "Ça ne sert à rien, ces {decor}.", "Joli tas de {decor}. Inutile.", "Encore buté contre ces {decor}.", "Que des {decor} vides."]
+  },
+  "repere_ressource": {
+    "enjoue": ["Plein de {decor} ! Un jour on pourra les récolter !", "Ces {decor} seraient parfaits pour l'artisanat !", "Je note ce coin à {decor} pour plus tard !", "Que de {decor}, ça donne envie de bûcheronner !", "Repéré : des {decor} à gogo !", "Plein de {decor} ici… dommage qu'on ne puisse rien en faire.", "Bon coin de {decor}, je retiens !", "Avec ces {decor} on ferait de belles choses !"],
+    "neutre": ["Plein de {decor} ici… dommage qu'on ne puisse rien en faire.", "Beaucoup de {decor}, mais rien à récolter.", "Des {decor}, inexploitables.", "Je note ces {decor}.", "Un bon coin de {decor}, si seulement…", "Des {decor} partout, aucune récolte.", "On pourrait récolter ces {decor}, normalement.", "Ressources visibles, mais inaccessibles."],
+    "ronchon": ["Plein de {decor} ici… dommage qu'on ne puisse rien en faire.", "Des {decor} intouchables. Génial.", "On voit les {decor}, on ne peut pas les prendre.", "À quoi bon tous ces {decor} ?", "Des {decor} pour décorer, quoi.", "Récolter ces {decor} ? Interdit, apparemment.", "Tant de {decor} pour rien.", "C'est frustrant, ces {decor}."]
+  },
+  "nouveau_bloc": {
+    "enjoue": ["Oh ! Un nouveau coin s'est ouvert !", "Nouvelle zone ! On y va !", "{lieu}, c'est nouveau ça !", "Ça s'agrandit ! Génial !", "Une nouvelle terre à explorer !", "Il y a du nouveau, {lieu} !", "Enfin du neuf !", "La carte grandit, trop bien !"],
+    "neutre": ["Une nouvelle zone.", "Il y a du nouveau, {lieu}.", "Tiens, un nouveau coin.", "La carte s'est agrandie.", "Nouvelle zone ouverte.", "Je vais voir {lieu}.", "Ça a changé, {lieu}.", "Un endroit neuf."],
+    "ronchon": ["Une nouvelle zone. Enfin.", "Il était temps.", "Du nouveau, {lieu}. On verra.", "Pas trop tôt.", "Bon, un coin de plus.", "J'espère qu'il y a quelque chose, cette fois.", "Nouvelle zone. Sûrement vide aussi.", "Encore un bout de carte. Bof."]
+  },
+  "decouverte": {
+    "enjoue": ["Trop beau, {lieu} !", "J'ai découvert {lieu} !", "Je ne connaissais pas {lieu} !", "Quelle découverte !", "{lieu}, c'est magnifique !", "Nouveau coin trouvé !", "J'adore explorer !", "Regardez ce que j'ai trouvé !"],
+    "neutre": ["Je découvre {lieu}.", "Pas encore vu ce coin.", "{lieu}. Intéressant.", "Nouveau coin.", "Tiens, {lieu}.", "Je n'étais jamais venu ici.", "Ça change.", "Endroit inconnu."],
+    "ronchon": ["{lieu}. Bof.", "Un coin de plus.", "Pas mal, {lieu}. Mais vide.", "Encore un endroit sans rien.", "Bon, {lieu}.", "Nouveau, mais pas fou.", "Ça ressemble au reste.", "On a vu mieux."]
+  },
+  "humeur_bonne": {
+    "enjoue": ["Quelle bonne soirée !", "Je m'amuse trop !", "J'adore ce jeu !", "Ça fait plaisir de jouer !", "Super ambiance !", "Je suis de bonne humeur !", "Rien de mieux qu'une soirée ici !", "C'est génial !"],
+    "neutre": ["Pas mal, ce soir.", "Bonne session.", "Ça va bien.", "Agréable.", "Je passe un bon moment.", "Plutôt sympa.", "Ça me plaît.", "Pas désagréable."],
+    "ronchon": ["Bon, ce n'est pas si mal.", "Ça va, pour une fois.", "Pas mauvais ce soir.", "J'avoue, c'est sympa.", "Mouais, ça passe.", "Bon. Pas mal.", "Je ne vais pas me plaindre.", "Ça pourrait être pire."]
+  },
+  "humeur_mauvaise": {
+    "enjoue": ["Bon, ce soir c'est un peu mou…", "Je m'ennuie un peu.", "Hmm, ce n'est pas ma soirée.", "Un peu déçu, là.", "Ça manque de trucs à faire.", "Je reste optimiste… mais bon.", "Pas génial ce soir.", "Il faudrait un peu d'action !"],
+    "neutre": ["Je m'ennuie.", "Pas terrible.", "Ce n'est pas fou.", "Ça manque de contenu.", "Bof.", "Je tourne en rond.", "Session moyenne.", "Il n'y a pas grand-chose à faire."],
+    "ronchon": ["Je m'ennuie à mourir.", "C'est nul.", "Quelle perte de temps.", "Rien ne va.", "J'en ai marre.", "Ce jeu me saoule.", "Pourquoi je suis encore là ?", "C'est d'un ennui…"]
+  },
+  "menace_depart": {
+    "enjoue": ["Si ça ne bouge pas, je vais peut-être faire une pause.", "J'espère que demain sera mieux !", "Je laisse une chance au jeu, hein !", "Allez, encore un essai demain.", "Il faudrait du nouveau, sinon…", "Je reviendrai, mais il faut du contenu !", "Si demain c'est pareil, j'arrête.", "Je commence à hésiter…"],
+    "neutre": ["Si demain c'est pareil, j'arrête.", "Je vais peut-être arrêter.", "Encore une soirée comme ça et je pars.", "Je ne sais pas si je reviendrai.", "Il faut que ça change.", "Je me lasse.", "Je donne encore un jour.", "Je réfléchis à arrêter."],
+    "ronchon": ["Si demain c'est pareil, j'arrête.", "J'arrête bientôt, je le sens.", "Encore un jour et je désinstalle.", "Je suis à deux doigts de partir.", "C'est ma dernière chance à ce jeu.", "Ça ne va pas durer.", "Je vais finir par partir.", "Je perds patience."]
+  },
+  "retour": {
+    "enjoue": ["Me revoilà ! Ça a changé ?", "Coucou, je suis de retour !", "Je reviens voir les nouveautés !", "Re ! Qu'est-ce qui est nouveau ?", "De retour, et motivé !", "J'avais envie de revenir !", "Je suis revenu, quoi de neuf ?", "Retour au bercail !"],
+    "neutre": ["Je reviens voir si le jeu a changé.", "De retour.", "Je retente le coup.", "Qu'est-ce qui a changé ?", "Je repasse voir.", "Retour en jeu.", "Je redonne une chance.", "Re."],
+    "ronchon": ["Bon, je reviens voir. Sans trop y croire.", "Je retente. Dernière fois.", "De retour… on verra.", "Ça a changé, au moins ?", "Je reviens, mais je ne promets rien.", "Allez, une chance de plus.", "Re. J'espère que c'est mieux.", "Je jette un œil, c'est tout."]
+  }
+}
