@@ -10,6 +10,8 @@ var anim := CharacterModel.Anim.REPOS
 var display_scale := 1.0
 ## Opacity of the whole group (the mannequin's ghost is translucent).
 var alpha := 1.0
+## Draws the group ring even for one member (the selected adventurer).
+var ring_forced := false
 var members: Array[Vector2i] = []
 
 

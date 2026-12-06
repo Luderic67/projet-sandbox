@@ -5,6 +5,8 @@ extends Node2D
 ## by group id × 4 + member; the parts of one individual follow figure() of the mockup. Each instance is a quad of
 ## CharacterAtlas.UNITS units centred on the part's anchor; its transform only scales, squashes, mirrors and moves,
 ## and character.gdshader animates it. Changes mark the view; it is rebuilt once per frame (_flush).
+## With set_occlusion, the bodies are cut in runs between which the decor elements standing in front of them are drawn
+## again (OcclusionPlanner, ADR-0017 §5); the run nodes come from a pool and are reused.
 
 const SHADER := preload("res://src/view/shaders/character.gdshader")
 const FLOATS := 16 # Transform2D (8), colour (4), custom (4)
@@ -32,6 +34,13 @@ var _body_names := PackedStringArray()
 var _mark_names := PackedStringArray()
 var _body_segments := PackedInt32Array()
 var _blink := true
+var _decor_view: DecorView
+var _world: WorldData
+var _ranges := PackedInt32Array() # per individual in drawing order: its first body instance (plus the end)
+var _bodies_info: Array[Dictionary] = [] # per individual: {key_y, rect}
+var _segments: Array[Dictionary] = []
+var _body_pool: Array[MultiMeshInstance2D] = []
+var _decor_pool: Array[MultiMeshInstance2D] = []
 
 
 func _init() -> void:
@@ -46,6 +55,7 @@ func _init() -> void:
 		mmi.multimesh = mm
 		mmi.material = _material
 		add_child(mmi)
+	_body_pool.append(_bodies)
 
 
 func _process(_delta: float) -> void:
@@ -71,6 +81,20 @@ func bind(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 		_atlas.built.connect(_on_atlas_built)
 	_on_atlas_built()
 	mark_dirty()
+
+
+## Characters then pass behind the elements of decor_view standing in front of them.
+func set_occlusion(decor_view: DecorView, world: WorldData) -> void:
+	_decor_view = decor_view
+	_world = world
+	mark_dirty()
+
+
+## The runs drawn: {kind: "corps", from, to} (individuals in drawing order) or {kind: "decor", items}.
+func segments() -> Array[Dictionary]:
+	if _dirty:
+		_flush()
+	return _segments
 
 
 func set_races(races: Array[RaceDef]) -> void:
@@ -143,7 +167,8 @@ func _on_atlas_built() -> void:
 		_material.set_shader_parameter("dessous_tex", tex[0])
 		_material.set_shader_parameter("dessus_tex", tex[2])
 		_marks.texture = tex[1]
-		_bodies.texture = tex[1]
+		for n in _body_pool:
+			n.texture = tex[1]
 	var size := _atlas.size()
 	_material.set_shader_parameter("columns", CharacterAtlas.COLUMNS)
 	_material.set_shader_parameter("cell_uv", Vector2(CharacterAtlas.CELL / size.x, CharacterAtlas.CELL / size.y))
@@ -177,6 +202,8 @@ func _flush() -> void:
 	_body_names = PackedStringArray()
 	_mark_names = PackedStringArray()
 	_body_segments = PackedInt32Array()
+	_ranges = PackedInt32Array()
+	_bodies_info.clear()
 	if _parts == null or _atlas == null:
 		_upload()
 		return
@@ -193,7 +220,7 @@ func _flush() -> void:
 				n += 1
 		if n == 0:
 			continue
-		if g.members.size() > 1:
+		if g.members.size() > 1 or g.ring_forced:
 			_add_ring(g)
 		for i in g.members.size():
 			if _races.has(g.members[i].x):
@@ -203,17 +230,105 @@ func _flush() -> void:
 			return a[0].y < b[0].y
 		return a[1].id * 4 + a[2] < b[1].id * 4 + b[2])
 	for e in entries:
+		_ranges.append(_body_names.size())
 		_add_individual(e[1], e[2], e[0])
+		_bodies_info.append({"key_y": e[0].y, "rect": _body_rect(e[1], e[2], e[0])})
+	_ranges.append(_body_names.size())
 	_upload()
 
 
 func _upload() -> void:
-	_bodies.multimesh.instance_count = _body_names.size()
-	if _body_names.size() > 0:
-		_bodies.multimesh.buffer = _body_buffer
+	_segments = _plan()
+	var used_bodies := 0
+	var used_decor := 0
+	var order := 1 # after the marks
+	for seg in _segments:
+		var node: MultiMeshInstance2D
+		if seg["kind"] == "corps":
+			node = _pooled(_body_pool, used_bodies, false)
+			used_bodies += 1
+			var a: int = _ranges[seg["from"]]
+			var b: int = _ranges[seg["to"]]
+			node.multimesh.instance_count = b - a
+			if b > a:
+				node.multimesh.buffer = _body_buffer.slice(a * FLOATS, b * FLOATS)
+		else:
+			node = _pooled(_decor_pool, used_decor, true)
+			used_decor += 1
+			var buf := _decor_buffer(seg["items"])
+			node.multimesh.instance_count = buf.size() / FLOATS
+			if buf.size() > 0:
+				node.multimesh.buffer = buf
+		node.visible = true
+		move_child(node, mini(order, get_child_count() - 1))
+		order += 1
+	for i in range(used_bodies, _body_pool.size()):
+		_body_pool[i].multimesh.instance_count = 0
+	for i in range(used_decor, _decor_pool.size()):
+		_decor_pool[i].multimesh.instance_count = 0
 	_marks.multimesh.instance_count = _mark_names.size()
 	if _mark_names.size() > 0:
 		_marks.multimesh.buffer = _mark_buffer
+
+
+func _plan() -> Array[Dictionary]:
+	if _decor_view != null:
+		return OcclusionPlanner.plan(_bodies_info, _decor_view, _world)
+	var out: Array[Dictionary] = []
+	if not _bodies_info.is_empty():
+		out.append({"kind": "corps", "from": 0, "to": _bodies_info.size()})
+	return out
+
+
+## The n-th node of a pool, created when missing: bodies (the character material) or decor (the decor material).
+func _pooled(pool: Array[MultiMeshInstance2D], n: int, decor: bool) -> MultiMeshInstance2D:
+	if n < pool.size():
+		if decor:
+			pool[n].texture = _decor_view.mass_texture()
+		return pool[n]
+	var mmi := MultiMeshInstance2D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_2D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	if decor:
+		mm.mesh = DecorView._quad(DecorAtlas.CELL)
+		mmi.material = _decor_view.item_material()
+		mmi.texture = _decor_view.mass_texture()
+	else:
+		mm.mesh = _quad(CharacterAtlas.UNITS)
+		mmi.material = _material
+		mmi.texture = _bodies.texture
+	mmi.multimesh = mm
+	add_child(mmi)
+	pool.append(mmi)
+	return mmi
+
+
+## The instances of the decor elements drawn again over the characters, with the opacity of their layer.
+func _decor_buffer(items: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for e in items:
+		var inst := _decor_view.item_instance(e["layer_id"], e["id"])
+		if inst.is_empty():
+			continue
+		var l := _world.layer_by_id(e["layer_id"])
+		var t: Transform2D = inst["transform"]
+		var c: Color = inst["color"]
+		var uv: Rect2 = inst["uv"]
+		out.append_array(PackedFloat32Array([t.x.x, t.y.x, 0.0, t.origin.x, t.x.y, t.y.y, 0.0, t.origin.y,
+			c.r, c.g, c.b, c.a * (l.opacity if l != null else 1.0), uv.position.x, uv.position.y, uv.size.x, uv.size.y]))
+	return out
+
+
+## The box an individual covers, from a little under its foot to the top of its head.
+func _body_rect(g: CharacterGroup, i: int, foot: Vector2) -> Rect2:
+	var race: RaceDef = _races[g.members[i].x]
+	var look := _look(g.members[i])
+	var w := race.taille * look.size * g.display_scale
+	var half := CharacterModel.BODY_W * maxf(1.0, race.carrure) * w
+	var top := RaceRoller.head_anchor(race, look).y * g.display_scale
+	return Rect2(foot.x - half, foot.y + top, half * 2.0, -top + 2.0 * w)
 
 
 func _add_ring(g: CharacterGroup) -> void:

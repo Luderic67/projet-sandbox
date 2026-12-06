@@ -20,6 +20,8 @@ extends Node
 var session: WorldSession
 var world_view: WorldView
 var camera: CameraController
+## The adventurers live (not in the debug demos and measures, which start from a blank world).
+var _simulate := false
 
 
 func _ready() -> void:
@@ -42,12 +44,19 @@ func _ready() -> void:
 	var ui := EditorUI.new()
 	layer.add_child(ui)
 	ui.setup(session, world_view, camera)
+	world_view.bind_session(session)
+	_simulate = not blank
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tool=") and OS.is_debug_build(): # debug: opens on a tool (EditorUI.Tool index)
 			ui._set_tool(a.trim_prefix("--tool=").to_int())
 		if a == "--tab=races" and OS.is_debug_build(): # debug: opens on the race editor
 			ui.set_tab(EditorUI.Tab.RACES)
 	_handle_screenshot_arg()
+
+
+func _process(delta: float) -> void:
+	if _simulate:
+		session.step_simulation(delta)
 
 
 func _on_world_replaced(world: WorldData) -> void:
@@ -181,6 +190,10 @@ func _handle_screenshot_arg() -> void:
 		_demo_races()
 	if OS.is_debug_build() and "--demo-layers" in args:
 		_demo_layers()
+	for arg in args:
+		if arg.begins_with("--advance-sim="): # debug: --advance-sim=minutes runs the adventurers ahead
+			for i in int(arg.trim_prefix("--advance-sim=").to_float() * 2.0):
+				session.step_simulation(0.5)
 	for arg in args:
 		if arg.begins_with("--focus="): # --focus=x,y,zoom (world units, zoom factor)
 			var p := arg.trim_prefix("--focus=").split(",")

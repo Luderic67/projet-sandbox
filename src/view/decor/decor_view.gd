@@ -121,6 +121,15 @@ func item_instance(layer_id: int, id: int) -> Dictionary:
 		"region": Rect2(uv.position * size, uv.size * size)}
 
 
+## The material and texture of the elements, for views that draw some of them again (OcclusionPlanner).
+func item_material() -> ShaderMaterial:
+	return _item_material
+
+
+func mass_texture() -> Texture2D:
+	return _mass_texture()
+
+
 ## The shadow drawn for an element: {"transform": Transform2D, "color": Color}; empty when not drawn.
 func shadow_instance(layer_id: int, id: int) -> Dictionary:
 	var at := _instance_at(layer_id, id)

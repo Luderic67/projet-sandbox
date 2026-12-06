@@ -35,6 +35,9 @@ var _characters: CharacterView
 var _ghost_characters: CharacterView
 var _decor: DecorView
 var _decor_atlas: DecorAtlas
+## The adventurers of the simulation (ADR-0017 §5), drawn with the mannequins by the same CharacterView.
+var adventurers: AdventurersView
+var _adventurer_groups: Array[CharacterGroup] = []
 
 
 ## decor: the decor catalogue (ADR-0015); without it no decor is shown. race_parts: the catalogue of the race parts
@@ -73,6 +76,9 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	if race_parts != null:
 		_ensure_characters(race_parts)
 		_world.races_changed.connect(_on_races_changed)
+	if _characters != null:
+		_characters.set_occlusion(_decor, world)
+	_adventurer_groups.clear()
 	clear_mannequins()
 	_on_races_changed()
 	_hover_visible = false
@@ -119,7 +125,7 @@ func place_mannequin(world_pos: Vector2, race_id: int, crowd: bool) -> int:
 	var hit := _mannequins.index_at(world_pos, _races_by_id(), 10.0 / maxf(zoom, 0.001))
 	if hit >= 0:
 		_mannequins.groups.remove_at(hit)
-		_characters.set_groups(_mannequins.groups)
+		_refresh_groups()
 		return 0
 	var placed := 0
 	if crowd:
@@ -131,7 +137,7 @@ func place_mannequin(world_pos: Vector2, race_id: int, crowd: bool) -> int:
 	else:
 		_mannequins.add(world_pos, race_id, 1, Mannequins.dir_of(_mannequins.next_seed))
 		placed = 1
-	_characters.set_groups(_mannequins.groups)
+	_refresh_groups()
 	_update_ghost_seed()
 	return placed
 
@@ -143,7 +149,7 @@ func mannequin_groups() -> Array[CharacterGroup]:
 func clear_mannequins() -> void:
 	_mannequins.clear()
 	if _characters != null:
-		_characters.set_groups(_mannequins.groups)
+		_refresh_groups()
 
 
 ## The individual the next click places, translucent under the cursor while the mannequin tool is selected.
@@ -200,7 +206,7 @@ func _on_races_changed() -> void:
 	_characters.set_races(_world.races)
 	_ghost_characters.set_races(_world.races)
 	if _mannequins.remove_missing(_races_by_id()):
-		_characters.set_groups(_mannequins.groups)
+		_refresh_groups()
 
 
 func _ensure_characters(race_parts: RacePartRegistry) -> void:
@@ -213,6 +219,8 @@ func _ensure_characters(race_parts: RacePartRegistry) -> void:
 		_characters = CharacterView.new()
 		_characters.z_index = 9 # above the ground and the decor, under the brush cursor
 		add_child(_characters)
+		adventurers = AdventurersView.new()
+		add_child(adventurers)
 		_ghost_characters = CharacterView.new()
 		_ghost_characters.z_index = 9
 		add_child(_ghost_characters)
@@ -220,7 +228,27 @@ func _ensure_characters(race_parts: RacePartRegistry) -> void:
 	_characters.bind(race_parts, _character_atlas)
 	_ghost_characters.bind(race_parts, _character_atlas)
 
+## The adventurers to show come from this session (main binds it once).
+func bind_session(session: WorldSession) -> void:
+	if adventurers != null:
+		adventurers.bind(session, _characters)
+
+
+## Mannequins and adventurers, together, to the character view.
+func _refresh_groups() -> void:
+	if _characters == null:
+		return
+	var all: Array[CharacterGroup] = _mannequins.groups.duplicate()
+	all.append_array(_adventurer_groups)
+	_characters.set_groups(all)
+
+
 func _process(_delta: float) -> void:
+	if adventurers != null and _characters != null:
+		var groups := adventurers.build_groups()
+		if not groups.is_empty() or not _adventurer_groups.is_empty():
+			_adventurer_groups = groups
+			_refresh_groups()
 	if _compositor != null and get_viewport() != null:
 		var r := get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
 		_compositor.set_view_rect(r)
