@@ -71,6 +71,10 @@ func delete_button() -> Button:
 	return _delete_btn
 
 
+func confirm_dialog() -> ConfirmationDialog:
+	return _confirm
+
+
 func surprise_button() -> Button:
 	return _surprise_btn
 
@@ -402,7 +406,15 @@ func _ask_delete() -> void:
 	if _world.races.size() <= 1:
 		delete_selected() # refused by the session, with its message
 		return
-	_confirm.dialog_text = "Supprimer la race « %s » ? Ses mannequins disparaissent de la carte." % r.name
+	# played: the players leave the game (spec « Supprimer une race jouée »)
+	var players := _session.race_player_count(r.id)
+	_confirm.title = "Supprimer la race « %s »" % r.name
+	if players == 1:
+		_confirm.dialog_text = "1 joueur joue cette race : il quittera le jeu."
+	elif players > 1:
+		_confirm.dialog_text = "%d joueurs jouent cette race : ils quitteront le jeu." % players
+	else:
+		_confirm.dialog_text = "Supprimer la race « %s » ? Ses mannequins disparaissent de la carte." % r.name
 	_confirm.popup_centered()
 
 

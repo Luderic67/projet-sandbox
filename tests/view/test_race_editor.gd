@@ -186,3 +186,41 @@ func test_l_apercu_cache_ne_travaille_pas():
 	before = band.foot
 	p._process(0.5)
 	assert_eq(band.foot, before)
+
+
+func test_supprimer_une_race_jouee_demande_confirmation():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.world.sim.settings.opening_count = 4
+	s.step_simulation(0.016)
+	var e := _editor(s)
+	var first := s.world.races[0].id
+	var advs := s.world.sim.adventurers
+	for i in advs.size():
+		advs[i].race_id = first if i < 2 else s.world.races[1].id
+	e.select(first)
+	e.delete_button().pressed.emit()
+	assert_eq(e.confirm_dialog().dialog_text, "2 joueurs jouent cette race : ils quitteront le jeu.")
+	e.confirm_dialog().canceled.emit()
+	assert_eq(s.world.races.size(), 4)
+	assert_true(advs[0].status != Adventurer.Status.PARTI)
+	e.delete_button().pressed.emit()
+	e.confirm_dialog().confirmed.emit()
+	assert_eq(s.world.races.size(), 3)
+	assert_eq(advs[0].status, Adventurer.Status.PARTI)
+	assert_eq(advs[1].status, Adventurer.Status.PARTI)
+	assert_true(advs[2].status != Adventurer.Status.PARTI)
+
+
+func test_un_seul_joueur_au_singulier():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.world.sim.settings.opening_count = 2
+	s.step_simulation(0.016)
+	var e := _editor(s)
+	var first := s.world.races[0].id
+	s.world.sim.adventurers[0].race_id = first
+	s.world.sim.adventurers[1].race_id = s.world.races[1].id
+	e.select(first)
+	e.delete_button().pressed.emit()
+	assert_eq(e.confirm_dialog().dialog_text, "1 joueur joue cette race : il quittera le jeu.")

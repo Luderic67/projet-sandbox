@@ -97,8 +97,13 @@ var _hud: HudBar
 var _clock: ClockChip
 var _sim_settings: SimSettingsPanel
 var _sheet: AdventurerSheet
+var _registry: PlayerRegistry
+var _registry_dim: ColorRect
+var _players_btn: Button
 const SHEET_MARGIN := 12.0
 const PICK_RADIUS := 10.0 # screen pixels around an adventurer's feet
+const REGISTRY_DIM := Color(6 / 255.0, 9 / 255.0, 12 / 255.0, 0.35) # the map darkens behind the registry
+const REGISTRY_GAP := 10.0 # between the figures bar and the registry
 
 
 func setup(session: WorldSession, world_view: WorldView, camera: CameraController) -> void:
@@ -118,6 +123,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_build_status_bar()
 	_build_sim_hud()
 	_build_sheet()
+	_build_registry()
 	_build_race_editor()
 	_build_dialogs()
 	get_tree().auto_accept_quit = false # closing goes through request_quit()
@@ -159,6 +165,13 @@ func _build_top_bar() -> void:
 		b.pressed.connect(func(): set_tab(t))
 		row.add_child(b)
 		_tab_buttons.append(b)
+	_players_btn = Button.new()
+	_players_btn.text = "Joueurs"
+	_players_btn.toggle_mode = true
+	_players_btn.focus_mode = Control.FOCUS_NONE
+	_players_btn.tooltip_text = "Registre des joueurs (J)"
+	_players_btn.pressed.connect(func(): toggle_registry())
+	row.add_child(_players_btn)
 	row.add_child(VSeparator.new())
 	_new_btn = _button("Nouveau", func(): _guard_unsaved(_open_new_dialog))
 	_load_btn = _button("Charger", func(): _guard_unsaved(_open_load_dialog))
@@ -472,6 +485,50 @@ func _build_sheet() -> void:
 		_bubbles.followed = -1)
 
 
+## The players' registry on the left, the map darkened behind it; the tools step aside while it is open.
+func _build_registry() -> void:
+	_registry_dim = ColorRect.new()
+	_registry_dim.color = REGISTRY_DIM
+	_registry_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_registry_dim.visible = false
+	add_child(_registry_dim)
+	_registry_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	move_child(_registry_dim, _bubbles.get_index() + 1) # over the map and its bubbles, under every panel
+	_registry = PlayerRegistry.new()
+	_registry.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	add_child(_registry)
+	_registry.bind(_session, _world_view.character_atlas())
+	_registry.row_clicked.connect(open_sheet)
+	_registry.visibility_changed.connect(func():
+		_registry_dim.visible = _registry.visible
+		_players_btn.set_pressed_no_signal(_registry.visible)
+		_tool_panel.visible = _tab == Tab.CARTE and not _registry.visible)
+	_sheet.opened.connect(_registry.set_highlight)
+	_sheet.closed.connect(func(): _registry.set_highlight(-1))
+
+
+## Opens or closes the players' registry (J, the « Joueurs » button, its cross); it opens on the map.
+func toggle_registry() -> void:
+	if not _registry.visible and _tab != Tab.CARTE:
+		set_tab(Tab.CARTE)
+		if _tab != Tab.CARTE:
+			_players_btn.set_pressed_no_signal(false)
+			return
+	_registry.toggle()
+
+
+func registry() -> PlayerRegistry:
+	return _registry
+
+
+## Under the figures bar, from the tools' left edge to the sheet's column, down to the status bar.
+func _place_registry() -> void:
+	var top := _hud.position.y + _hud.size.y + REGISTRY_GAP
+	_registry.position = Vector2(_tool_panel.position.x, top)
+	_registry.size = Vector2(minf(PlayerRegistry.MAX_WIDTH, size.x - PlayerRegistry.SIDE_ROOM),
+		maxf(0.0, size.y - TOOL_PANEL_BOTTOM_MARGIN - top))
+
+
 ## Opens an adventurer's sheet (the map, the registry).
 func open_sheet(id: int) -> void:
 	if _tab != Tab.CARTE:
@@ -514,6 +571,7 @@ func set_tab(t: int) -> void:
 	if races:
 		_sim_settings.visible = false
 		_sheet.close()
+		_registry.visible = false
 	_world_view.visible = not races
 	_camera.set_process_unhandled_input(not races)
 	_camera.set_process(not races)
@@ -914,6 +972,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_sheet.close()
 			if is_inside_tree():
 				get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_J and not k.ctrl_pressed and not k.alt_pressed and not _typing():
+			toggle_registry()
+			if is_inside_tree():
+				get_viewport().set_input_as_handled()
 		elif k.ctrl_pressed:
 			match k.keycode:
 				KEY_N: _guard_unsaved(_open_new_dialog)
@@ -937,6 +999,8 @@ func _process(_delta: float) -> void:
 	if _session == null:
 		return
 	_place_sim_hud()
+	if _registry.visible:
+		_place_registry()
 	var mouse := _world_view.get_global_mouse_position()
 	var c := WorldData.chunk_coord_at(mouse)
 	if _tab == Tab.RACES:
