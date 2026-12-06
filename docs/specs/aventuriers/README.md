@@ -1,6 +1,6 @@
 # Les aventuriers
 
-*Palier « Aventuriers » (phase B) : les joueurs simulés du MMO se connectent, se déplacent, cherchent ce qu'ils aiment, se parlent, pensent tout haut, se lassent et partent. Les choix techniques seront dans un ADR dédié. Ce palier suit deux petits paliers qui ont chacun leur document : la **charte de l'interface** et le **fondu de brume** en bordure de carte.*
+*Palier « Aventuriers » (phase B) : les joueurs simulés du MMO se connectent, se déplacent, cherchent ce qu'ils aiment, se parlent, pensent tout haut, se lassent et partent. Les choix techniques seront dans un ADR dédié. La **charte de l'interface** et sa refonte de l'écran suivent ce palier ([L'interface](../interface/README.md)) ; le **fondu de brume** en bordure de carte aura son propre petit palier.*
 
 ## But
 
@@ -202,7 +202,7 @@ Trois formes de bulles, au style validé (maquette `docs/maquettes/aventuriers-b
 
 ## Ce que voit le joueur
 
-Tous les écrans suivent la **charte de l'interface** (palier précédent) : panneaux translucides sombres, cartes blanc cassé, icônes au trait, pastilles de statut. Références : Tiny Glade, WareTrack.
+Tous les écrans suivent la **charte de l'interface** ([L'interface](../interface/README.md)) : panneaux translucides sombres, cartes blanc cassé, icônes au trait, pastilles de statut. Références : Tiny Glade, WareTrack.
 
 ### Sur la carte
 

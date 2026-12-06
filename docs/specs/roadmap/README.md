@@ -35,6 +35,9 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Temps de développement et patchs | — | Plus tard |
 | | Crises (bots, inflation, déséquilibres) | — | Plus tard |
 | | Groupes et guildes | — | Plus tard |
+| **Interface** | Charte et refonte (rail d'outils, dock des menus, fenêtres, pile de messages) ⁵ | [L'interface](../interface/README.md) | **En conception** |
+| | Fondu de brume en bordure de carte | — | À spécifier |
+| | Versions des cartes (faire des versions, les revoir, les publier) ⁶ | — | Plus tard |
 | Hors phase | Relief sculptable (collines, falaises) | — | Repoussé |
 
 ¹ Au déblocage, l'outil propose « Vierge » ou « Généré ».
@@ -44,3 +47,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 ³ L'apparence des races passe avant la phase B (décidé le 2026-12-05) : les aventuriers seront des individus de ces races.
 
 ⁴ Au palier Aventuriers, le serveur ouvre avec une poignée de joueurs (une dizaine au plus) et personne d'autre n'arrive (décidé le 2026-12-06). La croissance de la population est assez complexe pour avoir son propre palier.
+
+⁵ Maquettes validées le 2026-12-06 : disposition « B » (outils à gauche, calques à droite) et messages en pile sous l'horloge. Ce palier suit le palier Aventuriers.
+
+⁶ Idée de l'utilisateur (2026-12-06), à concevoir comme un palier à part.
