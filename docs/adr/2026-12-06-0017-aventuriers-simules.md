@@ -149,6 +149,19 @@ On mesure deux cas, dans une forêt dense sur les 4 × 4 blocs de départ :
 
 Pour chacun, on note les images par seconde à 100 % et dézoomé, et le temps par image de `Simulation.step`, de la reconstruction de la vue et des occultants.
 
+- *Mise à jour (2026-12-06, tâche 18) : mesures.* Même machine que l'ADR-0016, fenêtre 1 920 × 1 080, synchronisation verticale coupée, monde exemple. Une forêt dense couvre les 4 × 4 blocs de départ : 7 065 éléments, posés au pinceau de décor comme au banc de l'ADR-0015. Tout le monde est connecté d'un coup, puis vit normalement pendant 3 secondes. La vue et les occultants sont chronométrés à part, sur 20 reconstructions.
+
+  | En ligne | Zoom | Images par seconde | Simulation | Vue (reconstruction) | dont occultants |
+  |---|---|---|---|---|---|
+  | 12 | 100 % | 250 i/s (pire 6,7 ms) | 0,04 ms | 1,4 ms | 0,8 ms |
+  | 12 | 26 % | 333 i/s (pire 5,3 ms) | 0,03 ms | 1,4 ms | 0,8 ms |
+  | 300 | 100 % | 30 i/s (pire 40 ms) | 1,7 ms | 19,4 ms | 6,5 ms |
+  | 300 | 26 % | 41 i/s (pire 31 ms) | 1,6 ms | 22,6 ms | 9,3 ms |
+
+  - **La cible du palier est tenue :** à 12 aventuriers, on reste très au-dessus de 60 images par seconde (ADR-0006), à tous les zooms.
+  - **À 300, la reconstruction prend l'image**, comme prévu (voir « Conséquences ») : environ 20 ms, dont un tiers pour les occultants. La simulation elle-même reste sous 2 ms. La « Grande échelle » partira de ces chiffres.
+  - La porte de debug `SimSettings.debug_override_count` (jamais sauvée) force le nombre d'inscrits au-delà de la borne ; `Simulation.debug_connect_all` connecte tout le monde. Les deux ne servent qu'à `--bench-adventurers`.
+
 ## Options considérées
 
 - **Tous simulés, réflexion étalée (retenue) :** une seule logique, un journal toujours vrai. Le coût reste faible à l'échelle du palier.

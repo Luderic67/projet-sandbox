@@ -16,10 +16,17 @@ extends Node
 ## moving, at 100 % and zoomed out (ADR-0016 §6), then quits.
 ## `-- --demo-races` (debug builds) places a crowd of each example race and a row of the 4 directions × 4 races.
 ## `-- --tab=races` (debug builds) opens on the race editor.
+## `-- --demo-adventurers` (debug builds) plants a forest around the arrival point, signs up 12 adventurers at 18:00
+## and follows the first one who connects.
+## `-- --bench-adventurers` (debug builds) measures 12 then 300 adventurers online in a dense forest (ADR-0017 §7),
+## then quits.
+## `-- --advance-sim=<minutes>` (debug builds) runs the adventurers ahead by that many real seconds × 2 steps of 0.5 s;
+## `-- --focus=x,y,zoom` places the camera (world units, zoom factor) before the screenshot.
 
 var session: WorldSession
 var world_view: WorldView
 var camera: CameraController
+var _ui: EditorUI
 ## The adventurers live (not in the debug demos and measures, which start from a blank world).
 var _simulate := false
 
@@ -48,6 +55,7 @@ func _ready() -> void:
 	var ui := EditorUI.new()
 	layer.add_child(ui)
 	ui.setup(session, world_view, camera)
+	_ui = ui
 	world_view.bind_session(session)
 	_simulate = not blank
 	for a in OS.get_cmdline_user_args():
@@ -170,6 +178,11 @@ func _handle_screenshot_arg() -> void:
 		await _bench_races()
 		get_tree().quit()
 		return
+	if OS.is_debug_build() and "--bench-adventurers" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_adventurers()
+		get_tree().quit()
+		return
 	if OS.is_debug_build() and "--bench-stroke" in args:
 		await get_tree().create_timer(1.0).timeout
 		for d in [96.0, 512.0]:
@@ -194,8 +207,10 @@ func _handle_screenshot_arg() -> void:
 		_demo_races()
 	if OS.is_debug_build() and "--demo-layers" in args:
 		_demo_layers()
+	if OS.is_debug_build() and "--demo-adventurers" in args:
+		_demo_adventurers()
 	for arg in args:
-		if arg.begins_with("--advance-sim="): # debug: --advance-sim=minutes runs the adventurers ahead
+		if arg.begins_with("--advance-sim=") and OS.is_debug_build(): # debug: runs the adventurers ahead
 			for i in int(arg.trim_prefix("--advance-sim=").to_float() * 2.0):
 				session.step_simulation(0.5)
 	for arg in args:
@@ -465,6 +480,111 @@ func _bench_races() -> void:
 				still[0], still[1], moving, worst, rebuild_us / 1000.0 / frames,
 				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	view.set_groups([] as Array[CharacterGroup])
+
+
+# --- Adventurers (ADR-0017 §7) ---------------------------------------------------
+
+## Debug: a ring of forest around the arrival point (a clearing in the middle), 12 adventurers from 18:00 on the
+## first day; the camera follows the first one who connects, with its sheet open.
+func _demo_adventurers() -> void:
+	var centre := Vector2.ONE * (WorldData.MAX_CHUNKS / 2.0) * WorldData.CHUNK_SIZE
+	session.decor_seed(7)
+	session.set_active_layer(session.add_layer("Forêt"))
+	var forest := DecorSettings.of(PackedStringArray(["chene", "bouleau", "sapin", "buisson", "rocher"]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var y := -1100.0
+	while y <= 1100.0:
+		var x := -1100.0
+		while x <= 1100.0:
+			var p := Vector2(x, y) + Vector2(rng.randf_range(-30.0, 30.0), rng.randf_range(-30.0, 30.0))
+			if p.length() > 380.0 and p.length() < 1100.0 and rng.randf() < 0.75:
+				session.place_decor(session.next_decor(forest), centre + p)
+			x += 90.0
+		y += 90.0
+	var sim := session.world.sim
+	sim.settings.opening_count = 12
+	sim.clock.minutes = GameClock.OPENING
+	session.simulation.connected.connect(func(id: int):
+		_ui.open_sheet(id)
+		_ui.sheet().locate_pressed.emit(id), CONNECT_ONE_SHOT)
+	camera.position = centre
+	camera.zoom = Vector2.ONE
+
+
+## Debug: 12 then 300 adventurers online in a dense forest on the 4 × 4 starting blocks, at 100 % and zoomed out to
+## the 4 blocks: frames per second (worst frame) with the simulation stepping, then on the side the ms of
+## Simulation.step, of the view rebuild (groups, CharacterView._flush with its occluders) and of OcclusionPlanner.plan.
+func _bench_adventurers() -> void:
+	_simulate = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var o := float(WorldData.CHUNK_SIZE)
+	var area := Rect2(Vector2(6, 6) * o, Vector2(4, 4) * o)
+	for y in 4:
+		for x in 4:
+			var c := Vector2i(6 + x, 6 + y)
+			if not session.world.is_unlocked(c):
+				session.execute(UnlockChunkCommand.new(session.world, c))
+	session.decor_seed(1)
+	session.set_active_layer(session.add_layer("Forêt"))
+	var forest := DecorSettings.of(PackedStringArray(["chene", "bouleau", "sapin", "buisson", "rocher"]))
+	forest.diametre = 512.0
+	forest.densite = 1.0
+	forest.espacement = 40.0
+	session.begin_decor_stroke(forest)
+	var row := area.position.y + 180.0
+	var k := 0
+	while row < area.end.y:
+		session.decor_stroke_to(Vector2(area.position.x + 180.0 if k % 2 == 0 else area.end.x - 180.0, row))
+		session.decor_stroke_to(Vector2(area.end.x - 180.0 if k % 2 == 0 else area.position.x + 180.0, row))
+		row += 360.0
+		k += 1
+	session.end_decor_stroke()
+	var decor := 0
+	for l in session.world.layers:
+		decor += l.decor.count()
+	var view := world_view.character_view()
+	var screen := get_viewport().get_visible_rect().size
+	var state := session.world.sim
+	for total: int in [12, 300]:
+		state.adventurers.clear()
+		state.opened = false
+		state.settings.debug_override_count = total
+		session.step_simulation(0.016)
+		session.simulation.debug_connect_all()
+		for zoom: float in [1.0, screen.y / area.size.y]:
+			camera.position = area.get_center()
+			camera.zoom = Vector2.ONE * zoom
+			await _bench_idle()
+			var t0 := Time.get_ticks_usec()
+			var last := t0
+			var frames := 0
+			var worst := 0.0
+			var sim_us := 0
+			while Time.get_ticks_usec() - t0 < 3e6:
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				worst = maxf(worst, (now - last) / 1000.0)
+				var s0 := Time.get_ticks_usec()
+				session.step_simulation((now - last) / 1e6)
+				sim_us += Time.get_ticks_usec() - s0
+				last = now
+				frames += 1
+			var fps := frames / ((Time.get_ticks_usec() - t0) / 1e6)
+			var v0 := Time.get_ticks_usec()
+			for i in 20:
+				world_view._adventurer_groups = world_view.adventurers.build_groups()
+				world_view._refresh_groups()
+				view._flush()
+			var view_ms := (Time.get_ticks_usec() - v0) / 1000.0 / 20.0
+			var p0 := Time.get_ticks_usec()
+			for i in 20:
+				OcclusionPlanner.plan(view._bodies_info, view._decor_view, session.world)
+			var plan_ms := (Time.get_ticks_usec() - p0) / 1000.0 / 20.0
+			print("bench-adventurers %d inscrits, %d en ligne, %d décors, à %d %% : %.0f i/s (pire %.1f ms) ; simulation %.2f ms/img ; vue %.2f ms (dont occultants %.2f ms, %d tronçons)" % [
+				total, state.online().size(), decor, roundi(zoom * 100.0), fps, worst, sim_us / 1000.0 / maxf(frames, 1),
+				view_ms, plan_ms, view._segments.size()])
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 
 
 func _demo_fill(settings: BrushSettings, pos: Vector2) -> void:

@@ -11,6 +11,9 @@ const MAX_OPENING := 12
 var opening_count := 8:
 	set(v):
 		opening_count = clampi(v, MIN_OPENING, MAX_OPENING)
+## Debug gate of the measures (ADR-0017 §7): when above 0, the opening signs up this many players, beyond the
+## bounds. Never saved.
+var debug_override_count := 0
 var patience_index := 2:
 	set(v):
 		patience_index = clampi(v, 0, PATIENCE_FACTORS.size() - 1)

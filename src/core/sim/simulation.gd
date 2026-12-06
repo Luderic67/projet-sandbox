@@ -139,7 +139,10 @@ func _open() -> void:
 	for a in state.adventurers:
 		taken[a.nom] = true
 	var races := world.races
-	for i in state.settings.opening_count:
+	var count := state.settings.opening_count
+	if state.settings.debug_override_count > 0:
+		count = state.settings.debug_override_count
+	for i in count:
 		if races.is_empty():
 			break
 		var race: RaceDef = races[rng.randi_range(0, races.size() - 1)]
@@ -152,6 +155,14 @@ func _open() -> void:
 		state.adventurers.append(a)
 	state.rng_state = rng.state
 	progressed.emit()
+
+
+## Debug (the measures): every player who has not left connects now, for a long session.
+func debug_connect_all(minutes := 600.0) -> void:
+	var now := state.clock.minutes
+	for a in state.adventurers:
+		if not a.online and a.status != Adventurer.Status.PARTI:
+			_connect(a, now, now + minutes)
 
 
 func _arrival_point() -> Vector2:
