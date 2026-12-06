@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Notifications, une proposition</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 540px; height: 560px; position: relative; overflow: hidden; border-radius: 18px; background: #0b0f14; color: #e9eef3; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(ellipse 40% 30% at 30% 60%, rgba(178,170,104,.35), transparent 70%), linear-gradient(160deg, #748149, #5c6a3d 50%, #4b5732)"></div>
+  <span aria-hidden="true" style="position: absolute; left: 70px; top: 300px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #6a8749, #3a4f2d 62%, #2b3a22); box-shadow: 5px 9px 10px rgba(8,10,6,.35)"></span>
+  <span aria-hidden="true" style="position: absolute; left: 400px; top: 360px; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #6a8749, #3a4f2d 62%, #2b3a22); box-shadow: 5px 9px 10px rgba(8,10,6,.35)"></span>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,15,20,.75), transparent 30%, transparent 75%, rgba(11,15,20,.85))"></div>
+
+  <sc-if value="{{isB}}" hint-placeholder-val="{{ false }}">
+    <div style="{{island}}">
+      <button onClick="{{toggle}}" aria-expanded="{{open}}" aria-label="{{badgeLabel}}" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 15px; background: none; border: 0; color: #e9eef3; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M15.5 12.4A6.3 6.3 0 0 1 7.6 4.5a6.3 6.3 0 1 0 7.9 7.9z"></path></svg>
+        <span style="font-variant-numeric: tabular-nums">Jour 3 · 21:40</span>
+        <span style="{{badgeIn}}">{{unread}}</span>
+      </button>
+      <sc-if value="{{islandToast}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; gap: 9px; padding: 2px 16px 12px; font-size: 12.5px; animation: notifIn .35s cubic-bezier(.16,1,.3,1) both">
+          <span style="{{toastItem.dot}}"></span><span style="flex: 1">{{toastItem.text}}</span>
+        </div>
+      </sc-if>
+      <sc-if value="{{open}}" hint-placeholder-val="{{ false }}">
+        <div style="border-top: 1px solid rgba(226,234,242,.10); padding: 6px; display: flex; flex-direction: column; gap: 2px; animation: notifIn .35s cubic-bezier(.16,1,.3,1) both">
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+            <div style="display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 10px">
+              <span style="{{r.dotDark}}"></span>
+              <span style="flex: 1; font-size: 12.5px; line-height: 1.4">{{r.text}}</span>
+              <span style="font-size: 11.5px; color: #8d98a3; font-variant-numeric: tabular-nums">{{r.time}}</span>
+            </div>
+          </sc-for>
+          <button onClick="{{clear}}" style="align-self: flex-end; margin: 2px 6px 4px; background: none; border: 0; color: #a9b4bf; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Tout effacer</button>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{notB}}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; left: 50%; top: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 999px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); font-size: 13px; font-weight: 650">
+      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M15.5 12.4A6.3 6.3 0 0 1 7.6 4.5a6.3 6.3 0 1 0 7.9 7.9z"></path></svg>
+      <span style="font-variant-numeric: tabular-nums">Jour 3 · 21:40</span>
+      <button onClick="{{toggle}}" aria-expanded="{{open}}" aria-label="{{badgeLabel}}" title="Notifications" style="{{badgeOut}}">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3.5-1.5 5-1.5 5h12s-1.5-1.5-1.5-5A4.5 4.5 0 0 0 10 3zM8.3 15.3a1.8 1.8 0 0 0 3.4 0"></path></svg>
+        <sc-if value="{{hasUnread}}" hint-placeholder-val="{{ true }}"><span style="{{countStyle}}">{{unread}}</span></sc-if>
+      </button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{toastA}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 50%; top: 70px; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 9px 15px; border-radius: 999px; background: #fbfaf6; color: #24262b; box-shadow: 0 10px 26px rgba(0,0,0,.4); font-size: 13px; font-weight: 600; white-space: nowrap; animation: notifIn .35s cubic-bezier(.16,1,.3,1) both">
+      <span style="{{toastItem.dotPaper}}"></span>{{toastItem.text}}
+    </div>
+  </sc-if>
+  <sc-if value="{{listA}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Notifications" style="position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: 360px; padding: 8px; border-radius: 16px; background: #fbfaf6; color: #24262b; box-shadow: 0 16px 40px rgba(0,0,0,.45); animation: notifIn .35s cubic-bezier(.16,1,.3,1) both">
+      <div style="display: flex; align-items: center; padding: 6px 8px 8px"><strong style="flex: 1; font-size: 14px; font-weight: 650">Notifications</strong>
+        <button onClick="{{clear}}" style="background: none; border: 0; color: #5d6169; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Tout effacer</button></div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+        <div style="display: flex; align-items: flex-start; gap: 10px; padding: 9px 8px; border-top: 1px solid #ece9e0">
+          <span style="{{r.dotPaper}}"></span>
+          <span style="flex: 1; font-size: 13px; line-height: 1.4">{{r.text}}</span>
+          <span style="font-size: 11.5px; color: #5d6169; font-variant-numeric: tabular-nums">{{r.time}}</span>
+        </div>
+      </sc-for>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 10px 8px 8px; font-size: 13px; color: #5d6169">Aucune notification.</p></sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{stackC}}" hint-placeholder-val="{{ false }}">
+    <button onClick="{{toggle}}" aria-label="{{badgeLabel}}" style="position: absolute; left: 50%; top: 70px; width: 330px; height: 70px; margin-left: -165px; padding: 0; background: none; border: 0; color: #e9eef3; font: inherit; cursor: pointer">
+      <sc-if value="{{deep2}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 22px; right: 22px; top: 16px; height: 44px; border-radius: 14px; background: rgba(28,35,44,.78); border: 1px solid rgba(226,234,242,.08)"></span></sc-if>
+      <sc-if value="{{deep1}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; left: 11px; right: 11px; top: 8px; height: 44px; border-radius: 14px; background: rgba(22,28,36,.84); border: 1px solid rgba(226,234,242,.09)"></span></sc-if>
+      <span style="position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; background: rgba(16,21,28,.92); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.12); box-shadow: 0 10px 26px rgba(0,0,0,.4); text-align: left; animation: notifIn .35s cubic-bezier(.16,1,.3,1) both">
+        <span style="{{toastItem.dot}}"></span><span style="flex: 1; font-size: 13px">{{toastItem.text}}</span><span style="font-size: 11.5px; color: #8d98a3">{{toastItem.time}}</span>
+      </span>
+    </button>
+  </sc-if>
+  <sc-if value="{{listC}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Notifications" style="position: absolute; left: 50%; top: 70px; width: 330px; margin-left: -165px; display: flex; flex-direction: column; gap: 6px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+        <div style="{{r.card}}">
+          <span style="{{r.dotDark}}"></span>
+          <span style="flex: 1; font-size: 13px; line-height: 1.4">{{r.text}}</span>
+          <span style="font-size: 11.5px; color: #8d98a3; font-variant-numeric: tabular-nums">{{r.time}}</span>
+        </div>
+      </sc-for>
+      <div style="display: flex; justify-content: center; gap: 8px; margin-top: 2px">
+        <button onClick="{{toggle}}" style="height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(16,21,28,.85); border: 1px solid rgba(226,234,242,.14); color: #e9eef3; font: inherit; font-size: 12px; cursor: pointer">Replier</button>
+        <button onClick="{{clear}}" style="height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(16,21,28,.85); border: 1px solid rgba(226,234,242,.14); color: #a9b4bf; font: inherit; font-size: 12px; cursor: pointer">Tout effacer</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: rgba(11,15,20,.92); border-top: 1px solid rgba(226,234,242,.10)">
+    <span style="flex: 1; font-size: 12px; color: #a9b4bf">Essayer : déclencher un message</span>
+    <button onClick="{{pushOk}}" style="display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 10px; background: rgba(233,238,243,.08); border: 1px solid rgba(226,234,242,.14); color: #e9eef3; font: inherit; font-size: 12.5px; cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: #8cc49a"></span>Succès</button>
+    <button onClick="{{pushErr}}" style="display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 10px; background: rgba(233,238,243,.08); border: 1px solid rgba(226,234,242,.14); color: #e9eef3; font: inherit; font-size: 12.5px; cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: #d88a6f"></span>Erreur</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["a","b","c"],"default":"a"},"$preview":{"width":540,"height":560}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { seq: 3, open: false, unread: 2, toast: null, items: [
+      { id: 3, k: 'err', text: 'Échec de la sauvegarde (disque plein).', time: '21:38' },
+      { id: 2, k: 'ok', text: 'Monde sauvegardé', time: '21:12' },
+      { id: 1, k: 'warn', text: 'Monde chargé avec des avertissements', time: '20:55' }] };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  push(k) {
+    const pool = { ok: ['Monde sauvegardé', 'Bloc 4, 2 débloqué', 'Race « Orcs » dupliquée'], err: ['Échec de la sauvegarde (disque plein).', 'Impossible de charger « Îles du Nord ».'] }[k];
+    const id = this.state.seq + 1;
+    const it = { id, k, text: pool[id % pool.length], time: '21:4' + (id % 10) };
+    this.setState({ seq: id, items: [it].concat(this.state.items).slice(0, 8), unread: this.state.unread + 1, toast: id });
+    clearTimeout(this.t);
+    this.t = setTimeout(() => { if (this.state.toast === id) this.setState({ toast: null }); }, 4000);
+  }
+  renderVals() {
+    const kind = this.props.kind ?? 'a', st = this.state;
+    const C = { ok: ['#8cc49a', '#5f9a6d'], err: ['#d88a6f', '#b0533a'], warn: ['#d9b25c', '#a8812c'] };
+    const dot = (k, paper) => 'width: 8px; height: 8px; margin-top: ' + (paper === 2 ? 0 : 6) + 'px; border-radius: 50%; flex: none; background: ' + C[k][paper ? 1 : 0];
+    const rows = st.items.map((it, i) => ({ text: it.text, time: it.time, dotDark: dot(it.k, 0), dotPaper: dot(it.k, 1),
+      card: 'display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; border-radius: 14px; background: rgba(16,21,28,.90); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.12); box-shadow: 0 10px 26px rgba(0,0,0,.35); animation: notifIn .4s cubic-bezier(.16,1,.3,1) both; animation-delay: ' + (i * 40) + 'ms' }));
+    const latest = st.items[0];
+    const toastItem = latest ? { text: latest.text, time: latest.time, dot: 'width: 8px; height: 8px; border-radius: 50%; flex: none; background: ' + C[latest.k][0],dotPaper: 'width: 8px; height: 8px; border-radius: 50%; flex: none; background: ' + C[latest.k][1] } : { text: '', time: '', dot: '', dotPaper: '' };
+    const n = st.unread, err = st.items.slice(0, n).some(it => it.k === 'err');
+    const badgeBase = 'min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; font: inherit; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; box-sizing: border-box; ';
+    const badgeColor = n ? (err ? 'background: #d88a6f; color: #0b0f14; border: 0' : 'background: #fbfaf6; color: #24262b; border: 0') : 'background: rgba(233,238,243,.10); color: #a9b4bf; border: 0';
+    const toggle = () => this.setState({ open: !this.state.open, unread: 0, toast: null });
+    const isB = kind === 'b', open = st.open;
+    return {
+      isB, notB: !isB, open, unread: n, rows, toastItem, empty: rows.length === 0,
+      badgeLabel: n ? n + ' notification' + (n > 1 ? 's' : '') + ' non lue' + (n > 1 ? 's' : '') : 'Notifications',
+      badgeOut: 'position: absolute; left: calc(100% + 8px); top: -1px; bottom: -1px; display: flex; align-items: center; gap: 6px; padding: 0 13px; border-radius: 999px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); color: #e9eef3; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap',
+      hasUnread: n > 0,
+      countStyle: 'font-variant-numeric: tabular-nums; color: ' + (err ? '#e7a58c' : '#e9eef3'),
+      badgeIn: badgeBase + 'margin-left: 4px; ' + badgeColor,
+      island: 'position: absolute; left: 50%; top: 20px; transform: translateX(-50%); width: ' + (open ? 380 : st.toast ? 330 : 214) + 'px; border-radius: ' + (open ? 20 : 22) + 'px; background: rgba(16,21,28,.86); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 10px 28px rgba(0,0,0,.35); overflow: hidden; transition: width .4s cubic-bezier(.16,1,.3,1), border-radius .4s',
+      islandToast: isB && !!st.toast && !open,
+      toastA: kind === 'a' && !!st.toast && !open, listA: kind === 'a' && open,
+      stackC: kind === 'c' && !open && n > 0, deep1: n > 1, deep2: n > 2, listC: kind === 'c' && open,
+      toggle, clear: () => this.setState({ items: [], unread: 0, open: false, toast: null }),
+      pushOk: () => this.push('ok'), pushErr: () => this.push('err')
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Réglages de l'outil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{root}}">
+  <div>
+    <h3 style="margin: 0; font-size: 15px; font-weight: 650; color: #fff">{{title}}</h3>
+    <p style="margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: #a9b4bf">{{hint}}</p>
+  </div>
+
+  <sc-if value="{{isNav}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <span style="font-size: 13px">Déplacement par les bords</span>
+      <button role="switch" aria-checked="{{edge.on}}" aria-label="Déplacement par les bords" onClick="{{edge.flip}}" style="{{edge.track}}"><span style="{{edge.knob}}"></span></button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{segA.show}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">{{segA.label}}</span>
+      <div style="display: flex; padding: 3px; border-radius: 11px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10)">
+        <sc-for list="{{segA.items}}" as="o" hint-placeholder-count="2">
+          <button aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showGround}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600"><span style="color: #8d98a3">Sol</span><span style="color: #e9eef3">{{groundName}}</span></div>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px">
+        <sc-for list="{{grounds}}" as="g" hint-placeholder-count="12">
+          <button title="{{g.n}}" aria-label="{{g.n}}" aria-pressed="{{g.on}}" onClick="{{g.pick}}" style="{{g.style}}"></button>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showDetails}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600"><span style="color: #8d98a3">Détails</span><span style="color: #a9b4bf">{{detailCount}}</span></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{details}}" as="c" hint-placeholder-count="9">
+          <button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.n}}</button>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px">
+        <span style="font-size: 12.5px">Répartition</span>
+        <div style="display: flex; padding: 3px; border-radius: 11px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10)">
+          <sc-for list="{{dist}}" as="o" hint-placeholder-count="2">
+            <button aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isErase}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">Effacer</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{erase}}" as="c" hint-placeholder-count="3">
+          <button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.n}}</button>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isDecor}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600"><span style="color: #8d98a3">Décor</span><span style="color: #e9eef3">{{decorName}}</span></div>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{decors}}" as="d" hint-placeholder-count="20">
+          <button title="{{d.n}}" aria-label="{{d.n}}" aria-pressed="{{d.on}}" onClick="{{d.pick}}" style="{{d.style}}"><span style="{{d.shape}}"></span></button>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{hasSliders}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <sc-for list="{{sliders}}" as="s" hint-placeholder-count="3">
+        <div style="display: flex; flex-direction: column; gap: 5px">
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>{{s.label}}</span><span style="color: #a9b4bf; font-variant-numeric: tabular-nums">{{s.val}}</span></div>
+          <button aria-label="{{s.label}}" onClick="{{s.set}}" style="position: relative; display: block; width: 100%; height: 18px; padding: 0; background: none; border: 0; cursor: pointer">
+            <span style="position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: rgba(233,238,243,.14)"></span>
+            <span style="{{s.fill}}"></span><span style="{{s.knob}}"></span>
+          </button>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isDecor}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <button aria-label="Couleur" title="Couleur" style="width: 28px; height: 28px; border-radius: 50%; background: #a0522d; border: 2px solid #e9eef3; cursor: pointer; flex: none"></button>
+      <button style="height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(226,234,242,.16); background: none; color: #a9b4bf; font: inherit; font-size: 12px; cursor: pointer">Couleur naturelle</button>
+      <span style="margin-left: auto; font-size: 12px; color: #a9b4bf">Proportion 60 %</span>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isSelect}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 13px; font-weight: 600">3 décors sélectionnés</span>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{selActs}}" as="a" hint-placeholder-count="4">
+          <button title="{{a.label}}" aria-label="{{a.label}}" style="height: 52px; border-radius: 12px; border: 1px solid rgba(226,234,242,.12); background: rgba(233,238,243,.05); color: #e9eef3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 10.5px; cursor: pointer">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg>{{a.short}}
+          </button>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <button aria-label="Recolorer" style="width: 28px; height: 28px; border-radius: 50%; background: #a0522d; border: 2px solid #e9eef3; cursor: pointer; flex: none"></button>
+        <span style="font-size: 12.5px">Recolorer</span>
+        <button style="margin-left: auto; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(226,234,242,.16); background: none; color: #a9b4bf; font: inherit; font-size: 12px; cursor: pointer">Couleur naturelle</button>
+      </div>
+      <button style="height: 34px; border-radius: 10px; border: 1px solid rgba(216,138,111,.35); background: rgba(216,138,111,.10); color: #e7a58c; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer">Supprimer la sélection</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isMann}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">Race</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{races}}" as="c" hint-placeholder-count="4">
+          <button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.n}}</button>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 13px">Foule</span>
+        <button role="switch" aria-checked="{{crowd.on}}" aria-label="Foule" onClick="{{crowd.flip}}" style="{{crowd.track}}"><span style="{{crowd.knob}}"></span></button>
+      </div>
+      <button style="height: 34px; border-radius: 10px; border: 1px solid rgba(226,234,242,.16); background: none; color: #e9eef3; font: inherit; font-size: 12.5px; cursor: pointer">Tout retirer</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tool":{"editor":"enum","options":["nav","unlock","gen","paint","erase","fill","smooth","place","dbrush","select","mann"],"default":"paint"},"surface":{"editor":"boolean","default":true},"$preview":{"width":340,"height":700}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { ground: 'Herbe', det: { 'Petites herbes': 1, 'Fleurs': 1 }, dist: 0, unlock: 0, er: { Sol: 1, 'Détails': 1, 'Décors': 0 }, decor: 'Chêne', race: 'Humains', crowd: false, edge: true,
+      v: { taille: 96, durete: 30, force: 45, seuil: 50, dt: 100, vari: 25, pin: 192, dens: 50, esp: 40 } };
+  }
+  renderVals() {
+    const t = this.props.tool ?? 'paint', st = this.state;
+    const chip = on => 'padding: 5px 10px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid ' + (on ? '#fbfaf6; background: #fbfaf6; color: #24262b; font-weight: 600' : 'rgba(226,234,242,.14); background: none; color: #a9b4bf');
+    const seg = (labels, cur, set) => labels.map((label, k) => ({ label, on: k === cur, pick: () => set(k),
+      style: 'flex: 1; padding: 5px 12px; border-radius: 8px; border: 0; font: inherit; font-size: 12px; cursor: pointer; ' + (k === cur ? 'background: #e9eef3; color: #0b0f14; font-weight: 600' : 'background: none; color: #a9b4bf') }));
+    const sw = (on, flip) => ({ on, flip,
+      track: 'position: relative; width: 40px; height: 22px; border-radius: 11px; border: 0; padding: 0; cursor: pointer; flex: none; background: ' + (on ? '#8cc49a' : 'rgba(233,238,243,.18)'),
+      knob: 'position: absolute; top: 3px; left: ' + (on ? 21 : 3) + 'px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: left .2s' });
+    const S = (k, label, min, max, unit) => {
+      const p = (st.v[k] - min) / (max - min) * 100;
+      return { label, val: Math.round(st.v[k]) + unit,
+        fill: 'position: absolute; left: 0; top: 7px; height: 4px; border-radius: 2px; background: #e9eef3; width: ' + p + '%',
+        knob: 'position: absolute; top: 1px; left: calc(' + p + '% - 8px); width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.45)',
+        set: e => { const r = e.currentTarget.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); this.setState({ v: { ...this.state.v, [k]: min + f * (max - min) } }); } };
+    };
+    const brush = [S('taille', 'Taille', 16, 256, ''), S('durete', 'Dureté', 0, 100, ' %'), S('force', 'Force', 5, 100, ' %')];
+    const SL = { paint: brush, erase: brush, smooth: brush, fill: [S('force', 'Force', 5, 100, ' %'), S('seuil', 'Seuil', 5, 95, ' %')],
+      place: [S('dt', 'Taille', 50, 200, ' %'), S('vari', 'Variation', 0, 100, ' %')],
+      dbrush: [S('dt', 'Taille', 50, 200, ' %'), S('vari', 'Variation', 0, 100, ' %'), S('pin', 'Taille du pinceau', 16, 512, ''), S('dens', 'Densité', 5, 100, ' %'), S('esp', 'Espacement', 8, 120, '')] };
+    const INFO = { nav: ['Navigation', 'Faites glisser la carte pour vous déplacer, molette pour zoomer.'], unlock: ['Débloquer un bloc', 'Cliquez un bloc verrouillé au bord du monde pour l’ouvrir.'],
+      gen: ['Générer un bloc', 'Cliquez un bloc débloqué pour y générer un terrain. Cet outil n’a pas de réglage.'], paint: ['Pinceau', 'Peint le sol et ses détails.'], erase: ['Gomme', 'Retire ce qui est choisi sous le pinceau.'],
+      fill: ['Remplissage', 'Remplit une étendue de même sol.'], smooth: ['Adoucir', 'Fond les bords entre deux sols.'], place: ['Poser un décor', 'Cliquez pour poser un décor.'],
+      dbrush: ['Pinceau de décor', 'Peint une étendue de décors.'], select: ['Sélection', 'Glissez pour choisir des décors, Maj pour en ajouter.'], mann: ['Mannequin', 'Cliquez sur la carte pour poser un mannequin de la race choisie.'] };
+    const G = [['Aucun sol', ''], ['Herbe', '#6f7f45'], ['Terre battue', '#8a6f4e'], ['Terre craquelée', '#9b7d58'], ['Roche', '#7d7b74'], ['Sable ridé', '#c8b083'], ['Sable fin', '#d8c69e'], ['Boue retournée', '#5e4a36'], ['Boue argileuse', '#7a5f48'], ['Neige poudreuse', '#e8ecef'], ['Neige soufflée', '#d5dce3'], ['Neige tassée', '#bfc8d0']]
+      .filter(([n]) => !(t === 'fill' && n === 'Aucun sol'));
+    const grounds = G.map(([n, c]) => ({ n, on: st.ground === n, pick: () => this.setState({ ground: n }),
+      style: 'aspect-ratio: 1; border-radius: 9px; border: 0; cursor: pointer; background: ' + (c || 'repeating-linear-gradient(135deg, rgba(233,238,243,.10) 0 4px, transparent 4px 8px)') + '; box-shadow: ' + (st.ground === n ? '0 0 0 2px #10151c, 0 0 0 4px #e9eef3' : 'inset 0 0 0 1px rgba(255,255,255,.10)') }));
+    const DET = ['Petites herbes', 'Fleurs', 'Herbes sèches', 'Mousse', 'Feuilles mortes', 'Cailloux', 'Gravillons', 'Flaques', 'Pas de voyageurs', 'Ornières', 'Fissures', 'Coquillages'];
+    const details = DET.map(n => ({ n, on: !!st.det[n], style: chip(!!st.det[n]), pick: () => { const d = { ...this.state.det }; if (d[n]) delete d[n]; else d[n] = 1; this.setState({ det: d }); } }));
+    const nd = Object.keys(st.det).length;
+    const DEC = [['Chêne', '#5f7a3e', 30], ['Bouleau', '#8a9a52', 26], ['Saule pleureur', '#6f8a4a', 32], ['Sapin', '#3e5536', 26], ['Pin', '#4a6040', 24], ['Épicéa enneigé', '#b4c0c2', 26], ['Arbre mort', '#6b5a47', 22], ['Buisson', '#5b7040', 20], ['Buisson à baies', '#6a6a3e', 20], ['Ronces', '#4e5a3a', 18], ['Fougères', '#6d8a4d', 18], ['Roseaux', '#9a9a62', 15], ['Hautes herbes', '#8f9a5a', 18], ['Champignons', '#b69a7a', 12], ['Rocher', '#8a8780', 20], ['Gros rocher moussu', '#6e7a5c', 28], ['Éboulis', '#8d8a82', 14], ['Pierre dressée', '#9a968c', 12], ['Souche', '#7a6248', 16], ['Tronc couché', '#6e5a45', 30]];
+    const decors = DEC.map(([n, c, s], k) => ({ n, on: st.decor === n, pick: () => this.setState({ decor: n }),
+      style: 'aspect-ratio: 1; display: grid; place-items: center; border-radius: 11px; cursor: pointer; border: 0; background: rgba(233,238,243,.05); box-shadow: ' + (st.decor === n ? '0 0 0 2px #e9eef3' : 'inset 0 0 0 1px rgba(226,234,242,.10)'),
+      shape: 'display: block; width: ' + s + 'px; height: ' + (n === 'Tronc couché' ? 9 : n === 'Pierre dressée' ? 20 : s) + 'px; border-radius: ' + (k >= 14 && k <= 17 ? '42%' : '50%') + '; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.22), transparent 60%), ' + c + '; box-shadow: 2px 3px 4px rgba(0,0,0,.35)' }));
+    const erase = ['Sol', 'Détails', 'Décors'].map(n => ({ n, on: !!st.er[n], style: chip(!!st.er[n]), pick: () => this.setState({ er: { ...this.state.er, [n]: this.state.er[n] ? 0 : 1 } }) }));
+    const races = ['Humains', 'Orcs', 'Elfes sylvains', 'Lapinins'].map(n => ({ n, on: st.race === n, style: chip(st.race === n), pick: () => this.setState({ race: n }) }));
+    const sliders = SL[t] || [];
+    return {
+      root: 'display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 18px; color: #e9eef3; font-family: \'Segoe UI Variable Text\',\'Segoe UI\',system-ui,sans-serif; ' + ((this.props.surface ?? true) ? 'background: #141a21; min-height: 100%; box-sizing: border-box' : ''),
+      title: (INFO[t] || INFO.paint)[0], hint: (INFO[t] || INFO.paint)[1],
+      isNav: t === 'nav', edge: sw(st.edge, () => this.setState({ edge: !this.state.edge })),
+      segA: { show: t === 'unlock', label: 'Un bloc débloqué s’ouvre', items: seg(['Vierge', 'Généré'], st.unlock, k => this.setState({ unlock: k })) },
+      showGround: t === 'paint' || t === 'fill', grounds, groundName: st.ground,
+      showDetails: t === 'paint' || t === 'fill', details, detailCount: nd ? nd + ' choisi' + (nd > 1 ? 's' : '') : 'aucun', dist: seg(['Naturelle', 'Uniforme'], st.dist, k => this.setState({ dist: k })),
+      isErase: t === 'erase', erase,
+      isDecor: t === 'place' || t === 'dbrush', decors, decorName: st.decor,
+      hasSliders: sliders.length > 0, sliders,
+      isSelect: t === 'select',
+      selActs: [{ label: 'Tourner de 15° à gauche', short: '−15°', d: 'M4.5 9a5.5 5.5 0 1 1 1.6 4.9M4.5 4.5V9H9' }, { label: 'Tourner de 15° à droite', short: '+15°', d: 'M15.5 9a5.5 5.5 0 1 0-1.6 4.9M15.5 4.5V9H11' }, { label: 'Réduire', short: 'Réduire', d: 'M5 10h10' }, { label: 'Agrandir', short: 'Agrandir', d: 'M10 5v10M5 10h10' }],
+      isMann: t === 'mann', races, crowd: sw(st.crowd, () => this.setState({ crowd: !this.state.crowd }))
+    };
+  }
+}
+</script>
+</body>
+</html>

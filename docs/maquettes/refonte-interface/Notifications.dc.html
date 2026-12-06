@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Notifications : trois propositions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+@keyframes notifIn{from{opacity:0;transform:translateY(-8px);filter:blur(4px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 1740px; height: 720px; box-sizing: border-box; padding: 36px 40px; background: #0b0f14; color: #e9eef3; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px">
+  <section style="display: flex; flex-direction: column; gap: 14px">
+    <div style="min-height: 82px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 650; color: #fff">1 · Pastille qui passe</h2>
+      <p style="margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; color: #a9b4bf">Le message glisse sous l'horloge dans une pastille blanc cassé, puis s'efface après quelques secondes. La bulle à droite de l'horloge compte les messages non lus ; un clic ouvre la liste.</p>
+    </div>
+    <dc-import name="Notif" kind="a" hint-size="540px,560px"></dc-import>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: 14px">
+    <div style="min-height: 82px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 650; color: #fff">2 · L'horloge qui s'ouvre</h2>
+      <p style="margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; color: #a9b4bf">L'horloge et les messages ne font qu'un. La pastille de l'horloge s'agrandit pour montrer le message, puis se referme. La bulle du compte est dans la pastille, à droite ; un clic déplie la liste dans l'horloge.</p>
+    </div>
+    <dc-import name="Notif" kind="b" hint-size="540px,560px"></dc-import>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: 14px">
+    <div style="min-height: 82px">
+      <h2 style="margin: 0; font-size: 20px; font-weight: 650; color: #fff">3 · Pile de messages <span style="margin-left: 6px; padding: 3px 9px; border-radius: 999px; background: rgba(140,196,154,.14); color: #8cc49a; font-size: 12px; font-weight: 600; vertical-align: 3px">Retenue</span></h2>
+      <p style="margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; color: #a9b4bf">Les messages non lus restent sous l'horloge, empilés : on voit le dernier et le bord des autres. Un clic sur la pile ou sur la cloche les étale ; une fois lus, la pile disparaît. La cloche, de la même taille que l'horloge, montre le nombre de non-lus.</p>
+    </div>
+    <dc-import name="Notif" kind="c" hint-size="540px,560px"></dc-import>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1740,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

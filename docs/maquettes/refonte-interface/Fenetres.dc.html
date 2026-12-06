@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fenêtres et messages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #24262b;outline-offset:2px}
+input::placeholder{color:#8a8d93}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; position: relative; overflow: hidden; background: #0b0f14; color: #24262b; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif">
+  <div style="position: absolute; inset: 0">
+    <dc-import name="Ecran" show-sheet="{{ false }}" hint-size="1600px,900px"></dc-import>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(6,9,12,.55)"></div>
+
+  <div role="dialog" aria-label="Nouveau monde" style="position: absolute; left: 140px; top: 140px; width: 420px; box-sizing: border-box; padding: 22px; border-radius: 20px; background: #fbfaf6; box-shadow: 0 24px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center"><h2 style="margin: 0; flex: 1; font-size: 18px; font-weight: 650">Nouveau monde</h2>
+      <button aria-label="Fermer" style="width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #5d6169"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"></path></svg></button></div>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #5d6169">Nom
+      <input value="Val-Brumeux" style="height: 40px; padding: 0 12px; border-radius: 11px; border: 1px solid #d9d5ca; background: #fff; color: #24262b; font: inherit; font-size: 14px">
+    </label>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #5d6169">Graine
+      <input placeholder="Vide : une graine au hasard" style="height: 40px; padding: 0 12px; border-radius: 11px; border: 1px solid #d9d5ca; background: #fff; color: #24262b; font: inherit; font-size: 14px">
+    </label>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 12px; font-weight: 600; color: #5d6169">Modèle</span>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{models}}" as="m" hint-placeholder-count="2">
+          <button aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="{{m.style}}">
+            <span style="{{m.thumb}}"></span>
+            <strong style="font-size: 13.5px; font-weight: 650">{{m.n}}</strong>
+            <small style="font-size: 12px; color: #5d6169; line-height: 1.35">{{m.d}}</small>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px">
+      <button style="height: 38px; padding: 0 16px; border-radius: 11px; border: 1px solid #d9d5ca; font-size: 13.5px; font-weight: 600">Annuler</button>
+      <button style="height: 38px; padding: 0 18px; border-radius: 11px; background: #0b0f14; color: #fff; font-size: 13.5px; font-weight: 600">Créer le monde</button>
+    </div>
+  </div>
+
+  <div role="dialog" aria-label="Charger un monde" style="position: absolute; left: 600px; top: 140px; width: 420px; box-sizing: border-box; padding: 22px; border-radius: 20px; background: #fbfaf6; box-shadow: 0 24px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center"><h2 style="margin: 0; flex: 1; font-size: 18px; font-weight: 650">Charger un monde</h2>
+      <button aria-label="Fermer" style="width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #5d6169"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"></path></svg></button></div>
+    <div role="listbox" aria-label="Mondes sauvegardés" style="display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 14px; background: #f1efe8">
+      <sc-for list="{{saves}}" as="s" hint-placeholder-count="4">
+        <button role="option" aria-selected="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}">
+          <span style="{{s.thumb}}"></span>
+          <span style="display: flex; flex-direction: column; gap: 2px; text-align: left"><strong style="font-size: 13.5px; font-weight: 650">{{s.n}}</strong><small style="font-size: 12px; color: #5d6169">{{s.d}}</small></span>
+        </button>
+      </sc-for>
+    </div>
+    <p style="margin: 0; font-size: 12px; color: #5d6169">Double-clic pour charger tout de suite.</p>
+    <div style="display: flex; justify-content: flex-end; gap: 8px">
+      <button style="height: 38px; padding: 0 16px; border-radius: 11px; border: 1px solid #d9d5ca; font-size: 13.5px; font-weight: 600">Annuler</button>
+      <button style="height: 38px; padding: 0 18px; border-radius: 11px; background: #0b0f14; color: #fff; font-size: 13.5px; font-weight: 600">Charger</button>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 1060px; top: 140px; width: 400px; display: flex; flex-direction: column; gap: 18px">
+    <div role="alertdialog" aria-label="Modifications non sauvegardées" style="padding: 22px 22px 18px; border-radius: 20px; background: #fbfaf6; box-shadow: 0 24px 60px rgba(0,0,0,.5)">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 650">Modifications non sauvegardées</h2>
+      <p style="margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; color: #4a4d54">Des modifications ne sont pas sauvegardées. Continuer quand même ?</p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px">
+        <button style="height: 38px; padding: 0 16px; border-radius: 11px; border: 1px solid #d9d5ca; font-size: 13.5px; font-weight: 600">Annuler</button>
+        <button style="height: 38px; padding: 0 16px; border-radius: 11px; background: #0b0f14; color: #fff; font-size: 13.5px; font-weight: 600">Continuer</button>
+      </div>
+    </div>
+    <div role="alertdialog" aria-label="Supprimer la race Orcs" style="padding: 22px 22px 18px; border-radius: 20px; background: #fbfaf6; box-shadow: 0 24px 60px rgba(0,0,0,.5)">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 650">Supprimer la race « Orcs »</h2>
+      <p style="margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; color: #4a4d54">12 joueurs jouent cette race : ils quitteront le jeu.</p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px">
+        <button style="height: 38px; padding: 0 16px; border-radius: 11px; border: 1px solid #d9d5ca; font-size: 13.5px; font-weight: 600">Annuler</button>
+        <button style="height: 38px; padding: 0 16px; border-radius: 11px; background: #b0533a; color: #fff; font-size: 13.5px; font-weight: 600">Supprimer</button>
+      </div>
+    </div>
+    <div aria-live="polite" style="padding: 14px 16px 12px; border-radius: 16px; background: rgba(16,21,28,.88); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); color: #e9eef3; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px"><span>Remplissage en cours…</span><span style="color: #a9b4bf; font-variant-numeric: tabular-nums">62 %</span></div>
+      <span style="display: block; height: 5px; border-radius: 3px; background: rgba(233,238,243,.12)"><span style="display: block; width: 62%; height: 100%; border-radius: 3px; background: #e9eef3"></span></span>
+      <button style="align-self: flex-end; height: 30px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(226,234,242,.16); font-size: 12.5px">Annuler</button>
+    </div>
+    <p style="margin: 0; font-size: 12.5px; line-height: 1.5; color: #d5dce3">« Monde sauvegardé » et « Échec de la sauvegarde » arrivent dans la pile de messages sous l'horloge (voir Notifications).</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { model: 0, save: 0 }; }
+  renderVals() {
+    const st = this.state;
+    const models = [['Exemple', 'Quelques calques et une petite carte', 'radial-gradient(ellipse 40% 34% at 40% 50%, #8a9a5a, transparent 70%), radial-gradient(ellipse 30% 30% at 66% 42%, #6f7f45, transparent 70%), #2a3226'],
+      ['Vierge', 'Aucun calque, tout est à faire', 'repeating-linear-gradient(135deg, rgba(36,38,43,.06) 0 6px, transparent 6px 12px), #ece9e0']]
+      .map(([n, d, bg], k) => ({ n, d, on: st.model === k, pick: () => this.setState({ model: k }),
+        style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px; border-radius: 14px; text-align: left; background: #fff; border: 1.5px solid ' + (st.model === k ? '#24262b' : '#e3dfd4'),
+        thumb: 'display: block; width: 100%; height: 64px; border-radius: 9px; margin-bottom: 4px; background: ' + bg }));
+    const saves = [['Val-Brumeux', 'Sauvegardé aujourd’hui à 14:20', '#6f7f45'], ['Essai des sols', 'Sauvegardé le 4 déc. à 21:05', '#9b7d58'], ['Îles du Nord', 'Sauvegardé le 2 déc. à 18:40', '#7d8fa0'], ['Démo aventuriers', 'Sauvegardé le 1er déc. à 10:12', '#5f7a3e']]
+      .map(([n, d, c], k) => ({ n, d, on: st.save === k, pick: () => this.setState({ save: k }),
+        style: 'display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 11px; ' + (st.save === k ? 'background: #fff; box-shadow: 0 2px 8px rgba(36,38,43,.10), inset 0 0 0 1.5px #24262b' : ''),
+        thumb: 'width: 40px; height: 40px; flex: none; border-radius: 10px; background: radial-gradient(circle at 40% 45%, ' + c + ', #2a3226 80%)' }));
+    return { models, saves };
+  }
+}
+</script>
+</body>
+</html>

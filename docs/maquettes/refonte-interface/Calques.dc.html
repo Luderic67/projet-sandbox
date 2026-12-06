@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calques</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{root}}">
+  <div style="display: flex; align-items: center; gap: 6px; padding: 16px 12px 10px 16px">
+    <h3 style="margin: 0; flex: 1; font-size: 15px; font-weight: 650; color: #fff">Calques</h3>
+    <button aria-label="Nouveau calque" title="Nouveau calque" style="width: 32px; height: 32px; border-radius: 10px; border: 0; background: none; color: #e9eef3; display: grid; place-items: center; cursor: pointer">
+      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"></path></svg>
+    </button>
+    <button aria-label="Nouveau groupe" title="Nouveau groupe" style="width: 32px; height: 32px; border-radius: 10px; border: 0; background: none; color: #e9eef3; display: grid; place-items: center; cursor: pointer">
+      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h5l1.5 2H17v9H3z"></path></svg>
+    </button>
+  </div>
+
+  <div role="tree" aria-label="Calques du monde" style="display: flex; flex-direction: column; padding: 0 8px">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+      <div role="treeitem" aria-selected="{{r.sel}}" style="{{r.box}}">
+        <button onClick="{{r.pick}}" style="{{r.main}}">
+          <sc-if value="{{r.group}}" hint-placeholder-val="{{ false }}">
+            <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{r.chev}}"><path d="M5 8l5 5 5-5"></path></svg>
+          </sc-if>
+          <span style="{{r.name}}">{{r.n}}</span>
+        </button>
+        <button aria-label="{{r.eyeLabel}}" title="{{r.eyeLabel}}" onClick="{{r.flipEye}}" style="{{r.eyeStyle}}">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.eyeD}}"></path></svg>
+        </button>
+        <button aria-label="{{r.lockLabel}}" title="{{r.lockLabel}}" onClick="{{r.flipLock}}" style="{{r.lockStyle}}">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.lockD}}"></path></svg>
+        </button>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="margin-top: 10px; padding: 12px 16px 16px; border-top: 1px solid rgba(226,234,242,.10); display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 5px">
+      <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>Opacité · {{selName}}</span><span style="color: #a9b4bf; font-variant-numeric: tabular-nums">{{opVal}}</span></div>
+      <button aria-label="Opacité du calque" onClick="{{setOp}}" style="position: relative; display: block; width: 100%; height: 18px; padding: 0; background: none; border: 0; cursor: pointer">
+        <span style="position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: rgba(233,238,243,.14)"></span>
+        <span style="{{opFill}}"></span><span style="{{opKnob}}"></span>
+      </button>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{acts}}" as="a" hint-placeholder-count="3">
+        <button title="{{a.label}}" style="{{a.style}}">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg>{{a.label}}
+        </button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"surface":{"editor":"boolean","default":true},"$preview":{"width":320,"height":560}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { sel: 'nord', hidden: { roch: 1 }, locked: { sol: 1 }, closed: {}, op: { sol: 100, clair: 100, nord: 85, roch: 100, sent: 70, g1: 100, g2: 100 } };
+  }
+  renderVals() {
+    const st = this.state;
+    const L = [['g1', 'Terrain', 1, ''], ['sol', 'Sol de base', 0, 'g1'], ['clair', 'Clairière', 0, 'g1'], ['g2', 'Forêt', 1, ''], ['nord', 'Bois du nord', 0, 'g2'], ['roch', 'Rochers', 0, 'g2'], ['sent', 'Sentiers', 0, '']];
+    const EYE = 'M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5zM10 7.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z';
+    const EYE_OFF = 'M3 3l14 14M8.2 5.3A7.6 7.6 0 0 1 10 5c4.7 0 7.5 5 7.5 5a12 12 0 0 1-2 2.6M5.4 6.6A12 12 0 0 0 2.5 10s2.8 5 7.5 5a7 7 0 0 0 3.2-.8';
+    const LOCK = 'M5.5 9h9v7.5h-9zM7.5 9V6.5a2.5 2.5 0 0 1 5 0V9';
+    const OPEN = 'M5.5 9h9v7.5h-9zM7.5 9V6.5a2.5 2.5 0 0 1 4.9-.7';
+    const flip = (key, id) => () => { const m = { ...this.state[key] }; if (m[id]) delete m[id]; else m[id] = 1; this.setState({ [key]: m }); };
+    const icon = on => 'width: 28px; height: 28px; border-radius: 8px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; flex: none; color: ' + (on ? '#e9eef3' : '#6f7a85');
+    const rows = L.filter(([, , , par]) => !par || !st.closed[par]).map(([id, n, group, par]) => {
+      const sel = st.sel === id, hid = !!st.hidden[id] || (par && st.hidden[par]), lk = !!st.locked[id];
+      return { n, group: !!group, sel,
+        box: 'display: flex; align-items: center; gap: 2px; height: 36px; padding-right: 4px; border-radius: 10px; ' + (sel ? 'background: rgba(233,238,243,.10); box-shadow: inset 2px 0 0 #fff' : ''),
+        main: 'flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 ' + (par ? 30 : 10) + 'px; border: 0; background: none; cursor: pointer; font: inherit; text-align: left; color: inherit',
+        chev: 'flex: none; color: #a9b4bf; transition: transform .2s; transform: rotate(' + (st.closed[id] ? -90 : 0) + 'deg)',
+        name: 'font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (group ? 'font-weight: 650; ' : '') + (hid ? 'color: #6f7a85' : sel ? 'color: #fff' : 'color: #d5dce3'),
+        pick: () => this.setState(group && sel ? { closed: { ...this.state.closed, [id]: !this.state.closed[id] } } : { sel: id }),
+        eyeD: hid ? EYE_OFF : EYE, eyeLabel: (hid ? 'Afficher ' : 'Cacher ') + n, eyeStyle: icon(!hid), flipEye: flip('hidden', id),
+        lockD: lk ? LOCK : OPEN, lockLabel: (lk ? 'Déverrouiller ' : 'Verrouiller ') + n, lockStyle: icon(lk), flipLock: flip('locked', id) };
+    });
+    const sel = L.find(r => r[0] === st.sel) || L[4];
+    const p = st.op[st.sel] ?? 100;
+    const act = 'height: 52px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 10.5px; line-height: 1.15; text-align: center; cursor: pointer; ';
+    return {
+      root: 'display: flex; flex-direction: column; color: #e9eef3; font-family: \'Segoe UI Variable Text\',\'Segoe UI\',system-ui,sans-serif; ' + ((this.props.surface ?? true) ? 'background: #141a21; min-height: 100%; box-sizing: border-box' : ''),
+      rows, selName: sel[1], opVal: p + ' %',
+      opFill: 'position: absolute; left: 0; top: 7px; height: 4px; border-radius: 2px; background: #e9eef3; width: ' + p + '%',
+      opKnob: 'position: absolute; top: 1px; left: calc(' + p + '% - 8px); width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.45)',
+      setOp: e => { const r = e.currentTarget.getBoundingClientRect(); const v = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 100); this.setState({ op: { ...this.state.op, [this.state.sel]: v } }); },
+      acts: [{ label: 'Dupliquer', d: 'M7 7h9v9H7zM4 13V4h9', style: act + 'border: 1px solid rgba(226,234,242,.12); background: rgba(233,238,243,.05); color: #e9eef3' },
+        { label: 'Fusionner vers le bas', d: 'M10 4v9M6 9.5l4 4 4-4M4.5 16.5h11', style: act + 'border: 1px solid rgba(226,234,242,.12); background: rgba(233,238,243,.05); color: #e9eef3' },
+        { label: 'Supprimer', d: 'M4.5 6h11M8 6V4.5h4V6M6 6l.8 10h6.4L14 6', style: act + 'border: 1px solid rgba(216,138,111,.30); background: rgba(216,138,111,.08); color: #e7a58c' }]
+    };
+  }
+}
+</script>
+</body>
+</html>
