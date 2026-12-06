@@ -24,6 +24,10 @@ var camera: CameraController
 var _simulate := false
 
 
+func _exit_tree() -> void:
+	SimTheme.release() # the interface's static fonts, before the text server goes
+
+
 func _ready() -> void:
 	session = WorldSession.new()
 	world_view = WorldView.new()
