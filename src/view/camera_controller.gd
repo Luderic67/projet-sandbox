@@ -1,11 +1,16 @@
 class_name CameraController
 extends Camera2D
-## Pans (keys, middle-drag, optional screen edges) and zooms towards the cursor. No game logic.
+## Pans (keys, middle-drag, optional screen edges) and zooms towards the cursor, or follows a moving target until the
+## player pans by hand (zooming does not stop it). No game logic.
+
+## Emitted when following stops, by hand or because the target is gone.
+signal follow_stopped
 
 var edge_pan_enabled := false
 var world_rect := Rect2(0, 0, 16384, 16384)
 
 var _dragging := false
+var _follow := Callable()
 
 
 func _ready() -> void:
@@ -16,6 +21,27 @@ func frame_rect(r: Rect2) -> void:
 	var z := CameraMath.fit_zoom(r, get_viewport_rect().size)
 	zoom = Vector2(z, z)
 	position = CameraMath.clamp_center(r.get_center(), world_rect)
+
+
+## Keeps the camera on target() each frame — a Vector2, or Vector2.INF to stop.
+func follow(target: Callable) -> void:
+	_follow = target
+
+
+func stop_follow() -> void:
+	if _follow.is_valid():
+		_follow = Callable()
+		follow_stopped.emit()
+
+
+func is_following() -> bool:
+	return _follow.is_valid()
+
+
+## Moves the camera by hand (world units): stops following.
+func pan_by(world_delta: Vector2) -> void:
+	stop_follow()
+	position = CameraMath.clamp_center(position + world_delta, world_rect)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -29,7 +55,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom_at_cursor(steps)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _dragging:
-		position = CameraMath.clamp_center(position - (event as InputEventMouseMotion).relative / zoom.x, world_rect)
+		pan_by(-(event as InputEventMouseMotion).relative / zoom.x)
 		get_viewport().set_input_as_handled()
 
 
@@ -38,7 +64,13 @@ func _process(delta: float) -> void:
 	if edge_pan_enabled and not _dragging:
 		dir += _edge_direction()
 	if dir != Vector2.ZERO:
-		position = CameraMath.clamp_center(position + dir.limit_length(1.0) * CameraMath.PAN_SPEED / zoom.x * delta, world_rect)
+		pan_by(dir.limit_length(1.0) * CameraMath.PAN_SPEED / zoom.x * delta)
+	elif _follow.is_valid():
+		var p = _follow.call()
+		if not p is Vector2 or p == Vector2.INF:
+			stop_follow()
+		else:
+			position = CameraMath.clamp_center(p, world_rect)
 
 
 func _zoom_at_cursor(steps: int) -> void:

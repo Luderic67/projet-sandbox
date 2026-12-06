@@ -69,6 +69,7 @@ var act_steps := 0 ## discoveries of the current exploration, lines of the curre
 var half_warned := false
 var last_said := ""
 var last_place := "" ## the last place noted as discovered this session
+var activity_since := 0.0 ## game minute the current activity started (the sheet's « depuis »)
 
 
 func main_wish() -> String:

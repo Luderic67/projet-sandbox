@@ -43,6 +43,7 @@ func _initialize() -> void:
 					print("FAIL %s::%s — %s" % [path.get_file(), name, f])
 				failed += 1
 	print("%d réussis, %d échoués" % [passed, failed])
+	SimTheme.release()
 	quit(1 if failed > 0 else 0)
 
 

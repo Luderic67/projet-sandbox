@@ -235,6 +235,7 @@ func _connect(a: Adventurer, now: float, end: float) -> void:
 
 func _reset_session(a: Adventurer, now: float, end: float) -> void:
 	a.activity = ""
+	a.activity_since = now
 	a.path = PackedVector2Array()
 	a.target = a.pos
 	a.next_think = now + (RaceRoller.fnv1a("%d|think" % a.graine) % 60) / 60.0
@@ -334,6 +335,7 @@ func _choose(a: Adventurer, now: float) -> void:
 
 func _start(a: Adventurer, activity: String, now: float) -> void:
 	a.activity = activity
+	a.activity_since = now
 	a.act_steps = 0
 	a.half_warned = false
 	a.run = false
@@ -353,6 +355,7 @@ func _start(a: Adventurer, activity: String, now: float) -> void:
 
 func _idle(a: Adventurer, now: float) -> void:
 	a.activity = "idle"
+	a.activity_since = state.clock.minutes
 	a.path = PackedVector2Array()
 	a.idle_until = now + rng.randf_range(1.0, 3.0)
 
@@ -577,6 +580,7 @@ func start_talk(a: Adventurer, o: Adventurer) -> void:
 		var x: Adventurer = p[0]
 		var y: Adventurer = p[1]
 		x.activity = "talk"
+		x.activity_since = now
 		x.talk_with = y.id
 		x.path = PackedVector2Array()
 		x.moving = false

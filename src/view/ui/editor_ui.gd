@@ -96,6 +96,9 @@ var _bubbles: BubbleLayer
 var _hud: HudBar
 var _clock: ClockChip
 var _sim_settings: SimSettingsPanel
+var _sheet: AdventurerSheet
+const SHEET_MARGIN := 12.0
+const PICK_RADIUS := 10.0 # screen pixels around an adventurer's feet
 
 
 func setup(session: WorldSession, world_view: WorldView, camera: CameraController) -> void:
@@ -114,6 +117,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_build_layers_panel()
 	_build_status_bar()
 	_build_sim_hud()
+	_build_sheet()
 	_build_race_editor()
 	_build_dialogs()
 	get_tree().auto_accept_quit = false # closing goes through request_quit()
@@ -439,6 +443,46 @@ func _build_sim_hud() -> void:
 	_place_sim_hud()
 
 
+## The adventurer's sheet: a column on the right, over the layers panel while it is open.
+func _build_sheet() -> void:
+	_sheet = AdventurerSheet.new()
+	_sheet.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	_sheet.offset_left = -SHEET_MARGIN - AdventurerSheet.WIDTH
+	_sheet.offset_right = -SHEET_MARGIN
+	_sheet.offset_top = TOOL_PANEL_TOP
+	_sheet.offset_bottom = -TOOL_PANEL_BOTTOM_MARGIN
+	add_child(_sheet)
+	_sheet.bind(_session, _world_view.character_atlas())
+	_sheet.opened.connect(func(id):
+		_layers_panel.visible = false # the sheet takes the right column
+		_camera.stop_follow()
+		if _world_view.adventurers != null:
+			_world_view.adventurers.selected = id)
+	_sheet.closed.connect(func():
+		_layers_panel.visible = _tab == Tab.CARTE
+		_camera.stop_follow()
+		if _world_view.adventurers != null:
+			_world_view.adventurers.selected = -1)
+	_sheet.locate_pressed.connect(func(id):
+		_camera.follow(_sheet.locate_target())
+		_sheet.set_following(true)
+		_bubbles.followed = id)
+	_camera.follow_stopped.connect(func():
+		_sheet.set_following(false)
+		_bubbles.followed = -1)
+
+
+## Opens an adventurer's sheet (the map, the registry).
+func open_sheet(id: int) -> void:
+	if _tab != Tab.CARTE:
+		set_tab(Tab.CARTE)
+	_sheet.open(id)
+
+
+func sheet() -> AdventurerSheet:
+	return _sheet
+
+
 ## The figures bar follows the right edge of the tool panel.
 func _place_sim_hud() -> void:
 	_hud.position = Vector2(_tool_panel.position.x + _tool_panel.size.x + 12.0, TOOL_PANEL_TOP)
@@ -469,6 +513,7 @@ func set_tab(t: int) -> void:
 	_clock.visible = not races
 	if races:
 		_sim_settings.visible = false
+		_sheet.close()
 	_world_view.visible = not races
 	_camera.set_process_unhandled_input(not races)
 	_camera.set_process(not races)
@@ -852,6 +897,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			Tool.DECOR_BRUSH: _begin_decor_stroke(pos)
 			Tool.SELECT: _begin_select(pos, (event as InputEventMouseButton).shift_pressed)
 			Tool.MANNEQUIN: _world_view.place_mannequin(pos, _mannequin_panel.race_id(), _mannequin_panel.crowd())
+			Tool.NAVIGATE:
+				var id := _world_view.adventurers.pick(pos, PICK_RADIUS / _camera.zoom.x) 						if _world_view.adventurers != null else -1
+				if id < 0:
+					return # a click in the void leaves the sheet open
+				_sheet.open(id)
 			_: return
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_G \
@@ -860,7 +910,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var k := event as InputEventKey
-		if k.ctrl_pressed:
+		if k.keycode == KEY_ESCAPE and _sheet.visible:
+			_sheet.close()
+			if is_inside_tree():
+				get_viewport().set_input_as_handled()
+		elif k.ctrl_pressed:
 			match k.keycode:
 				KEY_N: _guard_unsaved(_open_new_dialog)
 				KEY_O: _guard_unsaved(_open_load_dialog)

@@ -26,7 +26,7 @@ const WISH_COLORS := {
 
 static var _font: SystemFont
 static var _font_bold: SystemFont
-static var _font_italic: SystemFont
+static var _font_italic: FontVariation
 
 
 ## The interface font: Segoe UI Variable Text, then Segoe UI, then the system's.
@@ -34,13 +34,22 @@ static func font(bold := false, italic := false) -> Font:
 	if _font == null:
 		_font = SystemFont.new()
 		_font.font_names = PackedStringArray(["Segoe UI Variable Text", "Segoe UI"])
-		_font_bold = _font.duplicate()
+		_font_bold = SystemFont.new()
+		_font_bold.font_names = _font.font_names
 		_font_bold.font_weight = 600
-		_font_italic = _font.duplicate()
-		_font_italic.font_italic = true
+		_font_italic = FontVariation.new() # a slanted regular, whatever italics the system font has
+		_font_italic.base_font = _font
+		_font_italic.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.2, 1), Vector2.ZERO)
 	if italic:
 		return _font_italic
 	return _font_bold if bold else _font
+
+
+## Drops the cached fonts (at exit, before the text server goes: static fonts would leak their RIDs).
+static func release() -> void:
+	_font = null
+	_font_bold = null
+	_font_italic = null
 
 
 ## A night glass panel: translucent, softly rounded, a hairline of light.

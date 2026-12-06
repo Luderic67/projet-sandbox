@@ -100,3 +100,22 @@ func test_la_barre_des_chiffres():
 	s.world.sim.online()[0].plaintes = {"quetes": [s.world.sim.clock.minutes]}
 	bar.refresh()
 	assert_eq(bar.value_text("complaint"), "aucune quête")
+
+
+func test_echap_ferme_la_fiche_et_deselectionne():
+	var s := _session()
+	s.world.sim.settings.opening_count = 2
+	s.step_simulation(0.016)
+	for i in 400:
+		if not s.world.sim.online().is_empty():
+			break
+		s.step_simulation(0.5)
+	var ui := _make_ui(s)
+	var a: Adventurer = s.world.sim.online()[0]
+	ui.open_sheet(a.id)
+	assert_true(ui.sheet().visible)
+	var k := InputEventKey.new()
+	k.keycode = KEY_ESCAPE
+	k.pressed = true
+	ui._unhandled_input(k)
+	assert_false(ui.sheet().visible)
