@@ -18,6 +18,7 @@ const RESOURCE_RADIUS := 120.0
 const RECENT_RADIUS := 300.0
 const RECENT_MINUTES := 2.0
 const MAX_COMPLAINTS := 20 ## per key
+const MEET_COOLDOWN := 15.0 ## game minutes before the same two meet again
 const TOUR_THOUGHT := "J'ai fait le tour."
 
 var state: SimState
@@ -32,6 +33,9 @@ var _nav := NavGrid.new()
 var _nav_rev := -1
 var _decor_cells := {} # decor id -> Vector2i place cell
 var _slots := {} # adventurer id -> {day: Vector2(start, end) or Vector2.INF}
+var _talks: Array = [] # {a, b, n, i, next, asked}: conversations in progress (not saved)
+## Thinks done since setup (tests and the bench).
+var thinks := 0
 var _recent: Array = [] # [game minute, position, phrase] said lately
 
 
@@ -70,6 +74,7 @@ func step(real_delta: float) -> void:
 	var now := state.clock.minutes
 	_schedule(now, advanced)
 	_think_due(now)
+	_talk_tick(now)
 	_move(real_delta)
 	state.rng_state = rng.state
 
@@ -206,6 +211,10 @@ func _reset_session(a: Adventurer, now: float, end: float) -> void:
 
 
 func _disconnect(a: Adventurer, now: float, text := "") -> void:
+	for t in _talks.duplicate():
+		if t["a"] == a or t["b"] == a:
+			_end_talk(t, now)
+	a.talk_with = -1
 	a.online = false
 	a.moving = false
 	a.path = PackedVector2Array()
@@ -237,18 +246,23 @@ func _think(a: Adventurer, now: float) -> void:
 	var elapsed := clampf(now - a.last_think, 0.0, 10.0)
 	a.last_think = now
 	a.next_think = maxf(a.next_think + SimTuning.THINK_EVERY, now)
+	thinks += 1
 	if a.activity == "talk":
 		return
 	if a.humeur < SimTuning.MOOD_EARLY_LOGOFF:
 		_leave_angry(a, now)
 		return
 	_look_around(a, now)
+	if _try_meet(a, now):
+		return
 	match a.activity:
 		"", "idle":
 			if a.activity == "" or now >= a.idle_until:
 				_choose(a, now)
 		"exploration":
 			_explore(a, now)
+		"social":
+			_social(a, now, elapsed)
 		_:
 			_seek(a, now, elapsed)
 	if a.online and a.activity != "talk" and rng.randf() < SimTuning.thought_chance(a.bavardage):
@@ -284,6 +298,9 @@ func _start(a: Adventurer, activity: String, now: float) -> void:
 		a.seek_wish = activity.trim_prefix("seek:")
 		a.patience_left = SimTuning.patience_minutes(a.patience, state.settings, a.status == Adventurer.Status.REVENU)
 		a.last_complaint = now - SimTuning.COMPLAINT_EVERY * 0.5
+		if activity == "social" and _social_target(a, now) != null:
+			_social(a, now, 0.0)
+			return
 		_note(a, now, "cherche", Activities.SEEK_TEXTS[a.seek_wish])
 		_seek(a, now, 0.0)
 
@@ -437,6 +454,233 @@ static func _early_text(minutes: float) -> String:
 		3:
 			return "trois heures"
 	return "%d heures" % h
+
+
+# --- Encounters and conversations ---------------------------------------------------------------------------
+
+## The social target: a friend online first (joined running), else the closest adventurer online who does not
+## offend it; none met in the last MEET_COOLDOWN minutes. Null when nobody fits.
+func _social_target(a: Adventurer, now: float) -> Adventurer:
+	var best: Adventurer = null
+	var best_friend := false
+	var best_d := INF
+	for o in state.adventurers:
+		if o == a or not o.online or _offends(a, o) or _cooling(a, o, now):
+			continue
+		var friend := _is_friend(a, o)
+		var d := a.pos.distance_squared_to(o.pos)
+		if (friend and not best_friend) or (friend == best_friend and d < best_d):
+			best = o
+			best_friend = friend
+			best_d = d
+	return best
+
+
+func _social(a: Adventurer, now: float, elapsed: float) -> void:
+	var o := _social_target(a, now)
+	if o == null:
+		_seek(a, now, elapsed)
+		return
+	var was_running := a.run
+	a.run = _is_friend(a, o)
+	if a.path.is_empty() or a.target.distance_to(o.pos) > SimTuning.MEET_DISTANCE * 0.5 or a.run != was_running:
+		_walk_to(a, o.pos)
+		a.run = _is_friend(a, o)
+
+
+func _is_friend(a: Adventurer, o: Adventurer) -> bool:
+	var r: Relation = a.relations.get(o.id)
+	return r != null and r.affinite >= SimTuning.FRIEND
+
+
+func _offends(a: Adventurer, o: Adventurer) -> bool:
+	var r: Relation = a.relations.get(o.id)
+	return r != null and r.affinite < SimTuning.FROISSE
+
+
+func _cooling(a: Adventurer, o: Adventurer, now: float) -> bool:
+	var r: Relation = a.relations.get(o.id)
+	return r != null and r.rencontres > 0 and now - r.derniere < MEET_COOLDOWN
+
+
+## Starts a conversation or greets someone close by; true when a conversation started.
+func _try_meet(a: Adventurer, now: float) -> bool:
+	for o in state.adventurers:
+		if o == a or not o.online or o.activity == "talk" or _offends(a, o) or _cooling(a, o, now):
+			continue
+		var d := a.pos.distance_to(o.pos)
+		if d >= SimTuning.MEET_DISTANCE:
+			continue
+		var social := a.activity == "social" or o.activity == "social"
+		if social or rng.randf() < a.bavardage * 0.3:
+			start_talk(a, o)
+			return true
+		if d < SimTuning.GREET_DISTANCE and rng.randf() < a.bavardage * 0.5:
+			_say(a, now, "salut", {"nom": o.nom})
+			_note(o, now, "repond", a.last_said, a.id)
+			meet(a, o)
+	return false
+
+
+## a and o stop, face each other and talk: 2 to 6 lines, one every TALK_LINE_EVERY game minutes, in turn.
+func start_talk(a: Adventurer, o: Adventurer) -> void:
+	var now := state.clock.minutes
+	for p in [[a, o], [o, a]]:
+		var x: Adventurer = p[0]
+		var y: Adventurer = p[1]
+		x.activity = "talk"
+		x.talk_with = y.id
+		x.path = PackedVector2Array()
+		x.moving = false
+		x.run = false
+		x.dir = _facing(y.pos - x.pos)
+	meet(a, o)
+	_talks.append({"a": a, "b": o, "n": rng.randi_range(2, 6), "i": 0, "next": now, "asked": ""})
+
+
+## The id of the adventurer who started the conversation id is in, or -1.
+func talk_starter(id: int) -> int:
+	for t in _talks:
+		if t["a"].id == id or t["b"].id == id:
+			return t["a"].id
+	return -1
+
+
+func _talk_tick(now: float) -> void:
+	for t in _talks.duplicate():
+		if now < t["next"]:
+			continue
+		var i: int = t["i"]
+		var speaker: Adventurer = t["a"] if i % 2 == 0 else t["b"]
+		var other: Adventurer = t["b"] if i % 2 == 0 else t["a"]
+		var topic := "salut"
+		var vars := {"nom": other.nom}
+		if i == t["n"] - 1 and i > 0:
+			topic = "au_revoir"
+		elif i > 0:
+			if t["asked"] != "":
+				var yes := rng.randf() < 0.25
+				topic = "reponse_oui" if yes else "reponse_non"
+				vars["lieu"] = place_of(speaker.pos)
+				t["asked"] = ""
+			else:
+				var q := _question_topic(speaker)
+				if q != "":
+					topic = q
+					t["asked"] = q
+				else:
+					var remark := _decor_remark(speaker)
+					topic = remark[0]
+					vars.merge(remark[1])
+		var line := _say(speaker, now, topic, vars)
+		_note(other, now, "repond", line, speaker.id)
+		t["i"] = i + 1
+		t["next"] = now + SimTuning.TALK_LINE_EVERY
+		if t["i"] >= t["n"]:
+			_end_talk(t, now)
+
+
+func _end_talk(t: Dictionary, now: float) -> void:
+	_talks.erase(t)
+	for x in [t["a"], t["b"]]:
+		if x.online and x.activity == "talk":
+			x.talk_with = -1
+			_idle(x, now)
+
+
+## question_<x> for the speaker's latest complaint about something to find, or "".
+func _question_topic(a: Adventurer) -> String:
+	var key := _latest_complaint(a)
+	match key:
+		"recolte":
+			return "question_recolte"
+		"monstres":
+			return "question_monstres"
+		"quetes":
+			return "question_quetes"
+	return ""
+
+
+## [topic, vars] of a word on the decor around a.
+func _decor_remark(a: Adventurer) -> Array:
+	var near := DecorSense.around(a.pos, 160.0, world, decor_registry)
+	if near["count"] < 5:
+		return ["decor_vide", {}]
+	var def := decor_registry.get_def(near["dominant_type"])
+	var topic := "decor_dense"
+	if near["dominant_family"] == "roches":
+		topic = "decor_rochers"
+	elif near["dominant_family"] == "vegetation":
+		topic = "decor_vegetation"
+	return [topic, {"decor": def.pluriel if def != null else "arbres"}]
+
+
+static func _latest_complaint(a: Adventurer) -> String:
+	var best := ""
+	var best_t := -INF
+	for k in a.plaintes:
+		var times: Array = a.plaintes[k]
+		if not times.is_empty() and float(times[times.size() - 1]) > best_t:
+			best_t = float(times[times.size() - 1])
+			best = k
+	return best
+
+
+## Both sides update their relation, note the meeting and feel it (ADR-0017 §4).
+func meet(a: Adventurer, o: Adventurer) -> void:
+	var now := state.clock.minutes
+	for p in [[a, o], [o, a]]:
+		var x: Adventurer = p[0]
+		var y: Adventurer = p[1]
+		var rel: Relation = x.relations.get(y.id)
+		if rel == null:
+			rel = Relation.new()
+			rel.other = y.id
+			x.relations[y.id] = rel
+		var was_friend := rel.affinite >= SimTuning.FRIEND
+		var delta := affinity_delta(x, y)
+		rel.affinite = clampf(rel.affinite + delta, -1.0, 1.0)
+		rel.rencontres += 1
+		rel.derniere = now
+		_note(x, now, "rencontre", "", y.id, rel.rencontres)
+		if was_friend:
+			_mood(x, SimTuning.MOOD_FRIEND)
+		elif delta > 0.0:
+			_mood(x, SimTuning.MOOD_GOOD_TALK)
+		if rel.affinite < SimTuning.FROISSE:
+			_mood(x, SimTuning.MOOD_BAD_MEETING)
+
+
+## How much x likes y more after a meeting.
+func affinity_delta(x: Adventurer, y: Adventurer) -> float:
+	var d := 0.08 * (_similarity(x.penchants, y.penchants) - 0.3)
+	var cx := _latest_complaint(x)
+	if cx != "" and cx == _latest_complaint(y):
+		d += 0.10
+	var E := Adventurer.Caractere.ENJOUE
+	var R := Adventurer.Caractere.RONCHON
+	if x.caractere == E and y.caractere == E:
+		d += 0.05
+	elif x.caractere == R and y.caractere == R:
+		d += 0.03
+	elif x.caractere == R and y.caractere == E:
+		d -= 0.06
+	elif x.caractere == E and y.caractere == R:
+		d -= 0.03
+	return d + rng.randf_range(-0.03, 0.03)
+
+
+static func _similarity(u: PackedFloat32Array, v: PackedFloat32Array) -> float:
+	var dot := 0.0
+	var nu := 0.0
+	var nv := 0.0
+	for i in mini(u.size(), v.size()):
+		dot += u[i] * v[i]
+		nu += u[i] * u[i]
+		nv += v[i] * v[i]
+	if nu <= 0.0 or nv <= 0.0:
+		return 0.0
+	return dot / sqrt(nu * nv)
 
 
 # --- Speech, thoughts, journal -----------------------------------------------------------------------------
