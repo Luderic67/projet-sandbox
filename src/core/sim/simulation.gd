@@ -12,8 +12,13 @@ signal status_changed(id: int)
 signal progressed
 
 const ARRIVAL_SPREAD := 20.0
-const WANDER := 600.0
 const PLAYS := {"quotidien": 1.0, "un_sur_deux": 0.5, "parfois": 0.35}
+const EXPLORE_STEPS := 4 ## discoveries before an explorer picks again
+const RESOURCE_RADIUS := 120.0
+const RECENT_RADIUS := 300.0
+const RECENT_MINUTES := 2.0
+const MAX_COMPLAINTS := 20 ## per key
+const TOUR_THOUGHT := "J'ai fait le tour."
 
 var state: SimState
 var world: WorldData
@@ -27,6 +32,7 @@ var _nav := NavGrid.new()
 var _nav_rev := -1
 var _decor_cells := {} # decor id -> Vector2i place cell
 var _slots := {} # adventurer id -> {day: Vector2(start, end) or Vector2.INF}
+var _recent: Array = [] # [game minute, position, phrase] said lately
 
 
 func setup(p_world: WorldData, p_decor_registry: DecorTypeRegistry, p_race_parts: RacePartRegistry) -> void:
@@ -154,6 +160,8 @@ func _schedule(now: float, advanced: float) -> void:
 			continue
 		if a.status == Adventurer.Status.PARTI:
 			continue
+		if a.humeur < SimTuning.MOOD_OFFLINE_CAP:
+			a.humeur = minf(SimTuning.MOOD_OFFLINE_CAP, a.humeur + SimTuning.MOOD_OFFLINE_RECOVERY * advanced / 60.0)
 		for d in [day - 1, day]:
 			var s := slot(a, d)
 			if s != Vector2.INF and now >= s.x and now < s.y and a.derniere_presence < s.x:
@@ -191,6 +199,10 @@ func _reset_session(a: Adventurer, now: float, end: float) -> void:
 	a.session_renounced = false
 	a.moving = false
 	a.run = false
+	a.last_think = now
+	a.idle_until = now
+	a.act_steps = 0
+	a.half_warned = false
 
 
 func _disconnect(a: Adventurer, now: float, text := "") -> void:
@@ -222,10 +234,260 @@ static func _due_first(x: Adventurer, y: Adventurer) -> bool:
 
 
 func _think(a: Adventurer, now: float) -> void:
+	var elapsed := clampf(now - a.last_think, 0.0, 10.0)
+	a.last_think = now
 	a.next_think = maxf(a.next_think + SimTuning.THINK_EVERY, now)
+	if a.activity == "talk":
+		return
+	if a.humeur < SimTuning.MOOD_EARLY_LOGOFF:
+		_leave_angry(a, now)
+		return
+	_look_around(a, now)
+	match a.activity:
+		"", "idle":
+			if a.activity == "" or now >= a.idle_until:
+				_choose(a, now)
+		"exploration":
+			_explore(a, now)
+		_:
+			_seek(a, now, elapsed)
+	if a.online and a.activity != "talk" and rng.randf() < SimTuning.thought_chance(a.bavardage):
+		_thought(a, now)
+
+
+func _context(a: Adventurer, now: float) -> Dictionary:
+	var others := 0
+	for o in state.adventurers:
+		if o.online and o.id != a.id:
+			others += 1
+	var nothing := Activities.explore_target(a, state, _nav, world, rng) == Vector2.INF
+	return {"nothing_to_explore": nothing, "others_online": others, "recent_failures": Activities.failures(a, now)}
+
+
+func _choose(a: Adventurer, now: float) -> void:
+	var previous := a.activity
+	var next := Activities.choose(a, _context(a, now), rng)
+	_start(a, next, now)
+	if previous != "" and previous != "idle":
+		_emote(a, "reflechit")
+
+
+func _start(a: Adventurer, activity: String, now: float) -> void:
+	a.activity = activity
+	a.act_steps = 0
+	a.half_warned = false
+	a.run = false
+	a.path = PackedVector2Array()
+	if activity == "exploration":
+		_explore(a, now)
+	elif activity.begins_with("seek:") or activity == "social":
+		a.seek_wish = activity.trim_prefix("seek:")
+		a.patience_left = SimTuning.patience_minutes(a.patience, state.settings, a.status == Adventurer.Status.REVENU)
+		a.last_complaint = now - SimTuning.COMPLAINT_EVERY * 0.5
+		_note(a, now, "cherche", Activities.SEEK_TEXTS[a.seek_wish])
+		_seek(a, now, 0.0)
+
+
+func _idle(a: Adventurer, now: float) -> void:
+	a.activity = "idle"
+	a.path = PackedVector2Array()
+	a.idle_until = now + rng.randf_range(1.0, 3.0)
+
+
+## Records the place cell under the feet: a new or changed one is a discovery.
+func _look_around(a: Adventurer, now: float) -> void:
+	var c := PlaceNamer.cell_of(a.pos)
+	if not Activities.is_new_place(a, c, state):
+		return
+	a.visites[c] = now
+	a.coins[c] = float(a.coins.get(c, 0.0)) + SimTuning.MOOD_DISCOVERY
+	var gain := minf(SimTuning.MOOD_DISCOVERY, SimTuning.MOOD_DISCOVERY_CAP - a.session_mood_gain)
+	if gain > 0.0:
+		a.session_mood_gain += gain
+		_mood(a, gain)
+	var lieu := place_of(a.pos)
+	_note(a, now, "decouvre", lieu)
+	if a.activity == "exploration":
+		a.act_steps += 1
+	var chunk := WorldData.chunk_coord_at(a.pos)
+	if now - float(state.chunks_unlocked.get(chunk, -INF)) < 2.0 * GameClock.MINUTES_PER_DAY:
+		_emote(a, "surpris")
+		_think_aloud(a, now, "nouveau_bloc", {"lieu": lieu})
+	else:
+		_emote(a, "content")
+
+
+func _explore(a: Adventurer, now: float) -> void:
+	if not a.path.is_empty():
+		return
+	if a.act_steps >= EXPLORE_STEPS:
+		_choose(a, now)
+		return
+	var to := Activities.explore_target(a, state, _nav, world, rng)
+	if to == Vector2.INF:
+		_note(a, now, "pense", TOUR_THOUGHT)
+		bubble.emit(a.id, "pensee", TOUR_THOUGHT)
+		_complain(a, now, "tour")
+		_mood(a, SimTuning.MOOD_BOREDOM)
+		_emote(a, "ennui")
+		_idle(a, now)
+		return
+	_walk_to(a, to)
+
+
+## A search that cannot succeed in this palier: it walks around, complains now and then, and gives up when its
+## patience runs out.
+func _seek(a: Adventurer, now: float, elapsed: float) -> void:
+	var wish := a.seek_wish
+	a.patience_left -= elapsed
+	var full := SimTuning.patience_minutes(a.patience, state.settings, a.status == Adventurer.Status.REVENU)
+	if a.patience_left <= 0.0:
+		_note(a, now, "renonce", Activities.RENOUNCE_TEXTS[wish])
+		_complain(a, now, Activities.COMPLAINTS[wish])
+		_mood(a, SimTuning.MOOD_RENOUNCE)
+		a.session_renounced = true
+		_emote(a, "fache")
+		_idle(a, now)
+		return
+	if not a.half_warned and a.patience_left < full * 0.5:
+		a.half_warned = true
+		_emote(a, "perdu")
+	if now - a.last_complaint >= SimTuning.COMPLAINT_EVERY:
+		a.last_complaint = now
+		_say_complaint(a, now, wish)
 	if a.path.is_empty():
-		var to := _nav.nearest_free(a.pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(80.0, WANDER))
-		_walk_to(a, to)
+		var to := Activities.seek_target(a, _nav, rng)
+		if to != Vector2.INF:
+			_walk_to(a, to)
+
+
+func _say_complaint(a: Adventurer, now: float, wish: String) -> void:
+	var topics: Array = Activities.SEEK_TOPICS[wish]
+	if wish == "metiers":
+		var seen := DecorSense.around(a.pos, RESOURCE_RADIUS, world, decor_registry)
+		var by: Dictionary = seen["by_family"]
+		if by.get("arbres", 0) + by.get("roches", 0) > 0:
+			_say(a, now, "repere_ressource", {"decor": _resource_plural(a.pos)})
+			return
+	var topic: String = topics[0]
+	if topics[1] != "" and rng.randf() < 0.5:
+		topic = topics[1]
+	_say(a, now, topic, {})
+
+
+## The plural of the most frequent tree or rock type near p.
+func _resource_plural(p: Vector2) -> String:
+	var counts := {}
+	for l in world.layers:
+		for it in l.decor.in_circle(p, RESOURCE_RADIUS):
+			var def := decor_registry.get_def(it.type_id)
+			if def != null and (def.famille == "arbres" or def.famille == "roches"):
+				counts[def.pluriel] = int(counts.get(def.pluriel, 0)) + 1
+	var best := ""
+	for k in counts:
+		if best == "" or counts[k] > counts[best]:
+			best = k
+	return best
+
+
+func _thought(a: Adventurer, now: float) -> void:
+	var options: Array = [] # [topic, vars, mood, spot]
+	var near := DecorSense.around(a.pos, 160.0, world, decor_registry)
+	if near["count"] >= 5:
+		var topic := "decor_dense"
+		if near["dominant_family"] == "roches":
+			topic = "decor_rochers"
+		elif near["dominant_family"] == "vegetation":
+			topic = "decor_vegetation"
+		var def := decor_registry.get_def(near["dominant_type"])
+		options.append([topic, {"decor": def.pluriel if def != null else "arbres"}, SimTuning.MOOD_NICE_SPOT, true])
+	elif DecorSense.around(a.pos, 250.0, world, decor_registry)["count"] == 0:
+		options.append(["decor_vide", {}, SimTuning.MOOD_EMPTY_SPOT, false])
+	if a.humeur < 35.0:
+		options.append(["menace_depart" if rng.randf() < 0.5 else "humeur_mauvaise", {}, 0.0, false])
+	elif a.humeur > 75.0:
+		options.append(["humeur_bonne", {}, 0.0, false])
+	if options.is_empty():
+		return
+	var o: Array = options[rng.randi_range(0, options.size() - 1)]
+	_think_aloud(a, now, o[0], o[1])
+	_mood(a, o[2])
+	if o[3]:
+		var c := PlaceNamer.cell_of(a.pos)
+		a.coins[c] = float(a.coins.get(c, 0.0)) + SimTuning.MOOD_NICE_SPOT
+
+
+func _leave_angry(a: Adventurer, now: float) -> void:
+	var early := a.session_end - now
+	var text := "Part fâché"
+	if early >= 1.0 and a.session_end < 1e8:
+		text = "Part fâché, %s plus tôt que d'habitude" % _early_text(early)
+	_disconnect(a, now, text)
+
+
+static func _early_text(minutes: float) -> String:
+	if minutes < 60.0:
+		return "%d minutes" % maxi(1, int(round(minutes)))
+	var h := int(round(minutes / 60.0))
+	match h:
+		1:
+			return "une heure"
+		2:
+			return "deux heures"
+		3:
+			return "trois heures"
+	return "%d heures" % h
+
+
+# --- Speech, thoughts, journal -----------------------------------------------------------------------------
+
+func _note(a: Adventurer, now: float, kind: String, text := "", other := -1, times := 0) -> void:
+	a.journal.append(JournalEntry.make(now, kind, text, other, times))
+
+
+func _say(a: Adventurer, now: float, topic: String, vars: Dictionary) -> String:
+	var line := _pick(a, now, topic, vars)
+	_note(a, now, "dit", line)
+	bubble.emit(a.id, "parole", line)
+	return line
+
+
+func _think_aloud(a: Adventurer, now: float, topic: String, vars: Dictionary) -> void:
+	var line := _pick(a, now, topic, vars)
+	_note(a, now, "pense", line)
+	bubble.emit(a.id, "pensee", line)
+
+
+## A phrase that is neither the speaker's last one nor said within RECENT_RADIUS in the last RECENT_MINUTES.
+func _pick(a: Adventurer, now: float, topic: String, vars: Dictionary) -> String:
+	var avoid := PackedStringArray([a.last_said])
+	var kept: Array = []
+	for r in _recent:
+		if now - r[0] <= RECENT_MINUTES:
+			kept.append(r)
+			if (r[1] as Vector2).distance_to(a.pos) < RECENT_RADIUS:
+				avoid.append(r[2])
+	_recent = kept
+	var line := phrases.pick(topic, a.caractere, rng, vars, avoid)
+	a.last_said = line
+	_recent.append([now, a.pos, line])
+	return line
+
+
+func _emote(a: Adventurer, id: String) -> void:
+	bubble.emit(a.id, "emote", id)
+
+
+func _complain(a: Adventurer, now: float, key: String) -> void:
+	var times: Array = a.plaintes.get(key, [])
+	times.append(now)
+	while times.size() > MAX_COMPLAINTS:
+		times.pop_front()
+	a.plaintes[key] = times
+
+
+func _mood(a: Adventurer, delta: float) -> void:
+	a.humeur = clampf(a.humeur + delta, 0.0, 100.0)
 
 
 func _walk_to(a: Adventurer, to: Vector2) -> bool:
@@ -322,4 +584,5 @@ func _on_chunk_unlocked(c: Vector2i) -> void:
 	for y in per:
 		for x in per:
 			_mark_place(c * per + Vector2i(x, y))
+	state.chunks_unlocked[c] = state.clock.minutes
 	state.world_changes += 1

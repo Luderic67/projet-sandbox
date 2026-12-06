@@ -10,6 +10,7 @@ var opened := false
 ## Grows at every change of the world (decor, unlock, painting): returns depend on it.
 var world_changes := 0
 var place_changed := {} # Vector2i place cell -> game minute of its last change
+var chunks_unlocked := {} # Vector2i chunk -> game minute it was unlocked (« nouveau bloc »)
 var next_id := 1
 var rng_state := 0
 var adventurers: Array[Adventurer] = []

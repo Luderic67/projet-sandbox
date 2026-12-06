@@ -62,6 +62,12 @@ var session_renounced := false
 var dir := 0 # CharacterModel.Dir
 var moving := false
 var run := false
+var last_think := 0.0
+var last_complaint := 0.0
+var idle_until := 0.0
+var act_steps := 0 ## discoveries of the current exploration, lines of the current conversation
+var half_warned := false
+var last_said := ""
 
 
 func main_wish() -> String:
