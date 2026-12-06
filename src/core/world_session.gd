@@ -1011,9 +1011,15 @@ func remove_race(id: int) -> bool:
 	if world.races.size() <= 1:
 		notice.emit(MSG_LAST_RACE)
 		return false
+	simulation.on_race_removing(r)
 	world.races.erase(r)
 	_races_edited()
 	return true
+
+
+## Players of the race who have not left the game (the confirmation before removing it).
+func race_player_count(id: int) -> int:
+	return simulation.race_player_count(id)
 
 
 ## A whole race drawn at random (rng_seed -1: a random seed), named « Race surprise ». Returns its id.

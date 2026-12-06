@@ -19,6 +19,9 @@ const RECENT_RADIUS := 300.0
 const RECENT_MINUTES := 2.0
 const MAX_COMPLAINTS := 20 ## per key
 const MEET_COOLDOWN := 15.0 ## game minutes before the same two meet again
+const REASON_WINDOW := 4320.0 ## game minutes (3 days)
+const RETURN_MOOD := 60.0
+const NOON := 720.0
 const TOUR_THOUGHT := "J'ai fait le tour."
 
 var state: SimState
@@ -36,6 +39,7 @@ var _slots := {} # adventurer id -> {day: Vector2(start, end) or Vector2.INF}
 var _talks: Array = [] # {a, b, n, i, next, asked}: conversations in progress (not saved)
 ## Thinks done since setup (tests and the bench).
 var thinks := 0
+var _painted := {} # Vector2i chunk -> game minute (int) of its last counted painting
 var _recent: Array = [] # [game minute, position, phrase] said lately
 
 
@@ -55,6 +59,7 @@ func setup(p_world: WorldData, p_decor_registry: DecorTypeRegistry, p_race_parts
 	world.layer_decor_changed.connect(_on_decor_changed)
 	world.layers_changed.connect(_on_layers_changed)
 	world.chunk_unlocked.connect(_on_chunk_unlocked)
+	world.layer_chunk_changed.connect(_on_chunk_painted)
 
 
 func nav() -> NavGrid:
@@ -72,6 +77,8 @@ func step(real_delta: float) -> void:
 	if advanced <= 0.0:
 		return
 	var now := state.clock.minutes
+	if floorf((now - advanced - NOON) / GameClock.MINUTES_PER_DAY) < floorf((now - NOON) / GameClock.MINUTES_PER_DAY):
+		check_returns(now)
 	_schedule(now, advanced)
 	_think_due(now)
 	_talk_tick(now)
@@ -210,7 +217,7 @@ func _reset_session(a: Adventurer, now: float, end: float) -> void:
 	a.half_warned = false
 
 
-func _disconnect(a: Adventurer, now: float, text := "") -> void:
+func _disconnect(a: Adventurer, now: float, text := "", judge := true) -> void:
 	for t in _talks.duplicate():
 		if t["a"] == a or t["b"] == a:
 			_end_talk(t, now)
@@ -224,6 +231,8 @@ func _disconnect(a: Adventurer, now: float, text := "") -> void:
 	a.journal.append(JournalEntry.make(now, "deconnexion", text))
 	disconnected.emit(a.id)
 	progressed.emit()
+	if judge:
+		after_session(a, now)
 
 
 # --- Thinking ---------------------------------------------------------------------------------------------
@@ -683,6 +692,110 @@ static func _similarity(u: PackedFloat32Array, v: PackedFloat32Array) -> float:
 	return dot / sqrt(nu * nv)
 
 
+# --- Departures, returns, races -----------------------------------------------------------------------------
+
+## After a session: counts a bad one (mood under 40 or a search given up), then may make it leave the game
+## (ADR-0017 §4). True when it left.
+func after_session(a: Adventurer, now: float) -> bool:
+	if a.humeur < SimTuning.MOOD_BAD_SESSION or a.session_renounced:
+		a.mauvaises_sessions += 1
+	else:
+		a.mauvaises_sessions = 0
+	if rng.randf() >= departure_chance(a):
+		return false
+	var reason := departure_reason(a, now)
+	var text: String = Activities.COMPLAINT_TEXTS.get(reason, reason)
+	if a.status == Adventurer.Status.REVENU:
+		_leave(a, now, reason, "Repart : toujours %s" % text)
+	else:
+		_leave(a, now, reason, "Quitte le jeu : %s" % text)
+	return true
+
+
+func departure_chance(a: Adventurer) -> float:
+	var p := clampf((SimTuning.MOOD_BAD_SESSION - a.humeur) / SimTuning.MOOD_BAD_SESSION, 0.0, 1.0) \
+		* (0.25 + 0.25 * a.mauvaises_sessions)
+	if a.status == Adventurer.Status.REVENU:
+		p *= 2.0
+	return minf(p, 1.0)
+
+
+## The most frequent complaint of the last 3 game days (the latest on a tie), or « tour ».
+func departure_reason(a: Adventurer, now: float) -> String:
+	var best := ""
+	var best_n := 0
+	var best_t := -INF
+	for k in a.plaintes:
+		var n := 0
+		var last := -INF
+		for t in a.plaintes[k]:
+			if now - float(t) <= REASON_WINDOW:
+				n += 1
+				last = maxf(last, float(t))
+		if n > best_n or (n == best_n and n > 0 and last > best_t):
+			best = k
+			best_n = n
+			best_t = last
+	return best if best != "" else "tour"
+
+
+func _leave(a: Adventurer, now: float, reason: String, text: String) -> void:
+	a.status = Adventurer.Status.PARTI
+	a.online = false
+	a.depart = {"t": now, "raison": reason, "changes": state.world_changes}
+	_note(a, now, "depart", text)
+	status_changed.emit(a.id)
+	progressed.emit()
+
+
+## At noon: a player who left may come back to see whether the game changed (never one whose race was removed).
+func check_returns(now: float) -> void:
+	for a in state.adventurers:
+		if a.status != Adventurer.Status.PARTI or a.depart.get("raison", "") == "race":
+			continue
+		if a.retours >= SimTuning.RETURN_MAX:
+			continue
+		var days := int((now - float(a.depart.get("t", now))) / GameClock.MINUTES_PER_DAY)
+		if days < SimTuning.RETURN_MIN_DAYS:
+			continue
+		var changes := state.world_changes - int(a.depart.get("changes", 0))
+		var p := minf(SimTuning.RETURN_CAP, 0.03 * (days - 2) + 0.02 * changes)
+		if a.retours >= 1:
+			p *= 0.5
+		if rng.randf() < p:
+			a.status = Adventurer.Status.REVENU
+			a.retours += 1
+			a.mauvaises_sessions = 0
+			a.humeur = maxf(a.humeur, RETURN_MOOD)
+			_note(a, now, "retour", "Revient voir si le jeu a changé, après %d jours" % days)
+			status_changed.emit(a.id)
+			progressed.emit()
+
+
+## Before a race is removed: its players leave for good, keeping the race as it was (ADR-0017 §4).
+func on_race_removing(race: RaceDef) -> void:
+	var now := state.clock.minutes
+	var snapshot := race.to_dict()
+	for a in state.adventurers:
+		if a.race_id != race.id:
+			continue
+		if a.status == Adventurer.Status.PARTI and a.depart.get("raison", "") == "race":
+			continue
+		if a.online:
+			_disconnect(a, now, "", false)
+		a.race_snapshot = snapshot.duplicate(true)
+		_leave(a, now, "race", "Quitte le jeu : %s" % Activities.COMPLAINT_TEXTS["race"])
+
+
+## Players of the race who have not left.
+func race_player_count(race_id: int) -> int:
+	var n := 0
+	for a in state.adventurers:
+		if a.race_id == race_id and a.status != Adventurer.Status.PARTI:
+			n += 1
+	return n
+
+
 # --- Speech, thoughts, journal -----------------------------------------------------------------------------
 
 func _note(a: Adventurer, now: float, kind: String, text := "", other := -1, times := 0) -> void:
@@ -829,4 +942,13 @@ func _on_chunk_unlocked(c: Vector2i) -> void:
 		for x in per:
 			_mark_place(c * per + Vector2i(x, y))
 	state.chunks_unlocked[c] = state.clock.minutes
+	state.world_changes += 1
+
+
+## Painting counts as one change per chunk and per game minute.
+func _on_chunk_painted(_layer_id: int, c: Vector2i) -> void:
+	var minute := int(state.clock.minutes)
+	if int(_painted.get(c, -1)) == minute:
+		return
+	_painted[c] = minute
 	state.world_changes += 1
