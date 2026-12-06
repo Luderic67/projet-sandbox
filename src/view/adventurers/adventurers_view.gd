@@ -89,6 +89,19 @@ func pick(world_pos: Vector2, min_radius: float) -> int:
 	return best
 
 
+## The world position of the top of an online adventurer's head; Vector2.INF when it is not on the map.
+func head_of(id: int) -> Vector2:
+	if _session == null or _session.world == null:
+		return Vector2.INF
+	var a := _session.world.sim.by_id(id)
+	if a == null or not a.online:
+		return Vector2.INF
+	var race := _session.world.race_by_id(a.race_id)
+	if race == null:
+		return Vector2.INF
+	return a.pos + RaceRoller.head_anchor(race, RaceRoller.look(race, a.graine, _session.race_parts))
+
+
 func _draw() -> void:
 	if _session == null or _session.world == null:
 		return

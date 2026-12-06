@@ -92,6 +92,7 @@ var _moving := false
 var _rect_dragging := false
 var _drag_start := Vector2.ZERO
 var _drag_shift := false
+var _bubbles: BubbleLayer
 
 
 func setup(session: WorldSession, world_view: WorldView, camera: CameraController) -> void:
@@ -101,6 +102,10 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	theme = EditorTheme.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubbles = BubbleLayer.new() # first child: under every panel
+	add_child(_bubbles)
+	_bubbles.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bubbles.bind(session, world_view.adventurers, camera)
 	_build_top_bar()
 	_build_tool_panel()
 	_build_layers_panel()
