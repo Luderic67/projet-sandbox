@@ -1,6 +1,6 @@
 # Guide de reprise du projet
 
-Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-06**.
+Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-06** (fin de journée : spec de l'interface).
 
 ## Le jeu
 
@@ -72,7 +72,7 @@ TEST_FILTER=player_registry ./run_tests.sh   # seulement les fichiers dont le no
 - [`docs/specs/<domaine>/README.md`](docs/specs/README.md) : **fonctionnel uniquement** (ce que le joueur voit et fait, les règles du jeu). Jamais de code, de format de fichier, de nœud ou de chiffre de performance.
 - [`docs/adr/`](docs/adr/README.md) : **toutes les décisions techniques, datées** (`AAAA-MM-JJ-NNNN-titre.md`, modèle `0000-modele.md`, index dans le README). On ne réécrit **jamais** un ADR accepté : on ajoute une note « *Mise à jour (date, tâche N)* » ou on le remplace par un nouvel ADR. Toute décision technique nouvelle a son ADR dans le même changement que le code.
 - `docs/plans/` : un plan d'implémentation par palier, en français, découpé en « ### Task N: ».
-- `docs/maquettes/` : les maquettes HTML validées par l'utilisateur, qui font référence pour l'aspect. Ouvrir dans un navigateur.
+- `docs/maquettes/` : les maquettes HTML validées par l'utilisateur, qui font référence pour l'aspect. Ouvrir dans un navigateur. Exception : `docs/maquettes/refonte-interface/` contient les **sources** d'une toile publiée comme artefact Claude (voir son README) ; elles ne s'ouvrent pas seules.
 - Commits : en français, préfixés (`feat:`, `fix:`, `docs:`, `chore:`). Ajouter les fichiers un par un (pas de `git add -A`).
 - **Une branche par palier**, chacune partant de la précédente (voir « État actuel »).
 
@@ -82,6 +82,8 @@ L'utilisateur est développeur ; il construit le jeu avec une IA, sans compéten
 
 1. **On avance par petits paliers**, chacun testable de lui-même. On ne passe au suivant que lorsque le précédent tient.
 2. **Conception d'abord** : on discute le palier, on montre des **maquettes HTML** dans le navigateur, l'utilisateur choisit visuellement. Les choix tranchés sont écrits dans la spec : **ne pas les redemander**.
+   - Depuis la refonte de l'interface, les maquettes sont publiées comme **artefact Claude** (une toile), pour que l'utilisateur les voie et les commente depuis un autre ordinateur avec son compte Claude. Il y laisse parfois des **commentaires** : les lire avant de continuer.
+   - Pour toute maquette d'interface, utiliser le skill **impeccable** afin de garder la direction artistique fixée (demande de l'utilisateur).
 3. Puis la **spec** (fonctionnel) et l'**ADR** (technique), puis le **plan**, que l'utilisateur relit.
 4. **Implémentation en TDD** : un test qui échoue, le code, la suite verte, un commit par tâche. Les écarts au plan sont notés comme décisions et rapportés à la fin.
 5. Captures d'écran pour vérifier l'aspect ; le palier passe « **En vérification** » dans la feuille de route et l'index des specs. L'utilisateur le teste et le valide.
@@ -105,9 +107,10 @@ Les branches sont **empilées** : chacune part de la précédente et contient to
 | `palier-3-decor` | 3 · décor | En vérification |
 | `palier-races` | races · apparence | En vérification |
 | `palier-aventuriers` | aventuriers (phase B) | En vérification |
-| **`palier-debug`** | **outils de debug** (mode dev : bouton « Debug », connecter des aventuriers au hasard), tiré de `palier-aventuriers` | En vérification |
+| `palier-debug` | outils de debug (mode dev : bouton « Debug », connecter des aventuriers au hasard) | En vérification |
+| **`palier-interface`** | **interface · charte et refonte** : pour l'instant la spec et les maquettes seulement, **à partir duquel continuer** | En conception |
 
-`palier-interface` (la spec de la refonte, poussée sur `origin`) part encore de `palier-aventuriers` : il faudra la **rebaser sur `palier-debug`** (avec l'accord de l'utilisateur pour pousser), ajouter le bouton **Debug** au dock des menus dans sa spec (après les menus grisés, en mode dev seulement), et donner à l'ADR de la refonte le numéro **0019** (0018 est pris par les outils de debug).
+Toutes ces branches sont poussées sur `origin` (GitHub `Luderic67/projet-sandbox`). Une correction d'un palier se fait sur sa branche, puis les branches au-dessus sont rebasées dessus (avec l'accord de l'utilisateur pour pousser). L'ADR de la refonte de l'interface prend le numéro **0019** (0018 est pris par les outils de debug).
 
 ADR à faire évoluer :
 - **ADR-0014, 0016, 0017, 0018** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug).
@@ -120,10 +123,13 @@ ADR à faire évoluer :
   - sous environ 1 350 px de large, le tableau du registre des joueurs déborde sous la colonne de la fiche ;
   - un aventurier suivi peut disparaître entièrement derrière la couronne d'un arbre (une silhouette visible à travers le décor aiderait) ;
   - Échap ferme la fiche mais pas le registre.
-- **Deux petits paliers d'interface restent à spécifier** (la spec des aventuriers les cite, aucun document n'existe encore) :
-  - la **charte de l'interface** : panneaux translucides sombres, cartes blanc cassé, icônes au trait, pastilles de statut, appliqués à tout l'éditeur ;
-  - le **fondu de brume** en bordure de carte : les blocs verrouillés se fondent au noir avec une brume froide, au lieu de la grille (maquette `docs/maquettes/bordure-brume.html`).
-- Puis la **refonte de l'interface** avec le **dock d'outils en bas de l'écran** (maquette `docs/maquettes/aventuriers-registre.html`), et la suite de la feuille de route (palier 2 · eau et chemins, etc.).
+- **Palier Interface · charte et refonte** (branche `palier-interface`) :
+  - **Fait** : maquettes validées par l'utilisateur le 2026-12-06 ([toile](https://claude.ai/artifact/VVkRAkhC4n3gNL4aa9CPqM), sources dans `docs/maquettes/refonte-interface/`) et **spec** [`docs/specs/interface/README.md`](docs/specs/interface/README.md).
+  - **Décisions de l'utilisateur** (ne pas les redemander) : disposition **B** (rail d'outils vertical à gauche, réglages de l'outil à côté, calques dans un panneau à droite, dock des menus Carte/Races/Joueurs en bas au centre) ; **pas de fiche d'aventurier dans la vue Carte** ; dans l'éditeur des races, « Race surprise » devient **« Aléatoire »** ; messages succès/erreur en **pile sous l'horloge** avec une **cloche** à droite de l'horloge (même hauteur, même verre, nombre de non-vus à côté de la cloche).
+  - **À faire, dans l'ordre** : faire **relire la spec** à l'utilisateur, en particulier sa section « Choix faits sans maquette (à relire) » ; puis l'**ADR** (prochain numéro : 0019) ; puis le **plan** dans `docs/plans/` ; l'utilisateur relit ; puis l'implémentation en TDD, en exécution native (pas de sous-agents pour implémenter).
+  - Le code concerné : [`src/view/ui/editor_ui.gd`](src/view/ui/editor_ui.gd) (barre du haut, panneau d'outils, dialogues, fenêtre « Information » à remplacer par les messages), `layers_panel.gd`, `decor_panel.gd`, `mannequin_panel.gd`, `race_editor.gd`, et la charte déjà codée dans [`src/view/ui/sim/sim_theme.gd`](src/view/ui/sim/sim_theme.gd) (couleurs, verre, police) avec ses icônes au trait (`line_icons.gd`, `sim_icon.gd`).
+- **Fondu de brume** en bordure de carte : petit palier à spécifier (les blocs verrouillés se fondent au noir avec une brume froide, au lieu de la grille ; maquette `docs/maquettes/bordure-brume.html`).
+- Puis la suite de la feuille de route (palier 2 · eau et chemins, etc.) et, un jour, les **versions des cartes** (idée de l'utilisateur : faire des versions d'une carte, les revoir, les publier).
 
 ## Fichiers locaux non versionnés
 
