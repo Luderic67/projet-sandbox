@@ -26,6 +26,10 @@ var rayon: float
 var ombre: Vector2
 ## Number of shapes.
 var formes: int
+## Obstacle radius (units) for the adventurers at size 1 (ADR-0017 §3); 0: walked through.
+var pied := 0.0
+## Plural name, lower case, for the adventurers' sentences (« chênes »).
+var pluriel := ""
 
 
 func _init(p_id: String, p_name: String, p_famille: String, p_dessin: String, p_couleur: Color, p_etendue: float,

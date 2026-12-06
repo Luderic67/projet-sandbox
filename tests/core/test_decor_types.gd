@@ -68,3 +68,24 @@ func test_famille_et_couleur_invalides_refusees():
 	assert_eq(_load([_entry({"famille": "objets"})])[1].size(), 1)
 	assert_eq(_load([_entry({"couleur": "vert"})])[1].size(), 1)
 	assert_eq(_load([_entry({"id": "a"}), _entry({"id": "a"})])[1].size(), 1)
+
+
+func test_pied_et_pluriel_du_catalogue():
+	var r := DecorTypeRegistry.new()
+	assert_eq(r.load_from_file(DecorTypeRegistry.DEFAULT_PATH).size(), 0)
+	assert_eq(r.get_def("chene").pied, 8.0)
+	assert_eq(r.get_def("chene").pluriel, "chênes")
+	assert_eq(r.get_def("fougeres").pied, 0.0)
+	assert_eq(r.get_def("rocher_moussu").pied, 17.0)
+	assert_eq(r.get_def("saule").pluriel, "saules pleureurs")
+
+
+func test_pied_absent_vaut_zero_et_pluriel_par_defaut():
+	var res := _load([_entry({"id": "a", "name": "Grand Pin"})])
+	assert_eq(res[1].size(), 0)
+	assert_eq(res[0].get_def("a").pied, 0.0)
+	assert_eq(res[0].get_def("a").pluriel, "grand pin")
+
+
+func test_pied_negatif_refuse():
+	assert_eq(_load([_entry({"pied": -1})])[1].size(), 1)

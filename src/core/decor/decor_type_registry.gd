@@ -40,9 +40,12 @@ func load_from_string(json_text: String) -> PackedStringArray:
 		if not entry["dessin"] in DecorTypeDef.DESSINS:
 			found_warnings.append("Type de décor « %s » : dessin inconnu « %s », ignoré." % [id, str(entry["dessin"])])
 			continue
-		parsed.append(DecorTypeDef.new(id, str(entry["name"]), entry["famille"], entry["dessin"],
+		var def := DecorTypeDef.new(id, str(entry["name"]), entry["famille"], entry["dessin"],
 			Color.html(entry["couleur"]), float(entry["etendue"]), float(entry["rayon"]),
-			Vector2(float(entry["ombre"][0]), float(entry["ombre"][1])), int(entry["formes"])))
+			Vector2(float(entry["ombre"][0]), float(entry["ombre"][1])), int(entry["formes"]))
+		def.pied = float(entry.get("pied", 0.0))
+		def.pluriel = str(entry.get("pluriel", def.name.to_lower()))
+		parsed.append(def)
 	if errors.is_empty():
 		_set_defs(parsed)
 		warnings = found_warnings
@@ -98,6 +101,10 @@ static func _validate(entry, ids: Dictionary) -> String:
 	var o = entry["ombre"]
 	if typeof(o) != TYPE_ARRAY or o.size() != 2 or not _is_number(o[0]) or not _is_number(o[1]):
 		return "Type de décor « %s » : « ombre » invalide." % id
+	if entry.has("pied") and (not _is_number(entry["pied"]) or float(entry["pied"]) < 0.0):
+		return "Type de décor « %s » : « pied » invalide." % id
+	if entry.has("pluriel") and typeof(entry["pluriel"]) != TYPE_STRING:
+		return "Type de décor « %s » : « pluriel » invalide." % id
 	if not _is_number(entry["formes"]) or int(entry["formes"]) < DecorTypeDef.MIN_FORMES:
 		return "Type de décor « %s » : au moins %d formes." % [id, DecorTypeDef.MIN_FORMES]
 	return ""
