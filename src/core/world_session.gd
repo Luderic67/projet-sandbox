@@ -46,6 +46,8 @@ var decor_generator: DecorGenerator
 var active_layer_id := -1
 ## Ids of the selected decor elements, always on the active layer (ADR-0015 §2). Read only.
 var selection := PackedInt32Array()
+## Runs the adventurers of the world (ADR-0017); recreated with the world.
+var simulation: Simulation
 
 var _worlds_root: String
 var _brush: GroundBrush
@@ -941,10 +943,22 @@ func _set_world(w: WorldData, active_id: int) -> void:
 	decor_generator = DecorGenerator.new(world.world_seed, generation_rules, decor_registry)
 	history.clear()
 	world.layers_changed.connect(_on_layers_changed)
+	simulation = Simulation.new()
+	simulation.setup(world, decor_registry, race_parts)
+	simulation.progressed.connect(_set_dirty.bind(true))
 	active_layer_id = -2 # forces the signal
 	_active_index_hint = 0
 	set_active_layer(active_id)
 	world_replaced.emit(world)
+
+
+## Advances the adventurers by real_delta seconds (one game minute each).
+func step_simulation(real_delta: float) -> void:
+	simulation.step(real_delta)
+
+
+func toggle_pause() -> void:
+	world.sim.clock.paused = not world.sim.clock.paused
 
 
 func _push(cmd: EditCommand) -> void:

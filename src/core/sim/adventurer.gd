@@ -59,8 +59,9 @@ var session_start := 0.0
 var session_end := 0.0
 var session_mood_gain := 0.0
 var session_renounced := false
-var dir := 1
+var dir := 0 # CharacterModel.Dir
 var moving := false
+var run := false
 
 
 func main_wish() -> String:

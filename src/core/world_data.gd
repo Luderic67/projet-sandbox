@@ -27,6 +27,8 @@ var layers: Array[LayerData] = []
 var folders: Array[LayerFolder] = []
 ## The peoples of the world, in list order (ADR-0016).
 var races: Array[RaceDef] = []
+## The adventurers and the game clock (ADR-0017).
+var sim := SimState.new()
 
 var _unlocked: Dictionary = {} # Vector2i -> true
 var _next_layer_id := 1
