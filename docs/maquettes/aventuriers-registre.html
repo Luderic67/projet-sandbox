@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Registre des joueurs</title>
+<style>
+  :root{
+    --night:#0b0f14;
+    --glass:rgba(16,21,28,.80); --glass-line:rgba(226,234,242,.10);
+    --paper:#fbfaf6; --ink:#24262b; --ink-2:#5d6169;
+    --frost:#e9eef3; --frost-2:#a9b4bf; --frost-3:#7d8893;
+    --social:#7b98ae; --metier:#8aa676; --quete:#cfa24a; --combat:#c4775a; --explo:#6fa3a0; --gold:#d9b25c;
+    --ok:#8cc49a; --warn:#d88a6f; --back:#8fb3d9;
+    --ease:cubic-bezier(.16,1,.3,1);
+    font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:var(--night);color:var(--frost);overflow:hidden}
+  ::selection{background:rgba(207,162,74,.35);color:#fff}
+  :focus-visible{outline:2px solid var(--frost);outline-offset:3px;border-radius:8px}
+  button,input,select{font:inherit;color:inherit;background:none;border:0}
+  button{cursor:pointer}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* Monde (atténué derrière le registre) */
+  .world{position:fixed;inset:0;overflow:hidden}
+  .land{position:absolute;inset:-4%;background:radial-gradient(ellipse 22% 18% at 30% 38%,rgba(178,170,104,.42),transparent 70%),radial-gradient(ellipse 30% 24% at 52% 66%,rgba(52,64,36,.55),transparent 70%),linear-gradient(160deg,#748149,#5c6a3d 50%,#4b5732);
+    -webkit-mask-image:radial-gradient(ellipse 30% 36% at 36% 50%,#000 58%,transparent 100%),radial-gradient(ellipse 20% 24% at 54% 32%,#000 46%,transparent 100%),radial-gradient(ellipse 22% 20% at 48% 72%,#000 42%,transparent 100%);
+            mask-image:radial-gradient(ellipse 30% 36% at 36% 50%,#000 58%,transparent 100%),radial-gradient(ellipse 20% 24% at 54% 32%,#000 46%,transparent 100%),radial-gradient(ellipse 22% 20% at 48% 72%,#000 42%,transparent 100%)}
+  .mist{position:absolute;border-radius:50%;filter:blur(38px);background:rgba(150,172,194,.20);animation:drift 22s ease-in-out infinite}
+  @keyframes drift{50%{transform:translate(40px,-12px) scale(1.1)}}
+  .tree{position:absolute;border-radius:50%;background:radial-gradient(circle at 36% 30%,#6a8749,#3a4f2d 62%,#2b3a22);box-shadow:5px 9px 10px rgba(8,10,6,.35)}
+  .dim-world{position:fixed;inset:0;background:rgba(6,9,12,.35);pointer-events:none}
+
+  /* Barre du haut */
+  .hud{position:fixed;left:20px;top:20px;z-index:5;display:flex;align-items:stretch;border-radius:16px;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--glass-line);box-shadow:0 8px 24px rgba(0,0,0,.25);overflow:hidden}
+  .hud > div,.hud > button{padding:9px 16px 10px;text-align:left}
+  .hud > * + *{border-left:1px solid var(--glass-line)}
+  .hud small{display:block;font-size:11px;color:var(--frost-3)}
+  .hud b{font-size:17px;font-weight:650}
+  .hud .up{color:var(--ok);font-size:12px;margin-left:4px}.hud .down{color:var(--warn);font-size:12px;margin-left:4px}
+  .hud .txt{font-size:14px}
+  /* Dock des outils (bas, centré) */
+  .dock{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:4px;padding:6px;border-radius:20px;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--glass-line);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .dock .sep{width:1px;height:30px;background:var(--glass-line);margin:0 4px}
+  .tool{position:relative;width:58px;padding:7px 0 6px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--frost-2);transition:background .2s var(--ease),color .2s var(--ease)}
+  .tool svg{width:20px;height:20px}
+  .tool span{font-size:10.5px;font-weight:600}
+  .tool:hover:not([disabled]){background:rgba(233,238,243,.08);color:#fff}
+  .tool.on{background:var(--frost);color:var(--night)}
+  .tool[disabled]{opacity:.32;cursor:not-allowed}
+  .tool kbd{position:absolute;top:4px;right:6px;font:600 9px/1 inherit;color:var(--frost-3)}
+  .tool.on kbd{color:var(--ink-2)}
+  .clock{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:9px 15px;border-radius:999px;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--glass-line);font-size:13px;font-weight:650}
+  .clock svg{width:16px;height:16px}
+
+  /* Registre */
+  .reg{position:fixed;left:20px;top:86px;bottom:100px;width:calc(100% - 460px);max-width:980px;z-index:6;display:flex;flex-direction:column;border-radius:20px;background:var(--glass);backdrop-filter:blur(18px) saturate(1.15);border:1px solid var(--glass-line);box-shadow:0 18px 50px rgba(0,0,0,.45);overflow:hidden;animation:regIn .6s var(--ease) both}
+  @keyframes regIn{from{opacity:0;transform:translateY(10px);filter:blur(6px)}}
+  .rhead{display:flex;align-items:flex-end;gap:18px;padding:18px 20px 14px}
+  .rhead h1{font-size:22px;font-weight:650;color:#fff;letter-spacing:-.01em}
+  .rhead p{font-size:12.5px;color:var(--frost-2);margin-top:3px}
+  .flow{margin-left:auto;display:flex;gap:16px;font-size:12px;color:var(--frost-2)}
+  .flow div{display:flex;flex-direction:column;align-items:flex-end}
+  .flow b{font-size:16px;font-weight:650}
+  .flow .in{color:var(--ok)}.flow .out{color:var(--warn)}.flow .ret{color:var(--back)}
+  .x{width:32px;height:32px;border-radius:50%;border:1.5px solid rgba(233,238,243,.55);display:grid;place-items:center;align-self:flex-start;margin-left:8px}
+  .x svg{width:15px;height:15px}.x:hover{background:rgba(233,238,243,.12);border-color:#fff}
+
+  .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 20px 12px}
+  .search{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;background:rgba(233,238,243,.07);border:1px solid var(--glass-line);width:210px}
+  .search svg{width:15px;height:15px;color:var(--frost-3)}
+  .search input{outline:none;width:100%;font-size:13px}
+  .search input::placeholder{color:var(--frost-3)}
+  .seg{display:flex;padding:3px;border-radius:11px;background:rgba(233,238,243,.06);border:1px solid var(--glass-line)}
+  .seg button{font-size:12px;padding:5px 10px;border-radius:8px;color:var(--frost-2);display:flex;gap:6px;align-items:center;transition:background .2s var(--ease),color .2s var(--ease)}
+  .seg button i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+  .seg button span{color:var(--frost-3);font-size:11px}
+  .seg button:hover{color:#fff}
+  .seg button.on{background:var(--frost);color:var(--night);font-weight:600}
+  .seg button.on span{color:var(--ink-2)}
+  .sel{height:34px;padding:0 10px;border-radius:10px;background:rgba(233,238,243,.07);border:1px solid var(--glass-line);font-size:12.5px;color:var(--frost)}
+  .sel option{background:#141a21}
+
+  .sortbtn{height:34px;padding:0 12px;border-radius:10px;background:rgba(233,238,243,.07);border:1px solid var(--glass-line);display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--frost);transition:background .2s var(--ease)}
+  .sortbtn > svg{width:15px;height:15px;color:var(--frost-2)}
+  .sortbtn .chev{width:12px;height:12px;transition:transform .3s var(--ease)}
+  .sortbtn:hover{background:rgba(233,238,243,.12)}
+  .sortbtn.open{background:var(--frost);color:var(--night);border-color:var(--frost)}
+  .sortbtn.open > svg{color:var(--night)}
+  .sortbtn.open .chev{transform:rotate(180deg)}
+  .sortbtn .badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--quete);color:var(--night);font-size:11px;font-weight:700;display:none;place-items:center}
+  .sortbtn .badge.show{display:grid}
+
+  .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease);border-top:1px solid transparent}
+  .more.open{grid-template-rows:1fr;border-top-color:var(--glass-line)}
+  .more > div{overflow:hidden}
+  .grid{display:grid;grid-template-columns:104px 1fr;gap:10px 12px;align-items:center;padding:14px 20px 12px;background:rgba(233,238,243,.025)}
+  .grid > b{font-size:11.5px;font-weight:600;color:var(--frost-3)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .grid .rk{padding:4px 9px;font-size:11.5px;gap:5px}
+  .chips .sep{width:1px;height:20px;background:var(--glass-line);margin:0 4px}
+  .mfoot{display:flex;justify-content:space-between;align-items:center;padding:0 20px 12px;background:rgba(233,238,243,.025)}
+  .link{font-size:11.5px;color:var(--frost-2);text-decoration:underline;text-underline-offset:3px}
+  .link:hover{color:#fff}
+  .tablewrap{border-top:1px solid var(--glass-line)}
+  .rk{padding:5px 10px;border-radius:999px;border:1px solid var(--glass-line);font-size:12px;color:var(--frost-2);display:inline-flex;gap:6px;align-items:center}
+  .rk svg{width:13px;height:13px}
+  .rk:hover:not([disabled]){color:#fff;border-color:rgba(233,238,243,.3)}
+  .rk.on{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:600}
+  .rk[disabled]{opacity:.35;cursor:not-allowed}
+  .demo{font-size:11.5px;color:var(--frost-2);text-decoration:underline;text-underline-offset:3px}
+
+  .tablewrap{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(233,238,243,.25) transparent}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead th{position:sticky;top:0;z-index:1;background:#151b22;text-align:left;font-size:11px;font-weight:600;color:var(--frost-3);padding:9px 12px;white-space:nowrap;border-bottom:1px solid var(--glass-line)}
+  thead th.r,td.r{text-align:right}
+  thead th.sorted{color:#fff}
+  thead th.fut{opacity:.45}
+  thead th button{display:inline-flex;gap:4px;align-items:center;font-size:11px;font-weight:600}
+  thead th svg{width:10px;height:10px}
+  tbody tr{cursor:pointer;transition:background .15s var(--ease)}
+  tbody tr:hover{background:rgba(233,238,243,.05)}
+  tbody tr.cur{background:rgba(233,238,243,.09);box-shadow:inset 2px 0 0 #fff}
+  td{padding:8px 12px;border-bottom:1px solid rgba(226,234,242,.06);white-space:nowrap;vertical-align:middle}
+  td.pos{width:44px;color:var(--frost-3);font-variant-numeric:tabular-nums;text-align:right;padding-right:4px}
+  td.pos.p1{color:var(--gold);font-weight:700}td.pos.p2{color:#c9d2db;font-weight:700}td.pos.p3{color:#c79a72;font-weight:700}
+  .who{display:flex;align-items:center;gap:10px}
+  .face{width:32px;height:32px;border-radius:10px;background:radial-gradient(circle at 50% 30%,#3a4450,#1d242c);display:grid;place-items:center;flex:none;overflow:hidden}
+  .face i{display:block;width:20px;height:18px;border-radius:50%;border:1.5px solid #1d1a14;margin-top:6px;position:relative}
+  .face i::before,.face i::after{content:"";position:absolute;top:7px;width:2.5px;height:2.5px;border-radius:50%;background:#1d1a14}
+  .face i::before{left:5px}.face i::after{right:5px}
+  .who b{display:block;color:#fff;font-weight:600}
+  .who small{display:block;font-size:11.5px;color:var(--frost-3)}
+  .st{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:6px}
+  .st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .st.on{background:rgba(140,196,154,.14);color:var(--ok)}
+  .st.off{background:rgba(233,238,243,.07);color:var(--frost-2)}
+  .st.left{background:rgba(216,138,111,.13);color:var(--warn)}
+  .st.back{background:rgba(143,179,217,.14);color:var(--back)}
+  .want{display:flex;align-items:center;gap:7px;color:var(--frost-2);font-size:12.5px}
+  .want i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+  .mood{display:flex;align-items:center;gap:8px}
+  .mood span{width:54px;height:5px;border-radius:3px;background:rgba(233,238,243,.1);overflow:hidden}
+  .mood span i{display:block;height:100%;border-radius:3px}
+  .mood b{font-weight:500;font-size:12.5px;color:var(--frost-2);width:34px}
+  .lv{color:#fff;font-weight:600}
+  .gold{color:var(--gold);font-weight:600}
+  .muted{color:var(--frost-3)}
+  .why{font-size:11.5px;color:var(--warn)}
+
+  .foot{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;border-top:1px solid var(--glass-line);font-size:12px;color:var(--frost-3)}
+
+  /* Fiche ouverte à droite (version courte) */
+  .col{position:fixed;right:20px;top:86px;width:400px;z-index:6;border-radius:20px;background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--glass-line);box-shadow:0 18px 50px rgba(0,0,0,.45);overflow:hidden}
+  .chead{display:flex;gap:13px;align-items:center;padding:18px 16px 14px 18px}
+  .por{width:54px;height:54px;border-radius:16px;background:radial-gradient(circle at 50% 30%,#3a4450,#1d242c);display:grid;place-items:center;flex:none;border:1px solid var(--glass-line)}
+  .por i{display:block;width:30px;height:27px;border-radius:50%;border:1.5px solid #1d1a14;margin-top:12px}
+  .chead h2{font-size:21px;font-weight:650;color:#fff}
+  .chead p{font-size:12.5px;color:var(--frost-2);margin-top:4px}
+  .ib{width:32px;height:32px;border-radius:50%;border:1.5px solid rgba(233,238,243,.55);display:grid;place-items:center;align-self:flex-start}
+  .ib svg{width:15px;height:15px}
+  .ib.on{background:#fff;border-color:#fff;color:var(--night)}
+  .ib[disabled]{opacity:.35}
+  .card{margin:0 14px 14px;padding:13px 14px;border-radius:14px;background:var(--paper);color:var(--ink);display:flex;gap:12px;align-items:center;box-shadow:0 10px 26px rgba(0,0,0,.38)}
+  .card .tile{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none}
+  .card .tile svg{width:20px;height:20px;color:#fff}
+  .card strong{display:block;font-size:14px;font-weight:650}
+  .card small{display:block;margin-top:2px;font-size:12px;color:var(--ink-2)}
+  .hint{padding:0 18px 16px;font-size:12px;color:var(--frost-3)}
+
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M15.5 12.4A6.3 6.3 0 0 1 7.6 4.5a6.3 6.3 0 1 0 7.9 7.9z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 5.5h9M7 10h9M7 14.5h9M3.8 5.5h.01M3.8 10h.01M3.8 14.5h.01"/></symbol>
+  <symbol id="i-close" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></symbol>
+  <symbol id="i-search" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="3"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 3l2.1 4.4 4.8.6-3.5 3.3.9 4.8L10 13.8l-4.3 2.3.9-4.8L3.1 8l4.8-.6z"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6"/><path d="M10 7v6" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.6 1.6"/></symbol>
+  <symbol id="i-mood" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="7.2"/><path d="M7 12.2c1.6 1.4 4.4 1.4 6 0"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 5h13v11.5h-13zM3.5 8.5h13M7 3v3.5M13 3v3.5"/></symbol>
+  <symbol id="i-meet" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="10" r="4"/><circle cx="13" cy="10" r="4"/></symbol>
+  <symbol id="i-sword" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4.5 15.5 14 6M11 4h5v5M5.5 11.5l3 3"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17V9"/><path d="M10 11.5C10 8 7.6 6 4 6c0 3.6 2.4 5.5 6 5.5z"/><path d="M10 9.2C10 6 12 4 15.8 4c0 3.4-2.2 5.2-5.8 5.2z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 17s5-4.6 5-8.6A5 5 0 0 0 5 8.4C5 12.4 10 17 10 17z"/><circle cx="10" cy="8.4" r="1.8"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V4M5 4.5h9l-2 3 2 3H5"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4.5v12H9M8.5 10h8M13.5 7l3 3-3 3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 6h7M15 6h1M4 14h1M9 14h7"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M5.5 11.5 10 16l4.5-4.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M5.5 8.5 10 4l4.5 4.5"/></symbol>
+  <symbol id="i-people" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7.5" cy="7" r="2.6"/><path d="M2.8 16c.6-2.8 2.4-4.2 4.7-4.2s4.1 1.4 4.7 4.2"/><circle cx="13.6" cy="7.6" r="2.1"/><path d="M13.4 11.9c2 .1 3.3 1.4 3.8 3.6"/></symbol>
+  <symbol id="i-map" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 5.5 7.5 3.5l5 2 4.5-2v11l-4.5 2-5-2L3 16.5z"/><path d="M7.5 3.5v11M12.5 5.5v11"/></symbol>
+  <symbol id="i-race" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><ellipse cx="10" cy="9" rx="6" ry="5.4"/><circle cx="7.8" cy="9" r=".6" fill="currentColor"/><circle cx="12.2" cy="9" r=".6" fill="currentColor"/><path d="M6.5 16.5h7"/></symbol>
+  <symbol id="i-shop" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 8h12l-1 8.5H5zM7 8V6a3 3 0 0 1 6 0v2"/></symbol>
+</defs></svg>
+
+<div class="world" aria-hidden="true">
+  <div class="land"></div>
+  <div class="tree" style="left:21%;top:28%;width:58px;height:58px"></div>
+  <div class="tree" style="left:50%;top:25%;width:50px;height:50px"></div>
+  <div class="tree" style="left:46%;top:66%;width:62px;height:62px"></div>
+  <div class="mist" style="left:52%;top:4%;width:340px;height:150px"></div>
+  <div class="mist" style="left:2%;top:82%;width:460px;height:160px;animation-duration:18s"></div>
+</div>
+<div class="dim-world"></div>
+
+<div class="hud">
+  <div><small>En ligne</small><b class="num">312</b><span class="up num">+24</span></div>
+  <div><small>Humeur</small><b class="num">62 %</b><span class="down num">−3</span></div>
+  <div><small>On se plaint</small><b class="txt">rien à récolter</b></div>
+</div>
+<div class="clock"><svg><use href="#i-sun"/></svg><span class="num">Jour 3 · 21:40</span></div>
+
+<section class="reg" aria-label="Registre des joueurs">
+  <div class="rhead">
+    <div><h1>Joueurs</h1><p><span class="num" id="total">1 248</span> inscrits depuis l'ouverture</p></div>
+    <div class="flow">
+      <div><span>Arrivés aujourd'hui</span><b class="in num">+18</b></div>
+      <div><span>Partis</span><b class="out num">−7</b></div>
+      <div><span>Revenus</span><b class="ret num">+2</b></div>
+    </div>
+    <button class="x" title="Fermer"><svg><use href="#i-close"/></svg></button>
+  </div>
+
+  <div class="tools">
+    <label class="search"><svg><use href="#i-search"/></svg><input id="q" placeholder="Chercher un joueur"></label>
+    <div class="seg" id="status">
+      <button class="on" data-s="all">Tous <span class="num">1 248</span></button>
+      <button data-s="on" style="--c:var(--ok)"><i></i>En ligne <span class="num">312</span></button>
+      <button data-s="off" style="--c:var(--frost-2)"><i></i>Hors ligne <span class="num">771</span></button>
+      <button data-s="left" style="--c:var(--warn)"><i></i>Partis <span class="num">151</span></button>
+      <button data-s="back" style="--c:var(--back)"><i></i>Revenus <span class="num">14</span></button>
+    </div>
+    <button class="sortbtn" id="sortbtn" aria-expanded="false" aria-controls="more"><svg><use href="#i-sliders"/></svg><span>Trier : <b id="sortlbl">Temps de jeu</b></span><svg class="dir" id="sortdir" style="width:13px;height:13px"><use href="#i-down"/></svg><span class="badge num" id="badge">0</span><svg class="chev"><use href="#i-chev"/></svg></button>
+  </div>
+
+  <div class="more" id="more"><div>
+    <div class="grid">
+      <b>Trier par</b>
+      <div class="chips" id="keys">
+        <button class="rk on" data-k="time"><svg><use href="#i-clock"/></svg>Temps de jeu</button>
+        <button class="rk" data-k="mood"><svg><use href="#i-mood"/></svg>Humeur</button>
+        <button class="rk" data-k="since"><svg><use href="#i-cal"/></svg>Ancienneté</button>
+        <button class="rk" data-k="friends"><svg><use href="#i-meet"/></svg>Amis</button>
+        <button class="rk fut" data-k="lv" disabled title="Arrive avec la progression"><svg><use href="#i-star"/></svg>Niveau</button>
+        <button class="rk fut" data-k="gold" disabled title="Arrive avec l'économie"><svg><use href="#i-coin"/></svg>Argent</button>
+        <button class="rk fut" data-k="kills" disabled title="Arrive avec les monstres"><svg><use href="#i-sword"/></svg>Monstres tués</button>
+        <button class="rk fut" data-k="craft" disabled title="Arrive avec les métiers"><svg><use href="#i-sprout"/></svg>Récoltes</button>
+        <button class="rk fut" data-k="quests" disabled title="Arrive avec les quêtes"><svg><use href="#i-flag"/></svg>Quêtes finies</button>
+      </div>
+      <b>Ordre</b>
+      <div class="chips" id="order">
+        <button class="rk on" data-o="-1"><svg><use href="#i-down"/></svg>Du plus grand</button>
+        <button class="rk" data-o="1"><svg><use href="#i-up"/></svg>Du plus petit</button>
+      </div>
+      <b>Race</b>
+      <div class="chips" data-f="r">
+        <button class="rk on" data-v="">Toutes</button><button class="rk" data-v="Humain">Humain</button><button class="rk" data-v="Orc">Orc</button><button class="rk" data-v="Elfe">Elfe</button><button class="rk" data-v="Nain">Nain</button>
+      </div>
+      <b>Envie principale</b>
+      <div class="chips" data-f="w">
+        <button class="rk on" data-v="">Toutes</button>
+        <button class="rk" data-v="metier"><svg style="color:var(--metier)"><use href="#i-sprout"/></svg>Métiers</button>
+        <button class="rk" data-v="explo"><svg style="color:var(--explo)"><use href="#i-pin"/></svg>Exploration</button>
+        <button class="rk" data-v="quete"><svg style="color:var(--quete)"><use href="#i-flag"/></svg>Quêtes</button>
+        <button class="rk" data-v="social"><svg style="color:var(--social)"><use href="#i-meet"/></svg>Social</button>
+        <button class="rk" data-v="combat"><svg style="color:var(--combat)"><use href="#i-sword"/></svg>Combat</button>
+      </div>
+      <b>Humeur</b>
+      <div class="chips" data-f="m">
+        <button class="rk on" data-v="">Toutes</button><button class="rk" data-v="good">Contents</button><button class="rk" data-v="mid">Mitigés</button><button class="rk" data-v="bad">Mécontents</button>
+      </div>
+    </div>
+    <div class="mfoot"><button class="link" id="reset">Tout réinitialiser</button><button class="link" id="demo">Voir un exemple des tris à venir</button></div>
+  </div></div>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr>
+        <th class="r">#</th>
+        <th>Joueur</th>
+        <th>Statut</th>
+        <th>Envie principale</th>
+        <th>Humeur</th>
+        <th class="r" data-c="time">Temps de jeu</th>
+        <th class="r fut" data-c="lv">Niveau</th>
+        <th class="r fut" data-c="gold">Argent</th>
+        <th>Vu</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="foot"><span id="count"></span><span>Un clic ouvre la fiche</span></div>
+</section>
+
+<aside class="col" id="col">
+  <div class="chead">
+    <div class="por"><i id="cf" style="background:#c9a27c"></i></div>
+    <div style="flex:1"><h2 id="cn">Aldric</h2><p id="cs">Humain · en ligne depuis 42 min</p></div>
+    <button class="ib on" id="cloc" title="Localiser et suivre"><svg><use href="#i-camera"/></svg></button>
+    <button class="ib" title="Fermer"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="card" id="cc"></div>
+  <p class="hint">La fiche complète (aperçu, journal, relations) s'ouvre ici, comme sur la carte.</p>
+</aside>
+
+<nav class="dock" aria-label="Outils">
+  <button class="tool" title="Éditeur de la carte (C)"><kbd>C</kbd><svg><use href="#i-map"/></svg><span>Carte</span></button>
+  <button class="tool" title="Éditeur des races (R)"><kbd>R</kbd><svg><use href="#i-race"/></svg><span>Races</span></button>
+  <button class="tool on" title="Registre des joueurs (J)" aria-pressed="true"><kbd>J</kbd><svg><use href="#i-people"/></svg><span>Joueurs</span></button>
+  <i class="sep"></i>
+  <button class="tool" disabled title="Arrive avec l'économie"><svg><use href="#i-shop"/></svg><span>Économie</span></button>
+  <button class="tool" disabled title="Arrive avec les quêtes"><svg><use href="#i-flag"/></svg><span>Quêtes</span></button>
+</nav>
+
+<script>
+  const W = {metier:["Métiers","var(--metier)","#i-sprout"],explo:["Exploration","var(--explo)","#i-pin"],quete:["Quêtes","var(--quete)","#i-flag"],social:["Social","var(--social)","#i-meet"],combat:["Combat","var(--combat)","#i-sword"]};
+  const S = {on:["En ligne","on"],off:["Hors ligne","off"],left:["Parti","left"],back:["Revenu","back"]};
+  // time: heures de jeu ; since: jours depuis l'inscription ; seen: minutes depuis la dernière présence
+  const P = [
+    {n:"Aldric",r:"Humain",c:"#c9a27c",s:"on",w:"metier",m:48,time:31,since:12,friends:1,seen:0,lv:7,gold:212,kills:14,craft:3,txt:"en ligne depuis 42 min",want:"Cherche un coin à récolter"},
+    {n:"Brakka",r:"Orc",c:"#8fa36b",s:"on",w:"combat",m:71,time:58,since:20,friends:4,seen:0,lv:12,gold:540,kills:96,craft:0,txt:"en ligne depuis 1 h 12",want:"Cherche un groupe pour chasser"},
+    {n:"Liora",r:"Elfe",c:"#9a7b5e",s:"on",w:"explo",m:66,time:22,since:5,friends:0,seen:0,lv:5,gold:88,kills:6,craft:12,txt:"en ligne depuis 8 min",want:"Explore la carte"},
+    {n:"Tomas",r:"Humain",c:"#e3c39f",s:"off",w:"quete",m:60,time:40,since:18,friends:2,seen:1320,lv:9,gold:310,kills:31,craft:8,txt:"hors ligne depuis hier",want:"Revient en général vers 20 h"},
+    {n:"Gundra",r:"Nain",c:"#d1a58a",s:"left",w:"metier",m:12,time:9,since:9,friends:0,seen:4320,lv:3,gold:40,kills:2,craft:1,txt:"a quitté le jeu il y a 3 jours",want:"A quitté le jeu : rien à récolter",why:"rien à récolter"},
+    {n:"Selwyn",r:"Elfe",c:"#e8d2b0",s:"back",w:"quete",m:55,time:27,since:30,friends:1,seen:0,lv:6,gold:120,kills:11,craft:4,txt:"revenu ce matin après 6 jours",want:"Revient voir s'il y a des quêtes",back:true},
+    {n:"Mork",r:"Orc",c:"#7f9a5e",s:"on",w:"social",m:80,time:46,since:16,friends:7,seen:0,lv:10,gold:260,kills:40,craft:2,txt:"en ligne depuis 2 h",want:"Discute avec un groupe"},
+    {n:"Ysolde",r:"Humain",c:"#b98a6a",s:"left",w:"combat",m:9,time:4,since:4,friends:0,seen:2880,lv:2,gold:15,kills:3,craft:0,txt:"a quitté le jeu il y a 2 jours",want:"A quitté le jeu : aucun monstre",why:"aucun monstre"},
+    {n:"Eldrin",r:"Elfe",c:"#cfb48e",s:"off",w:"explo",m:70,time:35,since:22,friends:3,seen:300,lv:8,gold:190,kills:9,craft:20,txt:"hors ligne depuis 5 h",want:"Joue surtout la nuit"},
+    {n:"Bolgar",r:"Nain",c:"#c48f72",s:"on",w:"metier",m:38,time:19,since:7,friends:1,seen:0,lv:4,gold:65,kills:5,craft:2,txt:"en ligne depuis 20 min",want:"Cherche du minerai"},
+    {n:"Nessa",r:"Humain",c:"#f0d2b4",s:"off",w:"social",m:74,time:52,since:25,friends:6,seen:60,lv:11,gold:430,kills:22,craft:15,txt:"hors ligne depuis 1 h",want:"Reviendra ce soir"},
+    {n:"Thrag",r:"Orc",c:"#95ab70",s:"left",w:"social",m:20,time:13,since:11,friends:0,seen:7200,lv:3,gold:30,kills:8,craft:0,txt:"a quitté le jeu il y a 5 jours",want:"A quitté le jeu : personne avec qui jouer",why:"personne avec qui jouer"}
+  ];
+  const fmtSeen = p => p.s==="on"||p.s==="back" ? "maintenant" : p.seen<1440 ? `il y a ${Math.round(p.seen/60)} h` : `il y a ${Math.round(p.seen/1440)} j`;
+  let status="all", key="time", dir=-1, demo=false, cur="Aldric";
+  const F = {r:new Set(),w:new Set(),m:new Set()};
+  const band = p => p.m>=55?"good":p.m>=30?"mid":"bad";
+  const has = (set,v) => !set.size || set.has(v);
+  P.forEach((p,i)=>p.quests=[12,4,7,21,1,9,6,0,10,3,15,2][i]);
+  const rows = document.getElementById("rows");
+  function render(){
+    const q = document.getElementById("q").value.trim().toLowerCase();
+    let list = P.filter(p => (status==="all"||p.s===status) && has(F.r,p.r) && has(F.w,p.w) && has(F.m,band(p)) && (!q||p.n.toLowerCase().includes(q)));
+    list.sort((a,b)=> dir*(a[key]-b[key]));
+    const n = Object.values(F).reduce((t,x)=>t+x.size,0);
+    const badge = document.getElementById("badge"); badge.textContent = n; badge.classList.toggle("show", n>0);
+    document.getElementById("sortlbl").textContent = document.querySelector(`#keys [data-k="${key}"]`).textContent;
+    document.querySelector("#sortdir use").setAttribute("href", dir<0?"#i-down":"#i-up");
+    rows.innerHTML = list.map((p,i)=>{
+      const [wl,wc] = W[p.w];
+      const mc = p.m<30 ? "var(--warn)" : p.m<55 ? "var(--quete)" : "var(--ok)";
+      const pos = i+1;
+      return `<tr data-n="${p.n}" class="${p.n===cur?"cur":""}">
+        <td class="pos num ${pos<=3?"p"+pos:""}">${pos}</td>
+        <td><div class="who"><span class="face"><i style="background:${p.c}"></i></span><div><b>${p.n}</b><small>${p.r} · inscrit il y a ${p.since} j</small></div></div></td>
+        <td><span class="st ${S[p.s][1]}">${S[p.s][0]}</span>${p.why?`<div class="why">${p.why}</div>`:""}</td>
+        <td><span class="want" style="--c:${wc}"><i></i>${wl}</span></td>
+        <td><div class="mood"><span><i style="width:${p.m}%;background:${mc}"></i></span><b class="num">${p.m} %</b></div></td>
+        <td class="r num">${p.time} h</td>
+        <td class="r num">${demo?`<span class="lv">${p.lv}</span>`:`<span class="muted">—</span>`}</td>
+        <td class="r num">${demo?`<span class="gold">${p.gold} po</span>`:`<span class="muted">—</span>`}</td>
+        <td class="muted">${fmtSeen(p)}</td></tr>`;
+    }).join("");
+    document.getElementById("count").textContent = `${list.length} joueurs affichés sur ${P.length} dans cet exemple`;
+    document.querySelectorAll("thead th[data-c]").forEach(th=>th.classList.toggle("sorted", th.dataset.c===key));
+  }
+  function openCard(n){
+    const p = P.find(x=>x.n===n); cur = n;
+    document.getElementById("cn").textContent = p.n;
+    document.getElementById("cs").textContent = `${p.r} · ${p.txt}`;
+    document.getElementById("cf").style.background = p.c;
+    document.getElementById("cloc").disabled = !(p.s==="on"||p.s==="back");
+    const gone = p.s==="left";
+    const [,wc,ic] = W[p.w];
+    document.getElementById("cc").innerHTML = `<div class="tile" style="background:${gone?"var(--warn)":p.s==="off"?"var(--frost-3)":wc}"><svg><use href="${gone?"#i-logout":ic}"/></svg></div><div><strong>${p.want}</strong><small>${gone?"Il pourra revenir voir si le jeu a changé.":p.back?"Revenu après 6 jours d'absence.":"Humeur "+p.m+" %"}</small></div>`;
+    render();
+  }
+  document.getElementById("status").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;status=b.dataset.s;document.querySelectorAll("#status button").forEach(x=>x.classList.toggle("on",x===b));render();});
+  const more = document.getElementById("more"), sb = document.getElementById("sortbtn");
+  sb.addEventListener("click",()=>{const o=more.classList.toggle("open");sb.classList.toggle("open",o);sb.setAttribute("aria-expanded",o);});
+  const pick = (box,b) => box.querySelectorAll(".rk").forEach(x=>x.classList.toggle("on",x===b));
+  document.getElementById("keys").addEventListener("click",e=>{const b=e.target.closest(".rk");if(!b||b.disabled)return;key=b.dataset.k;pick(e.currentTarget,b);render();});
+  document.getElementById("order").addEventListener("click",e=>{const b=e.target.closest(".rk");if(!b)return;dir=+b.dataset.o;pick(e.currentTarget,b);render();});
+  // Filtres à choix multiples : « Toutes » vide la sélection ; sinon chaque puce s'ajoute ou se retire.
+  const syncChips = box => { const set=F[box.dataset.f]; box.querySelectorAll(".rk").forEach(x=>x.classList.toggle("on", x.dataset.v==="" ? !set.size : set.has(x.dataset.v))); };
+  document.querySelectorAll(".chips[data-f]").forEach(box=>box.addEventListener("click",e=>{
+    const b=e.target.closest(".rk"); if(!b) return; const set=F[box.dataset.f];
+    if(b.dataset.v==="") set.clear(); else if(set.has(b.dataset.v)) set.delete(b.dataset.v); else set.add(b.dataset.v);
+    syncChips(box); render();
+  }));
+  document.getElementById("q").addEventListener("input",render);
+  rows.addEventListener("click",e=>{const tr=e.target.closest("tr");if(tr)openCard(tr.dataset.n);});
+  document.getElementById("reset").addEventListener("click",()=>{
+    Object.values(F).forEach(x=>x.clear()); key="time"; dir=-1;
+    document.querySelectorAll(".chips[data-f]").forEach(syncChips);
+    pick(document.getElementById("keys"),document.querySelector('#keys [data-k="time"]'));
+    pick(document.getElementById("order"),document.querySelector('#order [data-o="-1"]'));
+    render();
+  });
+  document.getElementById("demo").addEventListener("click",e=>{
+    demo=!demo;
+    document.querySelectorAll("#keys .fut").forEach(b=>b.disabled=!demo);
+    document.querySelectorAll("thead th.fut").forEach(th=>th.style.opacity=demo?1:"");
+    e.currentTarget.textContent = demo ? "Masquer l'exemple" : "Voir un exemple des tris à venir";
+    if(!demo && document.querySelector(`#keys [data-k="${key}"]`).disabled){key="time";pick(document.getElementById("keys"),document.querySelector('#keys [data-k="time"]'));}
+    render();
+  });
+  openCard("Aldric");
+</script>
+</body>
+</html>

@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche d'un aventurier — v3</title>
+<style>
+  :root{
+    --night:#0b0f14;
+    --glass:rgba(16,21,28,.78); --glass-line:rgba(226,234,242,.10);
+    --paper:#fbfaf6; --ink:#24262b; --ink-2:#5d6169;
+    --frost:#e9eef3; --frost-2:#a9b4bf; --frost-3:#7d8893;
+    --social:#7b98ae; --metier:#8aa676; --quete:#cfa24a; --combat:#c4775a; --explo:#6fa3a0; --gold:#d9b25c;
+    --ok:#8cc49a; --warn:#d88a6f;
+    --ease:cubic-bezier(.16,1,.3,1);
+    font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:var(--night);color:var(--frost);overflow:hidden}
+  ::selection{background:rgba(207,162,74,.35);color:#fff}
+  :focus-visible{outline:2px solid var(--frost);outline-offset:3px;border-radius:8px}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* Monde */
+  .world{position:fixed;inset:0;overflow:hidden}
+  .land{position:absolute;inset:-4%;
+    background:radial-gradient(ellipse 22% 18% at 30% 38%,rgba(178,170,104,.42),transparent 70%),radial-gradient(ellipse 30% 24% at 52% 66%,rgba(52,64,36,.55),transparent 70%),radial-gradient(ellipse 18% 16% at 62% 30%,rgba(150,122,84,.32),transparent 70%),linear-gradient(160deg,#748149,#5c6a3d 50%,#4b5732);
+    -webkit-mask-image:radial-gradient(ellipse 30% 36% at 36% 50%,#000 58%,transparent 100%),radial-gradient(ellipse 20% 24% at 54% 32%,#000 46%,transparent 100%),radial-gradient(ellipse 22% 20% at 48% 72%,#000 42%,transparent 100%),radial-gradient(ellipse 13% 17% at 17% 70%,#000 36%,transparent 100%);
+            mask-image:radial-gradient(ellipse 30% 36% at 36% 50%,#000 58%,transparent 100%),radial-gradient(ellipse 20% 24% at 54% 32%,#000 46%,transparent 100%),radial-gradient(ellipse 22% 20% at 48% 72%,#000 42%,transparent 100%),radial-gradient(ellipse 13% 17% at 17% 70%,#000 36%,transparent 100%)}
+  .grain{position:absolute;inset:0;opacity:.18;mix-blend-mode:overlay;pointer-events:none}
+  .mist{position:absolute;border-radius:50%;filter:blur(38px);background:rgba(150,172,194,.20);pointer-events:none;animation:drift 22s ease-in-out infinite}
+  @keyframes drift{50%{transform:translate(40px,-12px) scale(1.1)}}
+  .tree{position:absolute;border-radius:50%;background:radial-gradient(circle at 36% 30%,#6a8749,#3a4f2d 62%,#2b3a22);box-shadow:5px 9px 10px rgba(8,10,6,.35)}
+  .rock{position:absolute;border-radius:42% 55% 46% 52%;background:radial-gradient(circle at 34% 28%,#b8b6a8,#77766c);box-shadow:3px 5px 6px rgba(8,10,6,.35)}
+  .av{position:absolute;width:24px;height:42px}
+  .av i{position:absolute;display:block;border:1.5px solid #1d1a14}
+  .av .o{left:1px;top:37px;width:22px;height:7px;border:0;border-radius:50%;background:rgba(0,0,0,.3)}
+  .av .l1,.av .l2{top:32px;width:4px;height:8px;background:#3a3026;border-radius:2px}
+  .av .l1{left:7px}.av .l2{left:13px}
+  .av .b{left:6px;top:20px;width:12px;height:13px;border-radius:4px 4px 3px 3px}
+  .av .h{left:0;top:0;width:24px;height:22px;border-radius:50%}
+  .av .h::before,.av .h::after{content:"";position:absolute;top:9px;width:3px;height:3px;border-radius:50%;background:#1d1a14}
+  .av .h::before{left:6px}.av .h::after{right:6px}
+  .ring{position:absolute;width:44px;height:16px;border:1.5px solid rgba(255,255,255,.92);border-radius:50%;filter:drop-shadow(0 0 6px rgba(255,255,255,.45));transition:left .6s var(--ease),top .6s var(--ease)}
+  .ring::after{content:"";position:absolute;right:-4px;top:3px;width:7px;height:7px;border-radius:50%;background:#fff}
+  .mapsay{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font-size:12px;padding:6px 11px 7px;border-radius:14px;background:rgba(20,26,20,.28);backdrop-filter:blur(3px);color:#fff;font-style:italic;font-weight:500;border:1.5px solid rgba(255,255,255,.9)}
+  .mapsay::before{content:"";position:absolute;left:50%;bottom:-11px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fff;box-shadow:2px 7px 0 -1px #fff}
+
+  /* 1 · Chiffres globaux : une barre */
+  .hud{position:fixed;left:20px;top:20px;z-index:5;display:flex;align-items:stretch;border-radius:16px;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--glass-line);box-shadow:0 8px 24px rgba(0,0,0,.25);overflow:hidden}
+  .hud div{padding:9px 16px 10px}
+  .hud div + div{border-left:1px solid var(--glass-line)}
+  .hud small{display:block;font-size:11px;color:var(--frost-3)}
+  .hud b{font-size:17px;font-weight:650;letter-spacing:-.01em}
+  .hud .up{color:var(--ok);font-size:12px;margin-left:4px}.hud .down{color:var(--warn);font-size:12px;margin-left:4px}
+  .hud .txt{font-size:14px}
+  .clock{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:9px 15px;border-radius:999px;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--glass-line);font-size:13px;font-weight:650}
+  .clock svg{width:16px;height:16px}
+
+  /* Colonne */
+  .col{position:fixed;right:20px;top:20px;bottom:20px;width:400px;z-index:6;display:flex;flex-direction:column;border-radius:20px;background:var(--glass);backdrop-filter:blur(18px) saturate(1.15);border:1px solid var(--glass-line);box-shadow:0 18px 50px rgba(0,0,0,.45);overflow:hidden}
+  /* 2 · En-tête */
+  .back{display:none;align-items:center;gap:6px;margin:12px 0 -6px 16px;font-size:12px;color:var(--frost-2);padding:4px 10px 4px 7px;border-radius:999px;border:1px solid var(--glass-line);width:fit-content}
+  .back svg{width:13px;height:13px}
+  .back:hover{color:#fff;border-color:rgba(233,238,243,.4)}
+  .col.other .back{display:flex}
+  .head{display:flex;gap:13px;align-items:center;padding:18px 16px 14px 18px;border-bottom:1px solid var(--glass-line)}
+  .por{width:54px;height:54px;border-radius:16px;flex:none;background:radial-gradient(circle at 50% 30%,#3a4450,#1d242c);display:grid;place-items:end center;overflow:hidden;border:1px solid var(--glass-line)}
+  .por .av{position:relative;transform:scale(1.35);transform-origin:50% 100%;margin-bottom:-6px}
+  .who{flex:1;min-width:0}
+  .who h1{font-size:21px;font-weight:650;letter-spacing:-.01em;color:#fff;line-height:1.1}
+  .who p{margin-top:4px;font-size:12.5px;color:var(--frost-2);display:flex;align-items:center;gap:6px}
+  .live{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(140,196,154,.18);flex:none}
+  .tools{display:flex;gap:6px;align-self:flex-start}
+  .ib{width:32px;height:32px;border-radius:50%;border:1.5px solid rgba(233,238,243,.55);display:grid;place-items:center;transition:background .25s var(--ease),border-color .25s var(--ease)}
+  .ib svg{width:15px;height:15px}.ib:hover{background:rgba(233,238,243,.12);border-color:#fff}
+  .ib.on{background:#fff;border-color:#fff;color:var(--night)}
+
+  /* 3 · Rail vertical */
+  .body{flex:1;display:flex;min-height:0}
+  .rail{width:56px;flex:none;border-right:1px solid var(--glass-line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0}
+  .rail hr{width:24px;border:0;border-top:1px solid var(--glass-line);margin:4px 0}
+  .rt{position:relative;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:var(--frost-2);transition:background .25s var(--ease),color .25s var(--ease),transform .25s var(--ease)}
+  .rt svg{width:18px;height:18px}
+  .rt:hover:not([disabled]){background:rgba(233,238,243,.1);color:#fff}
+  .rt[aria-selected="true"]{background:var(--c);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28),0 4px 12px rgba(0,0,0,.3)}
+  .rt[disabled]{opacity:.32;cursor:not-allowed}
+  .rt::after{content:attr(data-label);position:absolute;right:calc(100% + 10px);top:50%;transform:translate(4px,-50%);white-space:nowrap;font-size:12px;padding:5px 10px;border-radius:8px;background:var(--paper);color:var(--ink);box-shadow:0 6px 16px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease)}
+  .rt:hover::after{opacity:1;transform:translate(0,-50%)}
+
+  .panes{flex:1;min-width:0;display:flex;flex-direction:column}
+  .pane{flex:1;overflow-y:auto;padding:14px 16px 18px;display:none;scrollbar-width:thin;scrollbar-color:rgba(233,238,243,.25) transparent}
+  .pane.on{display:block;animation:paneIn .45s var(--ease) both}
+  @keyframes paneIn{from{opacity:0;transform:translateY(6px);filter:blur(4px)}}
+  .ptitle{font-size:15px;font-weight:650;color:#fff;margin:2px 0 12px}
+  .pane h2{font-size:12px;font-weight:600;color:var(--frost-2);margin:18px 0 10px}
+
+  /* 4 · Ce qu'il cherche */
+  .want{padding:13px 14px;border-radius:14px;background:var(--paper);color:var(--ink);display:flex;gap:12px;align-items:center;box-shadow:0 10px 26px rgba(0,0,0,.38),0 2px 4px rgba(0,0,0,.2)}
+  .want .tile{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25)}
+  .want .tile svg{width:20px;height:20px;color:#fff}
+  .want strong{display:block;font-size:14px;font-weight:650}
+  .want small{display:block;margin-top:2px;font-size:12px;color:var(--ink-2)}
+  .meter{margin-top:7px;height:4px;border-radius:2px;background:#e8e6df;overflow:hidden}
+  .meter i{display:block;height:100%;border-radius:2px;background:var(--warn);transition:width .6s var(--ease)}
+
+  /* 5 · Radar */
+  .radar{display:flex;flex-direction:column;align-items:center}
+  .radar svg{width:230px;height:200px;overflow:visible;margin:4px 0 2px}
+  .radar .lab{font-size:10.5px;fill:var(--frost-2)}
+  #shape{transition:all .6s var(--ease)}
+  .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:12px}
+  .keys div{display:flex;align-items:center;gap:6px;color:var(--frost-2)}
+  .keys div b{color:var(--frost);font-weight:600}
+  .keys div::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+  .keys .cmp{flex-basis:100%;justify-content:center;font-size:11px;color:var(--frost-3)}
+  .keys .cmp::before{width:14px;height:0;border-radius:0;background:none;border-top:1.5px dashed var(--frost-3)}
+
+  /* 6 · Habitudes */
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .fact{display:flex;gap:9px;align-items:flex-start}
+  .fact svg{width:16px;height:16px;color:var(--frost-3);flex:none;margin-top:1px}
+  .fact small{display:block;font-size:11px;color:var(--frost-3)}
+  .fact span{display:block;font-size:13px;color:var(--frost);margin-top:1px}
+  .fact .bad{color:var(--warn)}
+  .more{margin-top:12px;font-size:12.5px;color:var(--frost);display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;border:1.5px solid rgba(233,238,243,.4)}
+  .more:hover{border-color:#fff;background:rgba(233,238,243,.08)}
+  .more svg{width:14px;height:14px}
+
+  /* 7 · Journal en frise */
+  .filters{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+  .fl{font-size:11.5px;padding:4px 10px;border-radius:999px;color:var(--frost-2);border:1px solid var(--glass-line);display:inline-flex;align-items:center;gap:5px;transition:background .2s var(--ease),color .2s var(--ease)}
+  .fl::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c,transparent)}
+  .fl:hover:not([disabled]){color:#fff;border-color:rgba(233,238,243,.3)}
+  .fl.on{background:var(--frost);color:var(--night);border-color:var(--frost);font-weight:600}
+  .fl[disabled]{opacity:.35;cursor:not-allowed}
+  .soonline{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--frost-3);margin:4px 0 12px}
+  .soonline button{font-size:11px;color:var(--frost-2);text-decoration:underline;text-underline-offset:3px}
+
+  .session{font-size:11.5px;color:var(--frost-3);margin:14px 0 8px;display:flex;align-items:center;gap:8px}
+  .session::after{content:"";flex:1;height:1px;background:var(--glass-line)}
+  .session b{color:var(--frost-2);font-weight:600}
+  .tl{position:relative;padding-left:26px}
+  .tl::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:1.5px;background:rgba(233,238,243,.18)}
+  .ev{position:relative;padding:5px 0 7px}
+  .ev .dot{position:absolute;left:-22px;top:9px;width:10px;height:10px;border-radius:50%}
+  .ev .dot.big{left:-26px;top:5px;width:18px;height:18px;display:grid;place-items:center;color:#fff;box-shadow:0 0 0 3px #141a21}
+  .ev .dot.big svg{width:11px;height:11px}
+  .ev .meta{font-size:11px;color:var(--frost-3);font-variant-numeric:tabular-nums}
+  .ev .txt{font-size:13px;line-height:1.4;color:var(--frost);margin-top:1px}
+  .ev.think .dot{border:1.5px solid #fff;background:#141a21}
+  .ev.think .txt{font-style:italic;color:#fff}
+  .ev.say .dot{background:#fff}
+  .ev.say .txt{color:#fff}
+  .ev.log .dot{background:#141a21;border:1.5px solid var(--frost-3)}
+  .ev.log .txt{color:var(--frost-2)}
+  .ev.angry .dot{border-color:var(--warn)}.ev.angry .txt{color:var(--warn)}
+  .ev .item{display:inline-flex;align-items:center;gap:5px;padding:1px 8px 1px 3px;border-radius:7px;background:rgba(233,238,243,.08);font-size:12.5px}
+  .ev .item i{width:16px;height:16px;border-radius:4px;display:block;image-rendering:pixelated}
+  .ev .gold{color:var(--gold);font-weight:600}
+  .name{color:#fff;font-weight:600;text-decoration:underline;text-decoration-color:rgba(233,238,243,.3);text-underline-offset:3px;cursor:pointer}
+  .name:hover{text-decoration-color:#fff}
+  .ev.fut{display:none}
+  .demo .ev.fut{display:block}
+
+  /* 8 · Relations */
+  .rel{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:10px 8px;border-radius:12px;cursor:pointer;transition:background .2s var(--ease)}
+  .rel:hover{background:rgba(233,238,243,.06)}
+  .rel + .rel{border-top:1px solid var(--glass-line)}
+  .rel .face{width:40px;height:40px;border-radius:12px;background:radial-gradient(circle at 50% 30%,#3a4450,#1d242c);display:grid;place-items:center;overflow:hidden}
+  .rel .face i{display:block;width:24px;height:22px;border-radius:50%;border:1.5px solid #1d1a14;position:relative;margin-top:8px}
+  .rel .face i::before,.rel .face i::after{content:"";position:absolute;top:9px;width:3px;height:3px;border-radius:50%;background:#1d1a14}
+  .rel .face i::before{left:6px}.rel .face i::after{right:6px}
+  .rel b{display:block;font-size:14px;font-weight:600;color:#fff}
+  .rel small{display:block;font-size:12px;color:var(--frost-3);margin-top:2px}
+  .tag{font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+  .tag.ami{background:rgba(140,196,154,.16);color:var(--ok)}
+  .tag.con{background:rgba(233,238,243,.08);color:var(--frost-2)}
+  .tag.froid{background:rgba(216,138,111,.14);color:var(--warn)}
+  .aff{display:flex;gap:3px;margin-top:6px}
+  .aff span{width:14px;height:4px;border-radius:2px;background:rgba(233,238,243,.14)}
+  .aff span.f{background:var(--ok)}
+  .aff.neg span.f{background:var(--warn)}
+  .pills{display:flex;gap:6px;margin-bottom:10px}
+  .pill{font-size:12px;padding:5px 11px;border-radius:999px;color:var(--frost-2);border:1px solid var(--glass-line)}
+  .pill.on{background:var(--frost);color:var(--night);border-color:var(--frost);font-weight:600}
+
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0"/></filter>
+    <symbol id="i-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M15.5 12.4A6.3 6.3 0 0 1 7.6 4.5a6.3 6.3 0 1 0 7.9 7.9z"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="3"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></symbol>
+    <symbol id="i-backarrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10h-11M9 5.5 4.5 10 9 14.5"/></symbol>
+    <symbol id="i-sprout" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17V9"/><path d="M10 11.5C10 8 7.6 6 4 6c0 3.6 2.4 5.5 6 5.5z"/><path d="M10 9.2C10 6 12 4 15.8 4c0 3.4-2.2 5.2-5.8 5.2z"/><path d="M6.5 17h7"/></symbol>
+    <symbol id="i-sword" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4.5 15.5 14 6M11 4h5v5M5.5 11.5l3 3"/></symbol>
+    <symbol id="i-person" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="7" r="3.6"/><path d="M3.8 17c.8-3.3 3.2-5 6.2-5s5.4 1.7 6.2 5"/></symbol>
+    <symbol id="i-bubble" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 4.5h13v8.5H9.2L5.5 16v-3h-2z"/></symbol>
+    <symbol id="i-meet" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="10" r="4"/><circle cx="13" cy="10" r="4"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4.5 7.5h11l-1 9h-9z"/><path d="M7.5 7.5V6a2.5 2.5 0 0 1 5 0v1.5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 3l6 2.2v4.6c0 3.4-2.6 6-6 7.2-3.4-1.2-6-3.8-6-7.2V5.2z"/></symbol>
+    <symbol id="i-stats" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 16V10M10 16V5M15 16v-8"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5l6.5 6.5-1.6 1.6L7.4 9.1"/><path d="M5 4.5l4 3-2.5 2.5-3-4z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.6 1.6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 17s5-4.6 5-8.6A5 5 0 0 0 5 8.4C5 12.4 10 17 10 17z"/><circle cx="10" cy="8.4" r="1.8"/></symbol>
+    <symbol id="i-mood" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="7.2"/><path d="M7 12.2c1.6 1.4 4.4 1.4 6 0"/></symbol>
+    <symbol id="i-login" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4h4.5v12H11M3.5 10h8M8.5 7l3 3-3 3"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10h11M11 5.5l4.5 4.5-4.5 4.5"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6"/><path d="M10 7v6" stroke-linecap="round"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 9h12v7.5H4zM3 6.5h14V9H3zM10 6.5v10"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V4M5 4.5h9l-2 3 2 3H5"/></symbol>
+  </defs>
+</svg>
+
+<div class="world" aria-hidden="true">
+  <div class="land"></div>
+  <svg class="grain" width="100%" height="100%"><rect width="100%" height="100%" filter="url(#noise)"/></svg>
+  <div class="tree" style="left:21%;top:28%;width:58px;height:58px"></div>
+  <div class="tree" style="left:26.5%;top:35%;width:40px;height:40px"></div>
+  <div class="tree" style="left:17%;top:40%;width:34px;height:34px"></div>
+  <div class="tree" style="left:50%;top:25%;width:50px;height:50px"></div>
+  <div class="tree" style="left:46%;top:66%;width:62px;height:62px"></div>
+  <div class="tree" style="left:15%;top:66%;width:44px;height:44px"></div>
+  <div class="rock" style="left:39%;top:52%;width:26px;height:19px"></div>
+  <div class="mist" style="left:52%;top:4%;width:340px;height:150px"></div>
+  <div class="mist" style="left:-4%;top:6%;width:420px;height:150px;animation-duration:28s"></div>
+  <div class="mist" style="left:2%;top:82%;width:460px;height:160px;animation-duration:18s"></div>
+  <div class="mist" style="left:58%;top:58%;width:300px;height:170px;animation-duration:25s"></div>
+  <div class="ring" id="ring" style="left:calc(34% - 10px);top:calc(48% + 30px)"></div>
+  <div class="av" style="left:34%;top:48%"><i class="o"></i><i class="l1"></i><i class="l2"></i><i class="b" style="background:#7a4a3a"></i><i class="h" style="background:#c9a27c"></i></div>
+  <div class="mapsay" style="left:calc(34% + 12px);top:calc(48% - 12px)">Encore rien à récolter par ici…</div>
+  <div class="av" style="left:42%;top:44%"><i class="o"></i><i class="l1"></i><i class="l2"></i><i class="b" style="background:#4e5b63"></i><i class="h" style="background:#8fa36b"></i></div>
+  <div class="av" style="left:28%;top:58%"><i class="o"></i><i class="l1"></i><i class="l2"></i><i class="b" style="background:#5c6650"></i><i class="h" style="background:#e3c39f"></i></div>
+  <div class="av" style="left:44%;top:60%"><i class="o"></i><i class="l1"></i><i class="l2"></i><i class="b" style="background:#6b5a44"></i><i class="h" style="background:#9a7b5e"></i></div>
+</div>
+
+<div class="hud">
+  <div><small>En ligne</small><b class="num">312</b><span class="up num">+24</span></div>
+  <div><small>Humeur</small><b class="num">62 %</b><span class="down num">−3</span></div>
+  <div><small>On se plaint</small><b class="txt">rien à récolter</b> <span class="num" style="font-size:12px;color:var(--frost-3)">41 %</span></div>
+</div>
+<div class="clock"><svg><use href="#i-sun"/></svg><span class="num">Jour 3 · 21:40</span></div>
+
+<aside class="col" id="col" aria-label="Fiche d'un aventurier">
+  <button class="back" id="back"><svg><use href="#i-backarrow"/></svg>Retour à Aldric</button>
+  <header class="head">
+    <div class="por"><div class="av"><i class="l1"></i><i class="l2"></i><i class="b" id="pb" style="background:#7a4a3a"></i><i class="h" id="ph" style="background:#c9a27c"></i></div></div>
+    <div class="who">
+      <h1 id="nm">Aldric</h1>
+      <p><span class="live"></span><span id="sub">Humain · en ligne depuis <span class="num">42</span> min</span></p>
+    </div>
+    <div class="tools">
+      <button class="ib on" title="Localiser et suivre avec la caméra" aria-pressed="true"><svg><use href="#i-camera"/></svg></button>
+      <button class="ib" title="Fermer"><svg><use href="#i-close"/></svg></button>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="rail" role="tablist" aria-orientation="vertical">
+      <button class="rt" role="tab" aria-selected="true" data-p="apercu" data-label="Aperçu" style="--c:var(--social)"><svg><use href="#i-person"/></svg></button>
+      <button class="rt" role="tab" aria-selected="false" data-p="journal" data-label="Journal" style="--c:var(--quete)"><svg><use href="#i-bubble"/></svg></button>
+      <button class="rt" role="tab" aria-selected="false" data-p="relations" data-label="Relations" style="--c:var(--metier)"><svg><use href="#i-meet"/></svg></button>
+      <hr>
+      <button class="rt" role="tab" disabled data-label="Sac · avec les objets"><svg><use href="#i-bag"/></svg></button>
+      <button class="rt" role="tab" disabled data-label="Équipement · avec les objets"><svg><use href="#i-gear"/></svg></button>
+      <button class="rt" role="tab" disabled data-label="Statistiques · avec les stats"><svg><use href="#i-stats"/></svg></button>
+      <button class="rt" role="tab" disabled data-label="Métiers · avec la récolte"><svg><use href="#i-hammer"/></svg></button>
+    </nav>
+
+    <div class="panes">
+      <!-- Aperçu -->
+      <section class="pane on" id="apercu">
+        <div class="want">
+          <div class="tile" id="wtile" style="background:var(--metier)"><svg><use id="wicon" href="#i-sprout"/></svg></div>
+          <div style="flex:1">
+            <strong id="wtitle">Cherche un coin à récolter</strong>
+            <small id="wsub">depuis 25 min, sans succès</small>
+            <div class="meter" title="Patience restante"><i id="wmeter" style="width:78%"></i></div>
+          </div>
+        </div>
+
+        <h2>Ses envies</h2>
+        <div class="radar">
+          <svg viewBox="0 0 180 160" role="img" aria-label="Ses envies">
+            <g fill="none" stroke="rgba(233,238,243,.12)" stroke-width="1">
+              <polygon points="90,18 149,60.8 126.5,130.2 53.5,130.2 31,60.8"/>
+              <polygon points="90,38.7 129.3,67.2 114.3,113.4 65.7,113.4 50.7,67.2"/>
+              <polygon points="90,59.3 109.7,73.6 102.2,96.7 77.8,96.7 70.3,73.6"/>
+              <path d="M90 80V18M90 80L149 60.8M90 80L126.5 130.2M90 80L53.5 130.2M90 80L31 60.8"/>
+            </g>
+            <polygon id="avg" points="90,49 119.5,70.4 108.2,105.1 75.4,100.1 66.4,72.3" fill="none" stroke="rgba(233,238,243,.45)" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <polygon id="shape" points="90,26.7 121.9,69.7 100.9,95 82,91 84.1,78.1" fill="rgba(138,166,118,.28)" stroke="#e9eef3" stroke-width="1.6" stroke-linejoin="round"/>
+            <text class="lab" x="90" y="10" text-anchor="middle">Métiers</text>
+            <text class="lab" x="154" y="56">Exploration</text>
+            <text class="lab" x="130" y="146" text-anchor="middle">Quêtes</text>
+            <text class="lab" x="50" y="146" text-anchor="middle">Social</text>
+            <text class="lab" x="26" y="56" text-anchor="end">Combat</text>
+          </svg>
+          <div class="keys" id="keys"></div>
+        </div>
+
+        <h2>Ses habitudes</h2>
+        <div class="facts">
+          <div class="fact"><svg><use href="#i-clock"/></svg><div><small>Joue</small><span id="h1">le soir, 19 h – 23 h</span></div></div>
+          <div class="fact"><svg><use href="#i-login"/></svg><div><small>Sessions</small><span id="h2">environ 2 h</span></div></div>
+          <div class="fact"><svg><use href="#i-pin"/></svg><div><small>Coin préféré</small><span id="h3">la lisière nord</span></div></div>
+          <div class="fact"><svg><use href="#i-mood"/></svg><div><small>Humeur</small><span id="h4" class="bad">48 %, frustré</span></div></div>
+        </div>
+        <h2>Dernièrement</h2>
+        <div class="tl" id="recent"></div>
+        <button class="more" data-go="journal">Tout son journal <svg><use href="#i-arrow"/></svg></button>
+      </section>
+
+      <!-- Journal -->
+      <section class="pane" id="journal">
+        <div class="ptitle">Journal</div>
+        <div class="filters" id="filters">
+          <button class="fl on" data-f="all">Tout</button>
+          <button class="fl" data-f="think" style="--c:#fff">Pensées</button>
+          <button class="fl" data-f="say" style="--c:#fff">Paroles</button>
+          <button class="fl" data-f="meet" style="--c:var(--metier)">Rencontres</button>
+          <button class="fl" data-f="log" style="--c:var(--frost-3)">Connexions</button>
+          <button class="fl fut-f" data-f="fight" style="--c:var(--combat)" disabled>Combats</button>
+          <button class="fl fut-f" data-f="loot" style="--c:var(--quete)" disabled>Butin</button>
+          <button class="fl fut-f" data-f="trade" style="--c:var(--gold)" disabled>Échanges</button>
+          <button class="fl fut-f" data-f="quest" style="--c:var(--explo)" disabled>Quêtes</button>
+          <button class="fl fut-f" data-f="craft" style="--c:var(--metier)" disabled>Métiers</button>
+        </div>
+        <div class="soonline"><span>Les filtres grisés arrivent avec leurs paliers.</span><button id="demo">Voir un exemple</button></div>
+
+        <div id="feed">
+          <div class="session"><b>Ce soir</b> 20:58 – maintenant</div>
+          <div class="tl">
+            <div class="ev think" data-t="think"><span class="dot"></span><div class="meta">21:40 · pense</div><div class="txt">Encore rien à récolter par ici…</div></div>
+            <div class="ev trade fut" data-t="trade"><span class="dot big" style="background:var(--gold)"><svg><use href="#i-coin"/></svg></span><div class="meta">21:36 · vend</div><div class="txt"><span class="item"><i style="background:linear-gradient(135deg,#a3794f,#6e4f33)"></i>Peau de loup ×2</span> à <span class="name" data-who="tomas">Tomas</span> pour <span class="gold num">14 po</span></div></div>
+            <div class="ev say" data-t="say"><span class="dot"></span><div class="meta">21:31 · dit</div><div class="txt">« Quelqu'un sait où on trouve du minerai ? »</div></div>
+            <div class="ev say" data-t="say"><span class="dot" style="background:#8fa36b;border:1.5px solid #1d1a14"></span><div class="meta">21:31 · <span class="name" data-who="brakka">Brakka</span> répond</div><div class="txt" style="color:var(--frost-2)">« Aucune idée, j'ai rien vu non plus. »</div></div>
+            <div class="ev meet" data-t="meet"><span class="dot" style="background:var(--metier)"></span><div class="meta">21:29 · rencontre</div><div class="txt">Retrouve <span class="name" data-who="brakka">Brakka</span>, 5ᵉ fois</div></div>
+            <div class="ev fut" data-t="loot"><span class="dot big" style="background:var(--quete)"><svg><use href="#i-bag"/></svg></span><div class="meta">21:21 · ramasse</div><div class="txt"><span class="item"><i style="background:linear-gradient(135deg,#a3794f,#6e4f33)"></i>Peau de loup ×2</span></div></div>
+            <div class="ev fut" data-t="fight"><span class="dot big" style="background:var(--combat)"><svg><use href="#i-sword"/></svg></span><div class="meta">21:20 · tue</div><div class="txt">Loup gris, niveau 3, avec <span class="name" data-who="brakka">Brakka</span></div></div>
+            <div class="ev fut" data-t="trade"><span class="dot big" style="background:var(--gold)"><svg><use href="#i-gift"/></svg></span><div class="meta">21:16 · reçoit</div><div class="txt"><span class="item"><i style="background:linear-gradient(135deg,#d26a6a,#8e3b3b)"></i>Potion de soin</span> de <span class="name" data-who="brakka">Brakka</span></div></div>
+            <div class="ev think" data-t="think"><span class="dot"></span><div class="meta">21:12 · pense</div><div class="txt">Joli coin, ces chênes.</div></div>
+            <div class="ev fut" data-t="quest"><span class="dot big" style="background:var(--explo)"><svg><use href="#i-flag"/></svg></span><div class="meta">21:04 · accepte une quête</div><div class="txt">« Les loups de la lisière »</div></div>
+            <div class="ev fut" data-t="craft"><span class="dot big" style="background:var(--metier)"><svg><use href="#i-hammer"/></svg></span><div class="meta">21:01 · récolte</div><div class="txt"><span class="item"><i style="background:linear-gradient(135deg,#9aa3ad,#5b636c)"></i>Minerai de fer ×3</span></div></div>
+            <div class="ev log" data-t="log"><span class="dot"></span><div class="meta">20:58</div><div class="txt">Se connecte</div></div>
+          </div>
+          <div class="session"><b>Hier</b> 21:05 – 23:10</div>
+          <div class="tl">
+            <div class="ev log angry" data-t="log"><span class="dot"></span><div class="meta">23:10</div><div class="txt">Part fâché, une heure plus tôt que d'habitude</div></div>
+            <div class="ev think" data-t="think"><span class="dot"></span><div class="meta">22:51 · pense</div><div class="txt">Si demain c'est pareil, j'arrête.</div></div>
+            <div class="ev say" data-t="say"><span class="dot"></span><div class="meta">22:20 · dit</div><div class="txt">« Y a vraiment aucune ressource dans ce jeu ? J'ai fait tout le nord. »</div></div>
+            <div class="ev log" data-t="log"><span class="dot"></span><div class="meta">21:05</div><div class="txt">Se connecte</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Relations -->
+      <section class="pane" id="relations">
+        <div class="ptitle">Relations</div>
+        <div class="pills"><button class="pill on">Tous · 3</button><button class="pill">Amis · 1</button><button class="pill">Connaissances · 2</button></div>
+        <div class="rel" data-who="brakka">
+          <div class="face"><i style="background:#8fa36b"></i></div>
+          <div><b>Brakka</b><small>Orc · croisé 5 fois · il y a 10 min</small><div class="aff"><span class="f"></span><span class="f"></span><span class="f"></span><span class="f"></span><span></span></div></div>
+          <span class="tag ami">Ami</span>
+        </div>
+        <div class="rel" data-who="tomas">
+          <div class="face"><i style="background:#e3c39f"></i></div>
+          <div><b>Tomas</b><small>Humain · croisé 2 fois · hier</small><div class="aff"><span class="f"></span><span class="f"></span><span></span><span></span><span></span></div></div>
+          <span class="tag con">Connaissance</span>
+        </div>
+        <div class="rel" data-who="liora">
+          <div class="face"><i style="background:#9a7b5e"></i></div>
+          <div><b>Liora</b><small>Elfe · croisée 1 fois · il y a 2 jours</small><div class="aff neg"><span class="f"></span><span></span><span></span><span></span><span></span></div></div>
+          <span class="tag froid">Le froisse</span>
+        </div>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<script>
+  // Données de la maquette : Aldric et les aventuriers qu'on peut ouvrir depuis sa fiche.
+  const R = (v) => { // valeurs 0..1 → points du radar (centre 90,80, rayon 62)
+    const a = [-90,-18,54,126,198].map(d => d*Math.PI/180);
+    return v.map((x,i) => `${(90+62*x*Math.cos(a[i])).toFixed(1)},${(80+62*x*Math.sin(a[i])).toFixed(1)}`).join(" ");
+  };
+  const people = {
+    aldric:{nm:"Aldric",sub:"Humain · en ligne depuis <span class='num'>42</span> min",b:"#7a4a3a",h:"#c9a27c",
+      want:["Cherche un coin à récolter","depuis 25 min, sans succès","var(--metier)","#i-sprout","78%"],
+      v:[.86,.54,.30,.22,.10],avg:[.5,.5,.5,.4,.4],fill:"rgba(138,166,118,.28)",
+      hab:["le soir, 19 h – 23 h","environ 2 h","la lisière nord","48 %, frustré",true],ring:["34%","48%"]},
+    brakka:{nm:"Brakka",sub:"Orc · en ligne depuis <span class='num'>1</span> h <span class='num'>12</span>",b:"#4e5b63",h:"#8fa36b",
+      want:["Cherche un groupe pour chasser","depuis 6 min","var(--combat)","#i-sword","40%"],
+      v:[.18,.30,.42,.66,.92],avg:[.35,.4,.45,.5,.7],fill:"rgba(196,119,90,.28)",
+      hab:["l'après-midi et le soir","environ 3 h","le centre, près des rochers","71 %, content",false],ring:["42%","44%"]},
+    tomas:{nm:"Tomas",sub:"Humain · hors ligne depuis hier",b:"#5c6650",h:"#e3c39f",
+      want:["Hors ligne","revient en général vers 20 h","var(--frost-3)","#i-clock","0%"],
+      v:[.40,.20,.70,.50,.20],avg:[.5,.5,.5,.4,.4],fill:"rgba(207,162,74,.28)",
+      hab:["le soir, 20 h – minuit","environ 1 h 30","le sud","60 %, neutre",false],ring:["28%","58%"]},
+    liora:{nm:"Liora",sub:"Elfe · en ligne depuis <span class='num'>8</span> min",b:"#6b5a44",h:"#9a7b5e",
+      want:["Explore la carte","depuis 8 min","var(--explo)","#i-pin","90%"],
+      v:[.30,.90,.40,.15,.25],avg:[.4,.6,.5,.4,.3],fill:"rgba(111,163,160,.28)",
+      hab:["la nuit, 23 h – 2 h","environ 1 h","les confins de la carte","66 %, curieuse",false],ring:["44%","60%"]}
+  };
+  const keysEl = document.getElementById("keys");
+  const names = ["Métiers","Exploration","Quêtes","Social","Combat"];
+  const cols = ["var(--metier)","var(--explo)","var(--quete)","var(--social)","var(--combat)"];
+  const col = document.getElementById("col");
+  let current = "aldric";
+
+  function open(id){
+    const p = people[id]; if(!p) return; current = id;
+    col.classList.toggle("other", id !== "aldric");
+    document.getElementById("nm").textContent = p.nm;
+    document.getElementById("sub").innerHTML = p.sub;
+    document.getElementById("pb").style.background = p.b;
+    document.getElementById("ph").style.background = p.h;
+    const [t,s,c,ic,m] = p.want;
+    document.getElementById("wtitle").textContent = t;
+    document.getElementById("wsub").textContent = s;
+    document.getElementById("wtile").style.background = c;
+    document.getElementById("wicon").setAttribute("href", ic);
+    document.getElementById("wmeter").style.width = m;
+    const sh = document.getElementById("shape");
+    sh.setAttribute("points", R(p.v)); sh.setAttribute("fill", p.fill);
+    document.getElementById("avg").setAttribute("points", R(p.avg));
+    keysEl.innerHTML = names.map((n,i)=>`<div style="--c:${cols[i]}">${n}<b class="num">${Math.round(p.v[i]*100)}</b></div>`).join("") + `<div class="cmp">${p.nm === "Brakka" ? "Orc" : p.nm === "Liora" ? "Elfe" : "Humain"} moyen</div>`;
+    ["h1","h2","h3"].forEach((k,i)=>document.getElementById(k).textContent = p.hab[i]);
+    const h4 = document.getElementById("h4"); h4.textContent = p.hab[3]; h4.className = p.hab[4] ? "bad" : "";
+    const ring = document.getElementById("ring");
+    ring.style.left = `calc(${p.ring[0]} - 10px)`; ring.style.top = `calc(${p.ring[1]} + 30px)`;
+    show("apercu");
+  }
+
+  const tabs = [...document.querySelectorAll(".rt:not([disabled])")];
+  function show(id){
+    tabs.forEach(t=>t.setAttribute("aria-selected", t.dataset.p===id));
+    document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on", p.id===id));
+  }
+  tabs.forEach(t=>t.addEventListener("click",()=>show(t.dataset.p)));
+  document.querySelector("[data-go]").addEventListener("click",e=>show(e.currentTarget.dataset.go));
+  document.getElementById("back").addEventListener("click",()=>open("aldric"));
+  document.addEventListener("click",e=>{
+    const n = e.target.closest("[data-who]");
+    if(n) open(n.dataset.who);
+  });
+
+  // Filtres du journal
+  const feed = document.getElementById("feed");
+  const fls = [...document.querySelectorAll(".fl")];
+  fls.forEach(f=>f.addEventListener("click",()=>{
+    if(f.disabled) return;
+    fls.forEach(x=>x.classList.toggle("on", x===f));
+    const k = f.dataset.f;
+    feed.querySelectorAll(".ev").forEach(ev=>ev.style.display = (k==="all"||ev.dataset.t===k) ? "" : "none");
+  }));
+  document.getElementById("demo").addEventListener("click",e=>{
+    const on = feed.classList.toggle("demo");
+    document.querySelectorAll(".fut-f").forEach(f=>f.disabled = !on);
+    e.currentTarget.textContent = on ? "Masquer l'exemple" : "Voir un exemple";
+  });
+
+  // Les 5 derniers événements du journal, dans le même style de frise.
+  function recent(){
+    const box = document.getElementById("recent");
+    const evs = [...feed.querySelectorAll(".ev")].filter(ev => !ev.classList.contains("fut") || feed.classList.contains("demo")).slice(0,5);
+    box.innerHTML = "";
+    evs.forEach(ev => { const c = ev.cloneNode(true); c.style.display = ""; box.appendChild(c); });
+  }
+  document.getElementById("demo").addEventListener("click", recent);
+  recent();
+  open("aldric");
+</script>
+</body>
+</html>

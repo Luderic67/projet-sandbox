@@ -1,0 +1,111 @@
+<style>
+  .scene{position:relative;height:260px;border-radius:10px;overflow:hidden;
+    background:
+      radial-gradient(ellipse at 25% 35%,rgba(150,150,90,.35),transparent 50%),
+      radial-gradient(ellipse at 70% 75%,rgba(70,80,45,.5),transparent 55%),
+      radial-gradient(ellipse at 85% 20%,rgba(170,120,70,.25),transparent 40%),
+      linear-gradient(160deg,#6f7c47,#56633a 60%,#47522f)}
+  .scene:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 50px rgba(0,0,0,.3);pointer-events:none}
+  .av{position:absolute;width:24px;height:42px}
+  .av .tete{position:absolute;left:0;top:0;width:24px;height:22px;border-radius:50%;border:1.5px solid #1d1a14;box-sizing:border-box}
+  .av .tete:before,.av .tete:after{content:"";position:absolute;top:10px;width:3px;height:3px;border-radius:50%;background:#1d1a14}
+  .av .tete:before{left:7px}.av .tete:after{right:7px}
+  .av .corps{position:absolute;left:6px;top:20px;width:12px;height:13px;border-radius:4px 4px 3px 3px;border:1.5px solid #1d1a14;box-sizing:border-box}
+  .av .j1,.av .j2{position:absolute;top:32px;width:4px;height:8px;background:#3a3026;border:1.5px solid #1d1a14;box-sizing:border-box;border-radius:2px}
+  .av .j1{left:7px}.av .j2{left:13px}
+  .av .ombre{position:absolute;left:1px;top:37px;width:22px;height:7px;border-radius:50%;background:rgba(0,0,0,.3)}
+  .note{font-size:12px;opacity:.8;margin-top:6px}
+
+  .f{font-family:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+  .ui{position:absolute;transform:translateX(-50%);white-space:nowrap;animation:pop .4s cubic-bezier(.2,.9,.3,1.2) both}
+  @keyframes pop{from{opacity:0;transform:translate(-50%,6px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+  .d2{animation-delay:.5s}.d3{animation-delay:1s}
+
+  /* Parole : carte blanche (WareTrack) */
+  .say{background:rgba(253,251,247,.96);border-radius:10px;padding:5px 10px 6px;box-shadow:0 4px 14px rgba(20,25,10,.28),0 1px 2px rgba(20,25,10,.2);color:#2b2a26;font-size:11.5px;font-weight:500}
+  .say:after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:rgba(253,251,247,.96);transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
+  .say .n{display:block;font-size:9.5px;font-weight:700;letter-spacing:.3px;color:#8a8577;margin-bottom:1px}
+  .say .n i{font-style:normal;font-weight:500;color:#a9a497}
+
+  /* Parole : tuile colorée par activité (Tiny Glade) */
+  .tile{border-radius:9px;padding:5px 10px 5px 6px;color:#fffaf0;font-size:11.5px;font-weight:600;box-shadow:0 3px 10px rgba(20,25,10,.3),inset 0 0 0 1.5px rgba(255,255,255,.22);display:flex;align-items:center;gap:7px}
+  .tile svg{width:16px;height:16px;flex:none}
+  .tile:after{content:"";position:absolute;left:50%;bottom:-4px;width:9px;height:9px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
+  .k-combat{background:#b86a4b}.k-metier{background:#7f9a6a}.k-quete{background:#c79a3e}.k-social{background:#6f8fa6}
+
+  /* Pensée : trait blanc fin + points (Tiny Glade) */
+  .th{border:1.5px solid rgba(255,255,255,.9);border-radius:14px;padding:4px 11px;color:#fff;font-size:11px;font-weight:500;font-style:italic;background:rgba(40,45,30,.22);backdrop-filter:blur(2px);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .th:before,.th:after{content:"";position:absolute;left:50%;border-radius:50%;background:#fff}
+  .th:before{width:6px;height:6px;bottom:-11px;margin-left:-3px}
+  .th:after{width:3.5px;height:3.5px;bottom:-18px;margin-left:-1px}
+
+  /* Bordure de carte */
+  .edge{position:relative;height:150px;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#6f7c47,#56633a 60%,#47522f)}
+  .edge .fog{position:absolute;inset:0;background:
+     radial-gradient(ellipse 70% 85% at 32% 55%,transparent 45%,rgba(8,9,7,.55) 70%,#070806 92%)}
+  .edge .tree{position:absolute;border-radius:50%;background:radial-gradient(circle at 40% 35%,#4f6a38,#2f4026);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+</style>
+
+<h2>Bulles dans l'esprit Tiny Glade × WareTrack</h2>
+<p class="subtitle">Pensées : trait blanc fin et points, comme les poignées de Tiny Glade (identiques dans les 3). Ce qui change, c'est la parole. Clique ce qui te parle.</p>
+
+<div class="options" data-multiselect>
+
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Carte blanche avec le nom</h3>
+      <div class="scene f">
+        <div class="ui say" style="left:120px;top:58px"><span class="n">BRAKKA <i>· orc</i></span>Quelqu'un pour farmer les loups ?</div>
+        <div class="av" style="left:108px;top:112px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#6b5a44"></div><div class="tete" style="background:#8fa36b"></div></div>
+        <div class="ui say d2" style="left:212px;top:104px"><span class="n">LIORA <i>· elfe</i></span>Dispo dans 5 min !</div>
+        <div class="av" style="left:200px;top:156px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#4e5b63"></div><div class="tete" style="background:#e3c39f"></div></div>
+        <div class="ui th d3 f" style="left:372px;top:66px">Encore rien à récolter par ici…</div>
+        <div class="av" style="left:360px;top:110px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#7a4a3a"></div><div class="tete" style="background:#c9a27c"></div></div>
+      </div>
+      <p class="note">Comme l'étiquette « FL-01 · Loading truck » de WareTrack : blanc cassé, coins doux, ombre portée. Nom et race en petites capitales au-dessus de la phrase.</p>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Carte blanche, la phrase seule</h3>
+      <div class="scene f">
+        <div class="ui say" style="left:120px;top:76px">Quelqu'un pour farmer les loups ?</div>
+        <div class="av" style="left:108px;top:112px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#6b5a44"></div><div class="tete" style="background:#8fa36b"></div></div>
+        <div class="ui say d2" style="left:212px;top:120px">Dispo dans 5 min !</div>
+        <div class="av" style="left:200px;top:156px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#4e5b63"></div><div class="tete" style="background:#e3c39f"></div></div>
+        <div class="ui th d3 f" style="left:372px;top:66px">Encore rien à récolter par ici…</div>
+        <div class="av" style="left:360px;top:110px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#7a4a3a"></div><div class="tete" style="background:#c9a27c"></div></div>
+      </div>
+      <p class="note">La même carte, plus compacte. Le nom n'apparaît qu'au survol ou à la sélection.</p>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Tuile colorée selon l'activité</h3>
+      <div class="scene f">
+        <div class="ui tile k-combat" style="left:120px;top:74px"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"><path d="M3 13 L11 5 M9 3 L13 3 L13 7 M4.5 9.5 L6.5 11.5"/></svg>Quelqu'un pour farmer les loups ?</div>
+        <div class="av" style="left:108px;top:112px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#6b5a44"></div><div class="tete" style="background:#8fa36b"></div></div>
+        <div class="ui tile k-social d2" style="left:212px;top:118px"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3.5 H13.5 V10 H7 L4 12.5 V10 H2.5 Z"/></svg>Dispo dans 5 min !</div>
+        <div class="av" style="left:200px;top:156px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#4e5b63"></div><div class="tete" style="background:#e3c39f"></div></div>
+        <div class="ui th d3 f" style="left:372px;top:66px">Encore rien à récolter par ici…</div>
+        <div class="av" style="left:360px;top:110px"><div class="ombre"></div><div class="j1"></div><div class="j2"></div><div class="corps" style="background:#7a4a3a"></div><div class="tete" style="background:#c9a27c"></div></div>
+      </div>
+      <p class="note">Les couleurs sourdes de la barre d'outils Tiny Glade, une par envie : terracotta combat, sauge métiers, moutarde quêtes, bleu ardoise social. Icône au trait blanc. On lit d'un coup d'œil « qui veut quoi ».</p>
+    </div>
+  </div>
+</div>
+
+<h3 style="margin-top:22px">Au passage : la bordure de la carte</h3>
+<p class="subtitle">Ce que j'ai compris pour Northgard : plus de grille à perte de vue sur les blocs verrouillés, le terrain se perd dans un fondu au noir.</p>
+<div class="edge">
+  <div class="tree" style="left:60px;top:30px;width:46px;height:46px"></div>
+  <div class="tree" style="left:180px;top:80px;width:38px;height:38px"></div>
+  <div class="tree" style="left:330px;top:24px;width:52px;height:52px"></div>
+  <div class="tree" style="left:470px;top:90px;width:40px;height:40px"></div>
+  <div class="fog"></div>
+</div>

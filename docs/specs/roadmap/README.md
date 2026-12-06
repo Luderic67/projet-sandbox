@@ -12,7 +12,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | 2 · Eau et chemins | [Le monde](../world/README.md) | **À construire** |
 | | Bâtiments | — | Reporté |
 | | Zones (régions, villes, points d'apparition) | — | Reporté |
-| **B. La vie** | Aventuriers (apparition, déplacements, journée type) | — | Plus tard |
+| **B. La vie** | Aventuriers (apparition, déplacements, journée type, bulles, fiche, registre) | [Les aventuriers](../aventuriers/README.md) | **En conception** |
 | | Grande échelle (milliers d'aventuriers, temps accéléré) | — | Plus tard |
 | | Monstres | — | Plus tard |
 | **C. Les règles** | Stats personnalisées | — | Plus tard |
@@ -28,8 +28,9 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Hôtel des ventes et monnaie | — | Plus tard |
 | | Quêtes | — | Plus tard |
 | | Donjons | — | Plus tard |
-| **E. Gestion** | Abonnés | — | Plus tard |
-| | Argent et coûts | — | Plus tard |
+| **E. Gestion** | Population et serveurs (arrivée de nouveaux joueurs, places sur le serveur, ajout de capacité, répartition de la charge, temps de chargement) ⁴ | — | Plus tard |
+| | Gestion financière (abonnements, prix par défaut, packs d'extension, argent et coûts) | — | Plus tard |
+| | Calendrier et évènements (évènements organisés par le joueur, évènements subis : vacances = plus de joueurs…) | — | Plus tard |
 | | Temps de développement et patchs | — | Plus tard |
 | | Crises (bots, inflation, déséquilibres) | — | Plus tard |
 | | Groupes et guildes | — | Plus tard |
@@ -40,3 +41,5 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 ² Le décor passe avant l'eau et les chemins (décidé le 2026-12-05). Les règles du décor liées à l'eau et aux routes arriveront avec le palier 2.
 
 ³ L'apparence des races passe avant la phase B (décidé le 2026-12-05) : les aventuriers seront des individus de ces races.
+
+⁴ Au palier Aventuriers, le serveur ouvre avec une poignée de joueurs (une dizaine au plus) et personne d'autre n'arrive (décidé le 2026-12-06). La croissance de la population est assez complexe pour avoir son propre palier.
