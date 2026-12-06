@@ -4,9 +4,10 @@ extends RefCounted
 ## <x>_<y>_details{0,1}.png and <x>_<y>_trace.png (format 3, ADR-0014). Formats 1 (chunks/<x>_<y>_ground{0,1}.png)
 ## and 2 (one <x>_<y>_details.png per chunk, a channel per kind) are still read and converted. Format 4 adds a
 ## "decors" list to each layer (ADR-0015 §5); older worlds open without decor. Format 5 adds the world's "races"
-## (ADR-0016 §5); older worlds, or a format-5 world without races, open with the example races.
+## (ADR-0016 §5); older worlds, or a format-5 world without races, open with the example races. Format 6 adds the
+## "simulation" object (ADR-0017 §6); older worlds open with a server not yet opened.
 
-const FORMAT_VERSION := 5
+const FORMAT_VERSION := 6
 const WORLDS_ROOT := "user://worlds"
 const WORLD_FILE := "world.json"
 const CHUNKS_DIR := "chunks" # format 1
@@ -85,6 +86,7 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 		"folders": folders,
 		"layers": layer_entries,
 		"races": world.races.map(func(r: RaceDef): return r.to_dict()),
+		"simulation": world.sim.to_dict(),
 	}
 	var f := FileAccess.open(dir_path.path_join(WORLD_FILE), FileAccess.WRITE)
 	if f == null:
@@ -125,6 +127,9 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry,
 		result = _load_v2(data, dir_path, world, registry, version, decor_registry)
 	if result.world != null and not _load_races(data, version, result, race_parts):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
+	if result.world != null:
+		var sim = data.get("simulation") if version >= 6 else null
+		result.world.sim = SimState.from_dict(sim) if sim is Dictionary else SimState.new()
 	return result
 
 

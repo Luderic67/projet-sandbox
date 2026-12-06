@@ -68,6 +68,7 @@ var idle_until := 0.0
 var act_steps := 0 ## discoveries of the current exploration, lines of the current conversation
 var half_warned := false
 var last_said := ""
+var last_place := "" ## the last place noted as discovered this session
 
 
 func main_wish() -> String:

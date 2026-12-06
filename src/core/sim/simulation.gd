@@ -22,6 +22,7 @@ const MEET_COOLDOWN := 15.0 ## game minutes before the same two meet again
 const REASON_WINDOW := 4320.0 ## game minutes (3 days)
 const RETURN_MOOD := 60.0
 const NOON := 720.0
+const RESUME_MIN := 5.0 ## game minutes an adventurer online at save time stays at least
 const TOUR_THOUGHT := "J'ai fait le tour."
 
 var state: SimState
@@ -60,6 +61,31 @@ func setup(p_world: WorldData, p_decor_registry: DecorTypeRegistry, p_race_parts
 	world.layers_changed.connect(_on_layers_changed)
 	world.chunk_unlocked.connect(_on_chunk_unlocked)
 	world.layer_chunk_changed.connect(_on_chunk_painted)
+	if state.opened:
+		_resume()
+
+
+## After a load: an adventurer whose race is gone leaves for good (no snapshot: a neutral portrait); those online
+## stay online where they were, on a new decision, until the end of their slot of the day.
+func _resume() -> void:
+	var now := state.clock.minutes
+	var day := state.clock.day()
+	for a in state.adventurers:
+		if a.status != Adventurer.Status.PARTI and world.race_by_id(a.race_id) == null:
+			if a.online:
+				_disconnect(a, now, "", false)
+			_leave(a, now, "race", "Quitte le jeu : %s" % Activities.COMPLAINT_TEXTS["race"])
+			continue
+		if not a.online:
+			continue
+		var end := now
+		for d in [day - 1, day]:
+			var sl := slot(a, d)
+			if sl != Vector2.INF and now >= sl.x and now < sl.y:
+				end = sl.y
+		a.pos = _nav.nearest_free(a.pos)
+		_reset_session(a, now, maxf(end, now + RESUME_MIN))
+		a.next_think = now
 
 
 func nav() -> NavGrid:
@@ -215,6 +241,7 @@ func _reset_session(a: Adventurer, now: float, end: float) -> void:
 	a.idle_until = now
 	a.act_steps = 0
 	a.half_warned = false
+	a.last_place = ""
 
 
 func _disconnect(a: Adventurer, now: float, text := "", judge := true) -> void:
@@ -332,7 +359,9 @@ func _look_around(a: Adventurer, now: float) -> void:
 		a.session_mood_gain += gain
 		_mood(a, gain)
 	var lieu := place_of(a.pos)
-	_note(a, now, "decouvre", lieu)
+	if lieu != a.last_place:
+		a.last_place = lieu
+		_note(a, now, "decouvre", lieu)
 	if a.activity == "exploration":
 		a.act_steps += 1
 	var chunk := WorldData.chunk_coord_at(a.pos)

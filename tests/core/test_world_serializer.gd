@@ -593,7 +593,7 @@ func test_races_aller_retour():
 	var dir := tmp_dir().path_join("peuples")
 	assert_eq(WorldSerializer.save_world(s.world, dir), OK)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
-	assert_eq(int(data["format_version"]), 5)
+	assert_eq(int(data["format_version"]), WorldSerializer.FORMAT_VERSION)
 	assert_eq(data["races"][0]["nom"], "Elfes sylvains")
 	var r := WorldSerializer.load_world(dir, reg, null, _parts())
 	assert_eq(r.error, "")
@@ -656,3 +656,101 @@ func test_la_session_recharge_ses_races():
 	var s2 := WorldSession.new(s._worlds_root)
 	assert_eq(s2.load_world_dir(s.dir_name).error, "")
 	assert_eq(s2.world.race_by_id(1).name, "Gens")
+
+
+# --- The simulation, format 6 (ADR-0017 §6) -----------------------------------------------------------------
+
+func _sim_session(dir_root: String) -> WorldSession:
+	var s := WorldSession.new(dir_root)
+	s.new_world("Serveur", "7", WorldSession.Template.VIERGE)
+	return s
+
+
+func _sim_signature(w: WorldData) -> String:
+	var st := w.sim
+	var advs := st.adventurers.map(func(a: Adventurer): return a.to_dict())
+	return JSON.stringify([st.clock.minutes, st.clock.paused, st.settings.to_dict(), st.arrival, st.opened,
+		st.world_changes, st.next_id, str(st.rng_state), advs])
+
+
+func _reload(s: WorldSession) -> WorldSession:
+	assert_eq(s.save(), OK)
+	var s2 := WorldSession.new(s._worlds_root)
+	assert_eq(s2.load_world_dir(s.dir_name).error, "")
+	return s2
+
+
+func test_simulation_aller_retour():
+	var s := _sim_session(tmp_dir())
+	s.world.sim.settings.patience_index = 3
+	for i in 400:
+		s.step_simulation(0.5)
+	var st := s.world.sim
+	assert_true(st.online().size() > 0, "quelqu'un en ligne")
+	var data_dir := s._worlds_root.path_join(s.dir_name)
+	var s2 := _reload(s)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(data_dir.path_join("world.json")))
+	assert_eq(int(data["format_version"]), 6)
+	assert_true(data.has("simulation"))
+	assert_eq(_sim_signature(s2.world), _sim_signature(s.world))
+	assert_eq(s2.world.sim.place_changed, st.place_changed)
+	assert_eq(s2.world.sim.chunks_unlocked, st.chunks_unlocked)
+	# two loads of the same save then run the same way
+	var s3 := WorldSession.new(s._worlds_root)
+	s3.load_world_dir(s.dir_name)
+	for i in 200:
+		s2.step_simulation(0.5)
+		s3.step_simulation(0.5)
+	assert_eq(s2.world.sim.adventurers.map(func(a): return a.pos), s3.world.sim.adventurers.map(func(a): return a.pos))
+
+
+func test_sauvegarde_pendant_une_conversation():
+	var s := _sim_session(tmp_dir())
+	s.world.sim.settings.opening_count = 2
+	s.step_simulation(0.016)
+	var st := s.world.sim
+	for i in 400:
+		if st.online().size() == 2:
+			break
+		s.step_simulation(0.5)
+	var a: Adventurer = st.adventurers[0]
+	var b: Adventurer = st.adventurers[1]
+	b.pos = a.pos + Vector2(20, 0)
+	s.simulation.start_talk(a, b)
+	s.step_simulation(0.5)
+	var s2 := _reload(s)
+	var a2: Adventurer = s2.world.sim.by_id(a.id)
+	var b2: Adventurer = s2.world.sim.by_id(b.id)
+	assert_true(a2.online and b2.online)
+	for x in [a2, b2]:
+		assert_eq(x.talk_with, -1)
+		assert_eq(x.activity, "")
+		assert_eq(s2.simulation.talk_starter(x.id), -1)
+		assert_true(x.session_end > s2.world.sim.clock.minutes)
+	s2.step_simulation(1.5)
+	assert_true(a2.activity != "" and b2.activity != "")
+
+
+func test_monde_de_format_5_ouvre_son_serveur():
+	var s := _sim_session(tmp_dir())
+	assert_eq(s.save(), OK)
+	var dir := s._worlds_root.path_join(s.dir_name)
+	_edit_json(dir, func(d: Dictionary): d["format_version"] = 5; d.erase("simulation"))
+	var s2 := WorldSession.new(s._worlds_root)
+	assert_eq(s2.load_world_dir(s.dir_name).error, "")
+	assert_false(s2.world.sim.opened)
+	s2.step_simulation(0.016)
+	assert_true(s2.world.sim.opened)
+	assert_eq(s2.world.sim.adventurers.size(), 8)
+
+
+func test_race_inconnue_fait_partir():
+	var s := _sim_session(tmp_dir())
+	s.step_simulation(0.016)
+	var a: Adventurer = s.world.sim.adventurers[0]
+	a.race_id = 99
+	var s2 := _reload(s)
+	var a2: Adventurer = s2.world.sim.by_id(a.id)
+	assert_eq(a2.status, Adventurer.Status.PARTI)
+	assert_eq(a2.depart["raison"], "race")
+	assert_true(a2.race_snapshot.is_empty())

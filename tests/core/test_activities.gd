@@ -79,7 +79,9 @@ func test_un_explorateur_decouvre_puis_a_fait_le_tour():
 		if a.journal.any(func(e): return e.k == "pense" and e.txt == "J'ai fait le tour."):
 			done = true
 			break
-	assert_true(_entries(a, "decouvre").size() >= 2, str(_entries(a, "decouvre").size()))
+	assert_false(_entries(a, "decouvre").is_empty())
+	for c in near:
+		assert_true(a.visites.has(c), "case %s visitée" % c)
 	assert_true(done, "J'ai fait le tour.")
 	assert_true(a.plaintes.has("tour"))
 
