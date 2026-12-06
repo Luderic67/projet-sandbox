@@ -95,8 +95,8 @@ static func draw(canvas: CanvasItem, id: String, rect: Rect2, color: Color, widt
 				var d := Vector2.RIGHT.rotated(i * PI / 4.0)
 				p.line([Vector2(12, 12) + d * 7, Vector2(12, 12) + d * 9.5])
 		"moon":
-			p.arc(Vector2(12, 12), 8, deg_to_rad(-50), deg_to_rad(230))
-			p.arc(Vector2(12, 1), 7.07, deg_to_rad(43.9), deg_to_rad(136.1))
+			p.arc(Vector2(12, 12), 8, deg_to_rad(45), deg_to_rad(315))
+			p.arc(Vector2(21, 12), 6.57, deg_to_rad(120.5), deg_to_rad(239.5))
 		"pause":
 			p.line([Vector2(9, 6), Vector2(9, 18)])
 			p.line([Vector2(15, 6), Vector2(15, 18)])

@@ -957,6 +957,11 @@ func step_simulation(real_delta: float) -> void:
 	simulation.step(real_delta)
 
 
+## Marks the world as changed outside the history (the players' settings).
+func mark_dirty() -> void:
+	_set_dirty(true)
+
+
 func toggle_pause() -> void:
 	world.sim.clock.paused = not world.sim.clock.paused
 

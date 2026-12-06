@@ -21,7 +21,8 @@ const MAX_COMPLAINTS := 20 ## per key
 const MEET_COOLDOWN := 15.0 ## game minutes before the same two meet again
 const REASON_WINDOW := 4320.0 ## game minutes (3 days)
 const RETURN_MOOD := 60.0
-const NOON := 720.0
+const NOON := 720
+const HOURLY_KEEP := 48.0
 const RESUME_MIN := 5.0 ## game minutes an adventurer online at save time stays at least
 const TOUR_THOUGHT := "J'ai fait le tour."
 
@@ -103,6 +104,8 @@ func step(real_delta: float) -> void:
 	if advanced <= 0.0:
 		return
 	var now := state.clock.minutes
+	if floorf((now - advanced) / 60.0) < floorf(now / 60.0):
+		_snapshot(floorf(now / 60.0) * 60.0)
 	if floorf((now - advanced - NOON) / GameClock.MINUTES_PER_DAY) < floorf((now - NOON) / GameClock.MINUTES_PER_DAY):
 		check_returns(now)
 	_schedule(now, advanced)
@@ -110,6 +113,13 @@ func step(real_delta: float) -> void:
 	_talk_tick(now)
 	_move(real_delta)
 	state.rng_state = rng.state
+
+
+## Keeps the figures of the hour that just struck (at most HOURLY_KEEP of them).
+func _snapshot(t: float) -> void:
+	state.hourly.append({"t": t, "online": SimStats.online_count(state), "mood": SimStats.mood_avg(state)})
+	if state.hourly.size() > HOURLY_KEEP:
+		state.hourly.pop_front()
 
 
 func force_think(id: int) -> void:

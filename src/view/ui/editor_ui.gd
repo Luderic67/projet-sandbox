@@ -93,6 +93,9 @@ var _rect_dragging := false
 var _drag_start := Vector2.ZERO
 var _drag_shift := false
 var _bubbles: BubbleLayer
+var _hud: HudBar
+var _clock: ClockChip
+var _sim_settings: SimSettingsPanel
 
 
 func setup(session: WorldSession, world_view: WorldView, camera: CameraController) -> void:
@@ -110,6 +113,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_build_tool_panel()
 	_build_layers_panel()
 	_build_status_bar()
+	_build_sim_hud()
 	_build_race_editor()
 	_build_dialogs()
 	get_tree().auto_accept_quit = false # closing goes through request_quit()
@@ -409,6 +413,37 @@ func _tool_names() -> Array:
 
 
 ## The race editor, full screen between the top bar and the status bar, shown by the « Races » tab.
+## The figures bar right of the tools, the clock in the middle, both just under the top bar (Carte tab only).
+func _build_sim_hud() -> void:
+	_hud = HudBar.new()
+	_hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	add_child(_hud)
+	_hud.bind(_session)
+	_clock = ClockChip.new()
+	_clock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_clock.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_clock.position.y = TOOL_PANEL_TOP
+	add_child(_clock)
+	_clock.bind(_session)
+	_sim_settings = SimSettingsPanel.new()
+	_sim_settings.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_sim_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_sim_settings.position.y = TOOL_PANEL_TOP + 48.0
+	_sim_settings.visible = false
+	add_child(_sim_settings)
+	_sim_settings.bind(_session)
+	_clock.settings_requested.connect(func():
+		_sim_settings.refresh()
+		_sim_settings.visible = not _sim_settings.visible)
+	_session.world_replaced.connect(func(_w): _sim_settings.refresh(); _hud.refresh())
+	_place_sim_hud()
+
+
+## The figures bar follows the right edge of the tool panel.
+func _place_sim_hud() -> void:
+	_hud.position = Vector2(_tool_panel.position.x + _tool_panel.size.x + 12.0, TOOL_PANEL_TOP)
+
+
 func _build_race_editor() -> void:
 	_race_editor = RaceEditor.new()
 	_race_editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -430,6 +465,10 @@ func set_tab(t: int) -> void:
 	_race_editor.visible = races
 	_tool_panel.visible = not races
 	_layers_panel.visible = not races
+	_hud.visible = not races
+	_clock.visible = not races
+	if races:
+		_sim_settings.visible = false
 	_world_view.visible = not races
 	_camera.set_process_unhandled_input(not races)
 	_camera.set_process(not races)
@@ -761,6 +800,13 @@ func _show_message(text: String) -> void:
 
 ## While a stroke is in progress, mouse moves and the release are followed even over the panels.
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_SPACE \
+			and not _typing():
+		_session.toggle_pause()
+		_clock.refresh()
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+		return
 	if _decor_stroking or _moving or _rect_dragging:
 		var pos := _world_view.get_global_mouse_position()
 		var release: bool = event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT
@@ -782,6 +828,14 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_session.stroke_to(_world_view.get_global_mouse_position())
 		_end_stroke()
+
+
+## True while a text field has the keyboard (Space then types a space).
+func _typing() -> bool:
+	if not is_inside_tree():
+		return false
+	var f := get_viewport().gui_get_focus_owner()
+	return f is LineEdit or f is TextEdit
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -828,6 +882,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if _session == null:
 		return
+	_place_sim_hud()
 	var mouse := _world_view.get_global_mouse_position()
 	var c := WorldData.chunk_coord_at(mouse)
 	if _tab == Tab.RACES:
