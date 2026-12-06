@@ -1,0 +1,22 @@
+{
+  "humains": ["Aldric", "Tomas", "Nessa", "Ysolde", "Bertrand", "Clémence", "Gauvin", "Héloïse", "Jorund", "Maëlle",
+    "Renaud", "Sybille", "Thibault", "Aveline", "Corentin", "Ermengarde", "Gaspard", "Isaure", "Lothaire", "Mathilde",
+    "Odon", "Perrine", "Quentin", "Roseline", "Séverin", "Tiphaine", "Ulric", "Victorine", "Yvain", "Brunehaut",
+    "Amaury", "Bérénice"],
+  "orcs": ["Brakka", "Mork", "Thrag", "Grosha", "Durbag", "Ushnar", "Krugga", "Ogrim", "Zagra", "Borgul",
+    "Narzhak", "Gashna", "Rukh", "Skarra", "Torvak", "Uzbag", "Grakka", "Mogra", "Dhurz", "Varkha",
+    "Hrogg", "Lugza", "Brukk", "Shagra", "Gorbash", "Yazhka", "Throkk", "Murza", "Krell", "Ozgra",
+    "Dragha", "Ghorza"],
+  "elfes": ["Liora", "Eldrin", "Selwyn", "Aerith", "Caelan", "Elenwë", "Faelar", "Galathil", "Ilyana", "Lirael",
+    "Mirwen", "Naeris", "Oriel", "Saelis", "Thalion", "Vaelis", "Ysmeir", "Anwen", "Celebrin", "Elaria",
+    "Finrel", "Halveth", "Iselle", "Lothren", "Melian", "Nimriel", "Rhovan", "Sylmar", "Tauriel", "Ylvaen",
+    "Aranel", "Erevan"],
+  "lapinins": ["Pomme", "Trèfle", "Noisette", "Brindille", "Cardamome", "Doucette", "Escargotte", "Figue", "Grelot", "Houppe",
+    "Iris", "Jujube", "Luzerne", "Mirabelle", "Nougat", "Pistache", "Quenotte", "Radis", "Sauge", "Tilleul",
+    "Ulmette", "Violette", "Biscotte", "Chicorée", "Dent-de-lion", "Frimousse", "Guimauve", "Persil", "Réglisse", "Velours",
+    "Bouton", "Coquelicot"],
+  "commune": ["Gundra", "Bolgar", "Arn", "Bryn", "Cael", "Dagny", "Edda", "Fenn", "Garrick", "Hilde",
+    "Ivo", "Jarl", "Kesta", "Lorn", "Mira", "Nils", "Orla", "Pell", "Runa", "Soren",
+    "Tova", "Ulla", "Vidar", "Wynn", "Yrsa", "Zev", "Asha", "Brom", "Cira", "Dorn",
+    "Elka", "Frey", "Gilda", "Harl", "Inga", "Kell"]
+}
