@@ -4,6 +4,12 @@ extends RefCounted
 
 const KINDS := ["connexion", "deconnexion", "pense", "dit", "repond", "rencontre", "decouvre", "cherche", "renonce",
 	"depart", "retour"]
+## Journal filters of this palier: filter key -> kinds it shows.
+const FILTERS := {"pensees": ["pense"], "paroles": ["dit", "repond"], "rencontres": ["rencontre"],
+	"connexions": ["connexion", "deconnexion", "depart", "retour"], "decouvertes": ["decouvre"]}
+## Filters of the next paliers, shown greyed: [key, label, what brings them].
+const FUTURE_FILTERS := [["combats", "Combats", "les combats"], ["butin", "Butin", "les objets"],
+	["echanges", "Échanges", "l'hôtel des ventes"], ["quetes", "Quêtes", "les quêtes"], ["metiers", "Métiers", "les métiers"]]
 
 var t := 0.0
 var k := ""

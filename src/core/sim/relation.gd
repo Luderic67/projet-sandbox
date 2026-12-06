@@ -8,6 +8,14 @@ var rencontres := 0
 var derniere := 0.0
 
 
+func label() -> String:
+	if affinite >= SimTuning.FRIEND:
+		return "Ami"
+	if affinite < SimTuning.FROISSE:
+		return "Le froisse"
+	return "Connaissance"
+
+
 func to_dict() -> Dictionary:
 	return {"other": other, "affinite": affinite, "rencontres": rencontres, "derniere": derniere}
 
