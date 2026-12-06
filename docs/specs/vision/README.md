@@ -46,7 +46,7 @@ Ici :
 
 ### Référence visuelle
 
-Les maquettes du brainstorming sont dans `.superpowers/brainstorm/`, un dossier local non versionné :
+Les maquettes de référence sont dans `docs/maquettes/` (copiées le 2026-12-06 depuis le dossier local du brainstorming) :
 
 - `direction-artistique-v2.html` : **la référence validée** pour le terrain, l'eau, les chemins, les arbres, les personnages et le pixel art des objets ;
 - `maisons.html` : les trois options pour les bâtiments ;

@@ -1,0 +1,126 @@
+# Guide de reprise du projet
+
+Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-06**.
+
+## Le jeu
+
+Un **jeu de gestion sandbox pour Steam** où le joueur conçoit son propre MMO et le fait vivre. Le monde est peuplé d'**aventuriers simulés**, pas de vrais joueurs. Le joueur est un **spectateur** : il crée le monde, les races (et plus tard les stats, classes, objets, quêtes), puis regarde les aventuriers vivre, lit ce qu'ils pensent et ajuste son monde pour garder ses abonnés. Inspirations : MMOS (MMO Simulator), RimWorld, Dofus.
+
+- Vision complète : [`docs/specs/vision/README.md`](docs/specs/vision/README.md)
+- Contexte produit et marque : [`PRODUCT.md`](PRODUCT.md)
+- Feuille de route : [`docs/specs/roadmap/README.md`](docs/specs/roadmap/README.md)
+
+## Prérequis
+
+- **Windows** (le projet est développé sous Windows 11).
+- **Godot 4.7.2 stable, version standard** (pas la version .NET), en **GDScript** uniquement (ADR-0001). Moteur de rendu **Compatibility** (OpenGL).
+  - Emplacement attendu : un dossier `Godot 4.7.2` **à côté** du dossier du projet, avec `Godot_v4.7.2-stable_win64.exe` (fenêtre) et `Godot_v4.7.2-stable_win64_console.exe` (console, pour les tests).
+  - Sinon, définir la variable d'environnement `GODOT` vers l'exécutable.
+- **Git Bash** (fourni avec Git pour Windows) pour lancer `run_tests.sh`.
+- Rien d'autre : pas de dépendance externe, pas de gestionnaire de paquets.
+
+## Lancer le jeu
+
+- **Double-clic sur `Lancer le jeu.bat`** à la racine. Il importe les ressources nouvelles (utile après un clone ou un `git pull`), puis ouvre le jeu.
+- Depuis un terminal, les options de debug se passent après `--` :
+
+  ```
+  "Lancer le jeu.bat" -- --demo-adventurers
+  ```
+
+- Pour l'éditeur Godot : ouvrir Godot 4.7.2, « Importer », choisir `project.godot`.
+
+Options de debug (builds de debug seulement, décrites en tête de [`src/main.gd`](src/main.gd)) :
+
+| Option | Effet |
+|---|---|
+| `--screenshot=<chemin.png>` | enregistre une capture 3 s après le démarrage, puis quitte (sert à vérifier un rendu sans regarder l'écran) |
+| `--advance-sim=<n>` | fait avancer les aventuriers avant la capture (n × 2 pas de 0,5 s ; environ n minutes de jeu) |
+| `--focus=x,y,zoom` | place la caméra (unités du monde, facteur de zoom) |
+| `--demo-adventurers` | forêt autour du point d'arrivée, 12 aventuriers à 18:00, la caméra suit le premier |
+| `--bench-adventurers` | mesures de l'ADR-0017 §7 (12 puis 300 aventuriers), puis quitte |
+| `--demo-*`, `--bench-*` | démos et mesures des paliers précédents (sols, calques, détails, décor, races) |
+| `--tab=races`, `--tool=<n>` | ouvre sur l'éditeur de races, ou sur un outil |
+| `--unlock-all` | débloque tous les blocs (comme F9) |
+
+## Tester
+
+```
+./run_tests.sh                       # toute la suite (environ 1 min, 509 tests au 2026-12-06)
+TEST_FILTER=player_registry ./run_tests.sh   # seulement les fichiers dont le nom contient ce texte
+```
+
+- Lanceur maison (ADR-0009) : [`tests/run_tests.gd`](tests/run_tests.gd), classe de base [`tests/test_case.gd`](tests/test_case.gd) (`assert_eq`, `assert_true`, `assert_false`, `assert_null`, `assert_not_null`, `assert_almost_eq`, `tmp_dir()`, `before_each`, `after_each`).
+- **Une erreur de script fait échouer la suite**, même si les assertions passent. La sortie doit rester propre : pas de « RID leaked » à la fermeture (un nœud orphelin ou une ressource statique non libérée).
+- `tests/core/` teste les données sans affichage ; `tests/view/` teste l'interface et l'affichage en headless (les données, pas les pixels). Les noms des tests sont en français.
+- Les rendus se vérifient par des captures (`--screenshot`) qu'on regarde.
+
+## Architecture
+
+- **Données et affichage séparés** (ADR-0002) :
+  - `src/core/` : le modèle, sans nœud d'affichage, testable en headless. La façade est [`WorldSession`](src/core/world_session.gd) (monde, historique d'annulation, sauvegarde, simulation). La simulation des aventuriers est dans `src/core/sim/`.
+  - `src/view/` : l'affichage et l'interface. L'interface d'édition est [`EditorUI`](src/view/ui/editor_ui.gd) ; celle des aventuriers est dans `src/view/ui/sim/`.
+  - [`src/main.gd`](src/main.gd) assemble le tout (scène `scenes/main.tscn`).
+- **Contenu défini par données** (ADR-0005) : `data/*.json` (sols, détails, décors, races d'exemple, pièces de personnages, noms, phrases, génération).
+- **Sauvegarde lisible** (ADR-0004), **annulation par commandes** (ADR-0007), **carte libre par blocs** débloqués au fil du jeu (ADR-0003).
+- `prototypes/` : essais techniques isolés. `assets/icons/` : icônes.
+
+## Documentation et conventions
+
+- **Tout est en français** : documents, messages de commit, réponses à l'utilisateur. Le code et ses commentaires sont en anglais ; les textes affichés au joueur en français.
+- [`docs/specs/<domaine>/README.md`](docs/specs/README.md) : **fonctionnel uniquement** (ce que le joueur voit et fait, les règles du jeu). Jamais de code, de format de fichier, de nœud ou de chiffre de performance.
+- [`docs/adr/`](docs/adr/README.md) : **toutes les décisions techniques, datées** (`AAAA-MM-JJ-NNNN-titre.md`, modèle `0000-modele.md`, index dans le README). On ne réécrit **jamais** un ADR accepté : on ajoute une note « *Mise à jour (date, tâche N)* » ou on le remplace par un nouvel ADR. Toute décision technique nouvelle a son ADR dans le même changement que le code.
+- `docs/plans/` : un plan d'implémentation par palier, en français, découpé en « ### Task N: ».
+- `docs/maquettes/` : les maquettes HTML validées par l'utilisateur, qui font référence pour l'aspect. Ouvrir dans un navigateur.
+- Commits : en français, préfixés (`feat:`, `fix:`, `docs:`, `chore:`). Ajouter les fichiers un par un (pas de `git add -A`).
+- **Une branche par palier**, chacune partant de la précédente (voir « État actuel »).
+
+## Façon de travailler avec l'utilisateur
+
+L'utilisateur est développeur ; il construit le jeu avec une IA, sans compétences en graphisme (les visuels sont produits par le code). Projet long, sans échéance.
+
+1. **On avance par petits paliers**, chacun testable de lui-même. On ne passe au suivant que lorsque le précédent tient.
+2. **Conception d'abord** : on discute le palier, on montre des **maquettes HTML** dans le navigateur, l'utilisateur choisit visuellement. Les choix tranchés sont écrits dans la spec : **ne pas les redemander**.
+3. Puis la **spec** (fonctionnel) et l'**ADR** (technique), puis le **plan**, que l'utilisateur relit.
+4. **Implémentation en TDD** : un test qui échoue, le code, la suite verte, un commit par tâche. Les écarts au plan sont notés comme décisions et rapportés à la fin.
+5. Captures d'écran pour vérifier l'aspect ; le palier passe « **En vérification** » dans la feuille de route et l'index des specs. L'utilisateur le teste et le valide.
+6. **Ne jamais pousser, fusionner ni supprimer une branche sans l'accord explicite de l'utilisateur.**
+
+Direction artistique :
+- **Monde** : 2D peinte, couleurs sourdes et terreuses, vue de dessus façon RimWorld (maquette `docs/maquettes/direction-artistique-v2.html`). Icônes d'objets en pixel art 16 px.
+- **Interface** : épurée, moderne, simple. Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles aux couleurs sourdes, panneaux translucides), **WareTrack** (cartes blanc cassé, ombres douces, typo sans empattement nette, pastilles de statut), **Northgard** (bord de carte en fondu au noir et brume froide).
+- **Rejeté** comme « cheap » : parchemin, ornements fantasy, polices à empattement, bulles de BD classiques, texte flottant, lavis d'encre.
+
+## État actuel (2026-12-06)
+
+Les branches sont **empilées** : chacune part de la précédente et contient tout ce qui la précède. **`main` ne contient que le palier 0** ; aucune branche de palier n'a encore été fusionnée, en attendant la validation de l'utilisateur.
+
+| Branche | Contenu | Statut |
+|---|---|---|
+| `main` | palier 0 · socle | Fait |
+| `palier-1-terrain` | 1 · terrain et terraforming | En vérification |
+| `palier-1b-calques` | 1b · calques et détails | En vérification |
+| `palier-1c-sols` | 1c · sols et détails enrichis | En vérification |
+| `palier-3-decor` | 3 · décor | En vérification |
+| `palier-races` | races · apparence | En vérification |
+| **`palier-aventuriers`** | **aventuriers (phase B)** : le travail le plus récent, **à partir duquel continuer** | En vérification |
+
+ADR à faire évoluer :
+- **ADR-0014, 0016, 0017** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers).
+
+## Ce qui vient ensuite
+
+- **Faire valider le palier Aventuriers** par l'utilisateur (`--demo-adventurers` est fait pour ça), puis corriger ses retours.
+- Points mineurs connus du palier Aventuriers, non traités :
+  - sous environ 1 350 px de large, le tableau du registre des joueurs déborde sous la colonne de la fiche ;
+  - un aventurier suivi peut disparaître entièrement derrière la couronne d'un arbre (une silhouette visible à travers le décor aiderait) ;
+  - Échap ferme la fiche mais pas le registre.
+- **Deux petits paliers d'interface restent à spécifier** (la spec des aventuriers les cite, aucun document n'existe encore) :
+  - la **charte de l'interface** : panneaux translucides sombres, cartes blanc cassé, icônes au trait, pastilles de statut, appliqués à tout l'éditeur ;
+  - le **fondu de brume** en bordure de carte : les blocs verrouillés se fondent au noir avec une brume froide, au lieu de la grille (maquette `docs/maquettes/bordure-brume.html`).
+- Puis la **refonte de l'interface** avec le **dock d'outils en bas de l'écran** (maquette `docs/maquettes/aventuriers-registre.html`), et la suite de la feuille de route (palier 2 · eau et chemins, etc.).
+
+## Fichiers locaux non versionnés
+
+- `.superpowers/` : brouillons des maquettes de brainstorming et registres d'exécution des plans. Tout ce qui fait référence en a été copié dans `docs/` ; on peut s'en passer.
+- `.godot/` : cache d'import de Godot, recréé automatiquement.

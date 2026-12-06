@@ -1,0 +1,250 @@
+<h2>Les bâtiments : quelle approche ?</h2>
+<p class="subtitle">Le monde, les personnages et la palette sont ceux de la v2. Seul le traitement du bâtiment change : une auberge au bord du chemin. Pour l'option 1, <b>passe la souris sur l'image</b> pour voir l'intérieur apparaître.</p>
+
+<style>
+  .hgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 1100px) { .hgrid { grid-template-columns: 1fr; } }
+  .hgrid canvas { width: 100%; height: auto; display: block; border-radius: 3px; }
+</style>
+
+<div class="options hgrid">
+  <div class="option" data-choice="1-toits-survol" onclick="toggleSelect(this)">
+    <div class="content" style="width:100%">
+      <canvas id="h1" width="480" height="320"></canvas>
+      <h3 style="margin-top:8px">1 · Toits visibles, intérieur au survol</h3>
+      <p>Vu de loin, le village a de vrais toits (tuiles, cheminée qui fume). Au zoom ou au survol, le toit s'efface et on voit l'intérieur et ce que font les aventuriers.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="2-facades-3-4" onclick="toggleSelect(this)">
+    <div class="content" style="width:100%">
+      <canvas id="h2" width="480" height="320"></canvas>
+      <h3 style="margin-top:8px">2 · Vue 3/4 avec façades</h3>
+      <p>On voit le toit et la façade avant : colombages, fenêtres éclairées, porte, enseigne. C'est plus « carte postale » et plus de caractère, mais on ne voit pas l'intérieur.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="3-interieur-colombages" onclick="toggleSelect(this)">
+    <div class="content" style="width:100%">
+      <canvas id="h3" width="480" height="320"></canvas>
+      <h3 style="margin-top:8px">3 · Intérieur permanent, murs travaillés</h3>
+      <p>Comme la v2 (toujours sans toit), mais avec des murs à colombages, des poutres d'angle et un vrai seuil. C'est la vue la plus « gestion » : tout est visible en permanence.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+  function shade(hex, f) {
+    const n = parseInt(hex.slice(1), 16);
+    return 'rgb(' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f)))).join(',') + ')';
+  }
+  const Wd = 480, Ht = 320;
+  function vnoise(seed, cell) {
+    const r = rng(seed), gw = Math.ceil(Wd / cell) + 2, gh = Math.ceil(Ht / cell) + 2, g = [];
+    for (let i = 0; i < gw * gh; i++) g.push(r());
+    const s = t => t * t * (3 - 2 * t);
+    return (x, y) => { const gx = x / cell, gy = y / cell, x0 = gx | 0, y0 = gy | 0, u = s(gx - x0), v = s(gy - y0);
+      const a = g[y0 * gw + x0], b = g[y0 * gw + x0 + 1], c = g[(y0 + 1) * gw + x0], d = g[(y0 + 1) * gw + x0 + 1];
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  }
+  const roadY = x => 272 + Math.sin(x / 120) * 6;
+  const n1 = vnoise(1, 90), n2 = vnoise(2, 30), n3 = vnoise(3, 9);
+  const B = { x: 120, y: 48, w: 230, h: 150, door: 235 };   // inn footprint
+
+  function ground(ctx) {
+    const R = rng(11), img = ctx.createImageData(Wd, Ht), d = img.data;
+    for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) {
+      const dy = Math.abs(y - roadY(x)), f = n1(x, y) * .6 + n2(x, y) * .3 + n3(x, y) * .1, grain = (R() - .5) * 14;
+      const nearDoor = Math.abs(x - B.door) < 11 && y > B.y + B.h && y < roadY(x);
+      let c;
+      if (dy < 15 || nearDoor) { const rut = !nearDoor && Math.abs(dy - 7) < 1.6;
+        c = rut ? [100 + grain, 84 + grain, 62 + grain] : [122 + f * 18 + grain, 103 + f * 14 + grain, 78 + f * 10 + grain]; }
+      else { c = [80 + f * 34, 96 + f * 30, 56 + f * 16];
+        if (f > .58) { const t = Math.min(1, (f - .58) * 4); c = c.map((v, i) => v + ([116, 98, 72][i] - v) * t); }
+        c = c.map(v => v + grain); }
+      const i = (y * Wd + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    for (let i = 0; i < 300; i++) { const x = R() * Wd, y = R() * Ht; if (Math.abs(y - roadY(x)) < 17) continue;
+      ctx.strokeStyle = R() < .5 ? 'rgba(50,66,34,.55)' : 'rgba(140,150,90,.35)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2, y - 4); ctx.moveTo(x + 1, y); ctx.lineTo(x + 1, y - 5); ctx.moveTo(x + 2, y); ctx.lineTo(x + 4, y - 3); ctx.stroke(); }
+  }
+  function tree(ctx, t) {
+    ctx.fillStyle = 'rgba(10,14,8,.38)'; ctx.beginPath(); ctx.ellipse(t.x + 10, t.y + 10, t.s * 1.1, t.s * .9, 0, 0, 7); ctx.fill();
+    const r = rng((t.x * 7 + t.y * 13) | 0), blobs = [];
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + r(), dd = t.s * (.35 + r() * .35); blobs.push([t.x + Math.cos(a) * dd, t.y + Math.sin(a) * dd, t.s * (.5 + r() * .25)]); }
+    blobs.push([t.x, t.y, t.s * .7]);
+    ctx.fillStyle = '#161d11'; blobs.forEach(([x, y, s]) => { ctx.beginPath(); ctx.arc(x, y, s + 1.6, 0, 7); ctx.fill(); });
+    blobs.forEach(([x, y, s], k) => { ctx.fillStyle = ['#34472a', '#3d5230', '#2f4026'][k % 3]; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill(); });
+    blobs.forEach(([x, y, s]) => { ctx.fillStyle = 'rgba(120,140,80,.22)'; ctx.beginPath(); ctx.arc(x - s * .3, y - s * .35, s * .45, 0, 7); ctx.fill(); });
+  }
+  function pawn(ctx, x, y, cloth, hair) {
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x + 2, y + 7, 8, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#15130f'; ctx.beginPath(); ctx.roundRect(x - 8, y - 5, 16, 13, 5); ctx.fill();
+    ctx.fillStyle = cloth; ctx.beginPath(); ctx.roundRect(x - 6.5, y - 3.5, 13, 10, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 6, y + 2, 12, 4);
+    ctx.fillStyle = '#15130f'; ctx.beginPath(); ctx.arc(x, y - 8, 6.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#d2a986'; ctx.beginPath(); ctx.arc(x, y - 8, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = hair; ctx.beginPath(); ctx.arc(x, y - 9, 5, Math.PI, Math.PI * 2); ctx.fill(); ctx.fillRect(x - 5, y - 10, 10, 2);
+  }
+  function glow(ctx, x, y, r, a) {
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, `rgba(255,190,90,${a})`); g.addColorStop(1, 'rgba(255,150,60,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  function grade(ctx) {
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#efe4d0'; ctx.fillRect(0, 0, Wd, Ht);
+    ctx.globalCompositeOperation = 'source-over';
+    const v = ctx.createRadialGradient(Wd * .5, Ht * .45, 80, Wd * .5, Ht * .5, Wd * .7);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(8,6,4,.45)'); ctx.fillStyle = v; ctx.fillRect(0, 0, Wd, Ht);
+  }
+  function surroundings(ctx) {
+    [{ x: 40, y: 50, s: 20 }, { x: 60, y: 150, s: 16 }, { x: 420, y: 60, s: 19 }, { x: 440, y: 170, s: 15 }, { x: 395, y: 120, s: 11 }, { x: 30, y: 230, s: 12 }]
+      .forEach(t => tree(ctx, t));
+  }
+  function walkers(ctx) {
+    pawn(ctx, 70, 270, '#56687a', '#3a2a1c'); pawn(ctx, 330, 276, '#7a4a3a', '#1e1a16'); pawn(ctx, 352, 266, '#66664a', '#8a6a3a');
+    pawn(ctx, B.door + 18, B.y + B.h + 30, '#4a5a4a', '#c8b88a');
+  }
+
+  // ----- interior (used by option 1 on hover and option 3) -----
+  function interior(ctx, timber) {
+    const { x, y, w, h, door } = B, T = timber ? 11 : 9, R = rng(5);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(x + 8, y + 8, w, h);
+    for (let yy = y; yy < y + h; yy += 7) {
+      ctx.fillStyle = shade('#7a5a3a', .85 + R() * .25); ctx.fillRect(x, yy, w, Math.min(7, y + h - yy));
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x, yy + 6, w, 1);
+      for (let xx = x + (R() * 40 | 0); xx < x + w; xx += 40 + R() * 30) ctx.fillRect(xx, yy, 1, 7);
+    }
+    // furniture
+    const table = (tx, ty, tw, th) => { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(tx + 3, ty + 3, tw, th);
+      ctx.fillStyle = '#5e4128'; ctx.fillRect(tx, ty, tw, th); ctx.strokeStyle = '#1e1813'; ctx.lineWidth = 1.5; ctx.strokeRect(tx, ty, tw, th); };
+    const stool = (sx, sy) => { ctx.fillStyle = '#5e4128'; ctx.strokeStyle = '#1e1813'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(sx, sy, 4.5, 0, 7); ctx.fill(); ctx.stroke(); };
+    const barrel = (bx, by) => { ctx.fillStyle = '#6a4a2c'; ctx.strokeStyle = '#1e1813'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(bx, by, 8, 0, 7); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 7); ctx.stroke(); };
+    table(x + 20, y + 18, 100, 14); barrel(x + 140, y + 24); barrel(x + 160, y + 24);
+    ctx.fillStyle = '#55524c'; ctx.fillRect(x + w - 56, y + 14, 42, 20); ctx.strokeStyle = '#171513'; ctx.strokeRect(x + w - 56, y + 14, 42, 20);
+    ctx.fillStyle = '#2a1a10'; ctx.fillRect(x + w - 49, y + 18, 28, 12); glow(ctx, x + w - 35, y + 24, 40, .55);
+    ctx.fillStyle = '#ffb050'; ctx.fillRect(x + w - 43, y + 21, 4, 5); ctx.fillRect(x + w - 35, y + 20, 5, 7);
+    [[x + 30, y + 62], [x + 120, y + 62], [x + 55, y + 106], [x + 150, y + 106]].forEach(([tx, ty]) => {
+      table(tx, ty, 34, 22); stool(tx - 7, ty + 11); stool(tx + 41, ty + 11); stool(tx + 17, ty - 7); });
+    pawn(ctx, x + 48, y + 46, '#6a5060', '#5a3a22'); pawn(ctx, x + 175, y + 96, '#4a6070', '#1e1a16');
+    // walls
+    ctx.strokeStyle = '#171513'; ctx.lineWidth = T + 3; ctx.strokeRect(x + T / 2, y + T / 2, w - T, h - T);
+    ctx.strokeStyle = timber ? '#b3a283' : '#8e887d'; ctx.lineWidth = T; ctx.strokeRect(x + T / 2, y + T / 2, w - T, h - T);
+    if (timber) {
+      ctx.fillStyle = '#3e2c1c';
+      // continuous beam lines inside the plaster + posts
+      ctx.fillRect(x + 2, y + T / 2 - 1, w - 4, 2); ctx.fillRect(x + 2, y + h - T / 2 - 1, w - 4, 2);
+      ctx.fillRect(x + T / 2 - 1, y + 2, 2, h - 4); ctx.fillRect(x + w - T / 2 - 1, y + 2, 2, h - 4);
+      const post = (px, py) => { ctx.fillStyle = '#171513'; ctx.fillRect(px - 8, py - 8, 16, 16); ctx.fillStyle = '#4a3420'; ctx.fillRect(px - 6.5, py - 6.5, 13, 13); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(px - 6.5, py - 6.5, 13, 3); };
+      for (let px = x + T / 2; px <= x + w - T / 2 + 1; px += (w - T) / 4) { post(px, y + T / 2); post(px, y + h - T / 2); }
+      for (let py = y + T / 2 + (h - T) / 2; py < y + h - T; py += 999) { post(x + T / 2, py); post(x + w - T / 2, py); }
+      // stone sill under door
+      ctx.fillStyle = '#7a766e'; ctx.fillRect(door - 15, y + h - 2, 30, 8); ctx.strokeStyle = '#171513'; ctx.lineWidth = 1.2; ctx.strokeRect(door - 15, y + h - 2, 30, 8);
+    }
+    // door (open leaf)
+    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(door - 11, y + h - T - 1, 22, T + 2);
+    ctx.fillStyle = '#4e3520'; ctx.save(); ctx.translate(door - 11, y + h - T / 2); ctx.rotate(-1.2); ctx.fillRect(0, -2.5, 22, 5); ctx.restore();
+  }
+
+  // ----- option 1 : top-down roof -----
+  function roofTop(ctx) {
+    const { x, y, w, h, door } = B, o = 8, R = rng(21);
+    ctx.fillStyle = 'rgba(10,8,6,.4)'; ctx.fillRect(x + 12, y + 14, w + 4, h + 4);
+    const X = x - o, Y = y - o, W = w + 2 * o, H = h + 2 * o, mid = Y + H / 2;
+    const slope = (y0, y1, base) => {
+      for (let yy = y0, row = 0; yy < y1; yy += 8, row++) for (let xx = X - (row % 2) * 7; xx < X + W; xx += 14) {
+        const cx = Math.max(xx, X), cw = Math.min(xx + 14, X + W) - cx; if (cw <= 0) continue;
+        ctx.fillStyle = shade(base, .82 + R() * .3); ctx.fillRect(cx, yy, cw, Math.min(8, y1 - yy));
+        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(cx, yy + 7, cw, 1); ctx.fillRect(cx, yy, 1, Math.min(8, y1 - yy));
+      }
+    };
+    slope(Y, mid, '#8a5040'); slope(mid, Y + H, '#6a3a2e');
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(X, mid, W, H / 2);
+    ctx.fillStyle = '#9a6a52'; ctx.fillRect(X, mid - 3, W, 6); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(X, mid + 3, W, 1);
+    ctx.strokeStyle = '#171513'; ctx.lineWidth = 2; ctx.strokeRect(X, Y, W, H);
+    // chimney + smoke
+    const cx = x + w - 46, cy = Y + 14;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(cx + 5, cy + 5, 22, 22);
+    ctx.fillStyle = '#77736b'; ctx.fillRect(cx, cy, 22, 22); ctx.strokeStyle = '#171513'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, cy, 22, 22);
+    ctx.fillStyle = '#1e1a16'; ctx.fillRect(cx + 5, cy + 5, 12, 12);
+    [[8, -8, 9, .28], [18, -20, 12, .2], [30, -34, 15, .13], [44, -46, 18, .08]].forEach(([dx, dy, r, a]) => { ctx.fillStyle = `rgba(200,200,195,${a})`; ctx.beginPath(); ctx.arc(cx + 11 + dx, cy + 8 + dy, r, 0, 7); ctx.fill(); });
+    // hanging sign at the door
+    ctx.fillStyle = '#7a766e'; ctx.fillRect(door - 15, y + h + o - 2, 30, 8);
+    ctx.fillStyle = '#171513'; ctx.fillRect(door + 18, y + h + o - 1, 18, 13); ctx.fillStyle = '#6a4a2c'; ctx.fillRect(door + 19.5, y + h + o + .5, 15, 10);
+    ctx.fillStyle = '#e2c98a'; ctx.fillRect(door + 24, y + h + o + 3, 5, 5); ctx.fillRect(door + 29, y + h + o + 4, 2, 3);
+  }
+
+  // ----- option 2 : 3/4 facade -----
+  function facade(ctx) {
+    const { x, y, w, h, door } = B, R = rng(33), fh = 64, roofBottom = y + h - fh, o = 10;
+    ctx.fillStyle = 'rgba(10,8,6,.4)';
+    ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w + 34, y + 18); ctx.lineTo(x + w + 34, y + h + 14); ctx.lineTo(x + 20, y + h + 14); ctx.lineTo(x, y + h); ctx.fill();
+    // facade wall
+    ctx.fillStyle = '#b5a483'; ctx.fillRect(x, roofBottom, w, fh);
+    for (let i = 0; i < 400; i++) { ctx.fillStyle = `rgba(0,0,0,${R() * .06})`; ctx.fillRect(x + R() * w, roofBottom + R() * fh, 2, 2); }
+    ctx.fillStyle = '#6f6c66'; ctx.fillRect(x, y + h - 12, w, 12);
+    for (let xx = x; xx < x + w; xx += 16) { ctx.fillStyle = shade('#6f6c66', .8 + R() * .3); ctx.fillRect(xx + 1, y + h - 11, 14, 5); ctx.fillRect(xx + 9, y + h - 5, 14, 4); }
+    ctx.fillStyle = '#3e2c1c';
+    ctx.fillRect(x, roofBottom + 2, w, 5); ctx.fillRect(x, y + h - 16, w, 5);
+    for (let px = x; px <= x + w - 6; px += (w - 6) / 5) ctx.fillRect(px, roofBottom, 6, fh - 12);
+    ctx.strokeStyle = '#3e2c1c'; ctx.lineWidth = 4;
+    [[0, 1], [4, -1]].forEach(([i, s]) => { const px = x + (w - 6) / 5 * i + 6, pw = (w - 6) / 5 - 6; ctx.beginPath(); ctx.moveTo(px, s > 0 ? roofBottom + 7 : y + h - 16); ctx.lineTo(px + pw, s > 0 ? y + h - 16 : roofBottom + 7); ctx.stroke(); });
+    // windows
+    [[x + 64, roofBottom + 16], [x + w - 86, roofBottom + 16]].forEach(([wx, wy]) => {
+      glow(ctx, wx + 11, wy + 13, 30, .35);
+      ctx.fillStyle = '#171513'; ctx.fillRect(wx - 2, wy - 2, 26, 28); ctx.fillStyle = '#e8c070'; ctx.fillRect(wx, wy, 22, 24);
+      ctx.fillStyle = '#3e2c1c'; ctx.fillRect(wx + 10, wy, 2, 24); ctx.fillRect(wx, wy + 11, 22, 2);
+      ctx.fillStyle = '#5a6a3a'; ctx.fillRect(wx - 2, wy + 26, 26, 5);
+      ctx.fillStyle = '#a85a6a'; ctx.fillRect(wx + 2, wy + 25, 3, 3); ctx.fillRect(wx + 12, wy + 25, 3, 3);
+    });
+    // door
+    ctx.fillStyle = '#171513'; ctx.beginPath(); ctx.moveTo(door - 15, y + h); ctx.lineTo(door - 15, y + h - 36); ctx.arc(door, y + h - 36, 15, Math.PI, 0); ctx.lineTo(door + 15, y + h); ctx.fill();
+    ctx.fillStyle = '#5a3e24'; ctx.beginPath(); ctx.moveTo(door - 12, y + h); ctx.lineTo(door - 12, y + h - 36); ctx.arc(door, y + h - 36, 12, Math.PI, 0); ctx.lineTo(door + 12, y + h); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; for (let k = -8; k <= 8; k += 6) ctx.fillRect(door + k, y + h - 46, 1, 46);
+    ctx.fillStyle = '#c9a24a'; ctx.fillRect(door + 6, y + h - 22, 3, 3);
+    ctx.fillStyle = '#7a766e'; ctx.fillRect(door - 18, y + h, 36, 6);
+    // sign
+    ctx.fillStyle = '#171513'; ctx.fillRect(door + 22, roofBottom + 14, 28, 2); ctx.fillRect(door + 26, roofBottom + 16, 1, 6); ctx.fillRect(door + 45, roofBottom + 16, 1, 6);
+    ctx.fillRect(door + 22, roofBottom + 22, 28, 18); ctx.fillStyle = '#6a4a2c'; ctx.fillRect(door + 23.5, roofBottom + 23.5, 25, 15);
+    ctx.fillStyle = '#e2c98a'; ctx.fillRect(door + 31, roofBottom + 27, 7, 8); ctx.fillRect(door + 38, roofBottom + 28, 3, 5);
+    // roof (front slope seen from above-front)
+    const X = x - o, W = w + 2 * o, top = y - 6;
+    for (let yy = top, row = 0; yy < roofBottom + 6; yy += 9, row++) {
+      const t = (yy - top) / (roofBottom + 6 - top);
+      for (let xx = X - (row % 2) * 7; xx < X + W; xx += 14) {
+        const cx = Math.max(xx, X), cw = Math.min(xx + 14, X + W) - cx; if (cw <= 0) continue;
+        ctx.fillStyle = shade('#8a5040', (1.08 - t * .3) * (.85 + R() * .25)); ctx.fillRect(cx, yy, cw, Math.min(9, roofBottom + 6 - yy));
+        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(cx, yy + 8, cw, 1); ctx.fillRect(cx, yy, 1, 9);
+      }
+    }
+    ctx.fillStyle = '#a06a52'; ctx.fillRect(X, top - 4, W, 6);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x, roofBottom + 6, w, 6);
+    ctx.strokeStyle = '#171513'; ctx.lineWidth = 2; ctx.strokeRect(X, top - 4, W, roofBottom + 10 - top);
+    ctx.strokeRect(x, roofBottom + 6, w, fh - 6);
+    // chimney
+    const cx = x + w - 50, cy = top - 30;
+    ctx.fillStyle = '#77736b'; ctx.fillRect(cx, cy, 22, 40); ctx.fillStyle = '#5c5953'; ctx.fillRect(cx + 14, cy, 8, 40);
+    ctx.strokeStyle = '#171513'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, cy, 22, 40);
+    [[6, -10, 9, .28], [16, -22, 12, .2], [28, -34, 15, .12]].forEach(([dx, dy, r, a]) => { ctx.fillStyle = `rgba(200,200,195,${a})`; ctx.beginPath(); ctx.arc(cx + 11 + dx, cy + dy, r, 0, 7); ctx.fill(); });
+  }
+
+  function render(id, variant, hover) {
+    const ctx = document.getElementById(id).getContext('2d');
+    ground(ctx); surroundings(ctx);
+    if (variant === 1) hover ? interior(ctx, true) : roofTop(ctx);
+    if (variant === 2) facade(ctx);
+    if (variant === 3) interior(ctx, true);
+    walkers(ctx);
+    if (variant === 1) {
+      ctx.font = '600 11px system-ui'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(12,11,10,.9)'; ctx.fillStyle = '#efe6cf';
+      const t = hover ? 'Intérieur (survol)' : 'Survole pour voir l\'intérieur';
+      ctx.strokeText(t, 10, 18); ctx.fillText(t, 10, 18);
+    }
+    grade(ctx);
+  }
+  render('h1', 1, false); render('h2', 2); render('h3', 3);
+  const c1 = document.getElementById('h1');
+  c1.addEventListener('mouseenter', () => render('h1', 1, true));
+  c1.addEventListener('mouseleave', () => render('h1', 1, false));
+})();
+</script>
