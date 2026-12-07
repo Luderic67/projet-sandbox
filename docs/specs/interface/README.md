@@ -61,9 +61,11 @@ Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles 
 │   (contenu de la vue : Carte, Races ou Joueurs)                          │
 │                                                                          │
 │                                                x 1 204 · y 836  Bloc 3, 2  Zoom 100 %  60 i/s │
-│                 [ Carte │ Races │ Joueurs ┆ Économie  Quêtes ]          │
+│           [ Carte │ Races │ Joueurs ┆ Économie  Quêtes ┆ Debug* ]       │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
+
+\* en mode dev seulement.
 
 ### Ce qui est toujours là
 
@@ -81,6 +83,7 @@ Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles 
 
 - Trois vues : **Carte** (touche **C**), **Races** (touche **R**), **Joueurs** (touche **J**). Chaque bouton montre son icône, son nom en dessous et sa touche en petit dans un coin. La vue ouverte a le bouton givré.
 - Après un séparateur, les menus des paliers à venir, **grisés**, avec une bulle qui dit quand ils arrivent : **Économie** (« Arrive avec l'économie »), **Quêtes** (« Arrive avec les quêtes »). D'autres s'ajouteront avec leurs paliers.
+- En **mode dev** seulement (voir [Les outils de debug](../debug/README.md)), un dernier bouton **Debug** après un autre séparateur, avec une icône au trait. Il n'ouvre pas de vue : il ouvre et ferme le **panneau de debug** (en bas, à gauche de la colonne de droite, au-dessus de la barre d'état), et reste givré tant que le panneau est ouvert. La version publiée n'a ni ce bouton ni ce séparateur.
 - La touche **R**, quand des décors sont sélectionnés dans la vue Carte, continue de les tourner (Maj+R dans l'autre sens) ; sans sélection, elle ouvre les races.
 
 ## La vue Carte
@@ -202,5 +205,6 @@ Ces points n'étaient pas dans les maquettes ; ils sont écrits ici pour que l'u
 - Un clic sur l'**horloge** ouvre les réglages des joueurs (comme aujourd'hui), et cache la pile de messages le temps qu'ils sont ouverts.
 - La **vue Joueurs** efface le rail et les calques ; la vue Carte n'ouvre pas de fiche.
 - **Échap** ferme aussi le registre (point mineur relevé au palier Aventuriers).
+- Le bouton **Debug** (mode dev seulement, ajouté le 2026-12-07 avec les outils de debug) se place en dernier dans le dock, après un séparateur.
 - La fenêtre **Charger un monde** montre le nom et la date de la dernière sauvegarde, sans aperçu de la carte (la maquette montre une vignette de couleur, qui reste un exemple).
 - La liste des messages garde les derniers messages et a un bouton **Tout effacer**.
