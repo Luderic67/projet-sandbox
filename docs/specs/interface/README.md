@@ -39,7 +39,7 @@ Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles 
 - **Panneaux de verre sombre** : tout ce qui reste à l'écran pendant qu'on travaille (barres, rail d'outils, réglages, calques, dock). Fond nuit translucide qui floute la carte derrière, fin liseré clair, coins très arrondis, ombre douce.
 - **Cartes blanc cassé** : ce qui demande une lecture ou une décision (fenêtres, menu du monde, carte « ce qu'il cherche » de la fiche). Texte couleur encre, ombre portée douce.
 - **Texte** : une seule famille sans empattement, nette. Blanc givré sur le verre, encre sur le blanc cassé. Les chiffres qui bougent (heure, compteurs, coordonnées) gardent une largeur fixe pour ne pas trembler.
-- **Icônes** : au trait, sans remplissage, toutes du même trait.
+- **Icônes** : au trait, sans remplissage, toutes du même trait, prises dans le jeu d'icônes **Keyline** (keylineicons.com, style « trait », coins arrondis). Cela vaut pour tout le jeu : l'éditeur, mais aussi la fiche, le journal et le registre des aventuriers, et l'œil et le cadenas des calques. Seules les **émotes** des bulles gardent leur dessin : ce sont des visages du monde du jeu, pas des boutons. La toile « Refonte de l'interface · icônes Keyline » montre l'icône de chaque bouton.
 - **États** : le bouton actif prend un fond givré clair et son icône passe en sombre. Un bouton indisponible est pâli et dit pourquoi dans sa bulle d'aide.
 - **Couleurs de statut**, toujours sourdes : **vert** (bien, réussi, activé), **rouge brique** (erreur, action qui détruit), **or** (avertissement, modifications non sauvegardées).
 - **Contrôles** :
@@ -70,7 +70,9 @@ Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles 
 ### Ce qui est toujours là
 
 - **En haut à gauche, la barre des chiffres** : En ligne, Humeur, On se plaint, comme au palier Aventuriers.
-- **En haut au centre, l'horloge** : le jour et l'heure du jeu, une lune ou un soleil selon l'heure. **Espace** met en pause, comme aujourd'hui. Un clic sur l'horloge ouvre les **réglages des joueurs** (joueurs à l'ouverture, patience générale) juste en dessous ; un second clic les referme.
+- **En haut au centre, l'horloge** : le jour et l'heure du jeu, une lune ou un soleil selon l'heure.
+  - **Un clic sur l'horloge**, ou **Espace**, met en pause, comme aujourd'hui ; un second clic relance. En pause, l'horloge passe en blanc cassé et le signe **pause** remplace la lune ou le soleil.
+  - **Dans la pastille de l'horloge, à droite de l'heure, un petit bouton Réglages** (icône de curseurs) ouvre les **réglages des joueurs** (joueurs à l'ouverture, patience générale) juste en dessous ; un second clic les referme.
 - **Juste à droite de l'horloge, la cloche** : voir [Les messages](#les-messages).
 - **En haut à droite, le monde** :
   - **Annuler** et **Rétablir** (Ctrl+Z, Ctrl+Y), pâlis quand il n'y a rien à annuler ou à rétablir ;
@@ -202,7 +204,9 @@ Rien ne change, sauf l'ajout de **C** et **R** pour le dock.
 Ces points n'étaient pas dans les maquettes ; ils sont écrits ici pour que l'utilisateur les corrige s'il le faut.
 
 - La touche **R** garde la rotation de la sélection quand des décors sont sélectionnés, et ouvre les races sinon.
-- Un clic sur l'**horloge** ouvre les réglages des joueurs (comme aujourd'hui), et cache la pile de messages le temps qu'ils sont ouverts.
+- Un clic sur l'**horloge** met en pause, comme aujourd'hui. Les réglages des joueurs s'ouvrent avec un petit bouton **Réglages** dans la pastille de l'horloge (la cloche prend la place de l'ancien bouton), et cachent la pile de messages le temps qu'ils sont ouverts. *Corrigé le 2026-12-07 : la première version disait à tort qu'un clic sur l'horloge ouvrait les réglages.*
+- **En pause**, l'horloge passe en blanc cassé avec le signe pause, comme aujourd'hui (validé le 2026-12-07).
+- Les icônes viennent de **Keyline**, dans tout le jeu, sauf les émotes des bulles (validé le 2026-12-07).
 - La **vue Joueurs** efface le rail et les calques ; la vue Carte n'ouvre pas de fiche.
 - **Échap** ferme aussi le registre (point mineur relevé au palier Aventuriers).
 - Le bouton **Debug** (mode dev seulement, ajouté le 2026-12-07 avec les outils de debug) se place en dernier dans le dock, après un séparateur.
