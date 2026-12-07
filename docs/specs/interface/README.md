@@ -1,6 +1,6 @@
 # L'interface
 
-*Palier « Interface · charte et refonte » : tout l'éditeur passe dans la charte déjà posée par les aventuriers (verre sombre, cartes blanc cassé, icônes au trait), avec une nouvelle disposition de l'écran et des messages qui ne bloquent plus. Les choix techniques seront dans un ADR dédié.*
+*Palier « Interface · charte et refonte » : tout l'éditeur passe dans la charte déjà posée par les aventuriers (verre sombre, cartes blanc cassé, icônes au trait), avec une nouvelle disposition de l'écran et des messages qui ne bloquent plus. Les choix techniques sont dans l'[ADR-0019](../../adr/2026-12-07-0019-refonte-de-l-interface.md).*
 
 Maquettes validées (2026-12-06) : la toile « Refonte de l'interface » ([lien](https://claude.ai/artifact/VVkRAkhC4n3gNL4aa9CPqM), privée au compte de l'utilisateur). Ses sources sont copiées dans [`docs/maquettes/refonte-interface/`](../../maquettes/refonte-interface/README.md). Elles font référence pour l'aspect ; les chiffres, noms et sauvegardes qu'on y voit sont des exemples.
 
