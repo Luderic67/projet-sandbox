@@ -100,6 +100,10 @@ var _sheet: AdventurerSheet
 var _registry: PlayerRegistry
 var _registry_dim: ColorRect
 var _players_btn: Button
+## Dev mode (ADR-0018 §1): the debug tools exist only then. Read at setup(); tests may set it before.
+var dev_mode := OS.is_debug_build()
+var _debug_btn: Button
+var _debug_panel: DebugPanel
 const SHEET_MARGIN := 12.0
 const PICK_RADIUS := 10.0 # screen pixels around an adventurer's feet
 const REGISTRY_DIM := Color(6 / 255.0, 9 / 255.0, 12 / 255.0, 0.35) # the map darkens behind the registry
@@ -124,6 +128,8 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_build_sim_hud()
 	_build_sheet()
 	_build_registry()
+	if dev_mode:
+		_build_debug()
 	_build_race_editor()
 	_build_dialogs()
 	get_tree().auto_accept_quit = false # closing goes through request_quit()
@@ -172,6 +178,14 @@ func _build_top_bar() -> void:
 	_players_btn.tooltip_text = "Registre des joueurs (J)"
 	_players_btn.pressed.connect(func(): toggle_registry())
 	row.add_child(_players_btn)
+	if dev_mode:
+		_debug_btn = Button.new()
+		_debug_btn.text = "Debug"
+		_debug_btn.toggle_mode = true
+		_debug_btn.focus_mode = Control.FOCUS_NONE
+		_debug_btn.tooltip_text = "Outils de debug (mode dev seulement)"
+		_debug_btn.pressed.connect(func(): toggle_debug())
+		row.add_child(_debug_btn)
 	row.add_child(VSeparator.new())
 	_new_btn = _button("Nouveau", func(): _guard_unsaved(_open_new_dialog))
 	_load_btn = _button("Charger", func(): _guard_unsaved(_open_load_dialog))
@@ -521,6 +535,42 @@ func registry() -> PlayerRegistry:
 	return _registry
 
 
+## The debug panel (dev mode only, ADR-0018 §4): bottom right, over the status bar; its actions come from DebugActions.
+func _build_debug() -> void:
+	_debug_panel = DebugPanel.new()
+	_debug_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_debug_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_debug_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_debug_panel.offset_right = -SHEET_MARGIN
+	_debug_panel.offset_left = -SHEET_MARGIN - DebugPanel.WIDTH
+	_debug_panel.offset_bottom = -TOOL_PANEL_BOTTOM_MARGIN
+	_debug_panel.offset_top = -TOOL_PANEL_BOTTOM_MARGIN
+	_debug_panel.visible = false
+	add_child(_debug_panel)
+	DebugActions.register(_debug_panel, _session)
+	_debug_panel.visibility_changed.connect(func(): _debug_btn.set_pressed_no_signal(_debug_panel.visible))
+
+
+## Opens or closes the debug panel (the « Debug » button); it opens on the map.
+func toggle_debug() -> void:
+	if _debug_panel == null:
+		return
+	if not _debug_panel.visible and _tab != Tab.CARTE:
+		set_tab(Tab.CARTE)
+		if _tab != Tab.CARTE:
+			_debug_btn.set_pressed_no_signal(false)
+			return
+	_debug_panel.visible = not _debug_panel.visible
+
+
+func debug_button() -> Button:
+	return _debug_btn
+
+
+func debug_panel() -> DebugPanel:
+	return _debug_panel
+
+
 ## Under the figures bar, from the tools' left edge to the sheet's column, down to the status bar.
 func _place_registry() -> void:
 	var top := _hud.position.y + _hud.size.y + REGISTRY_GAP
@@ -572,6 +622,8 @@ func set_tab(t: int) -> void:
 		_sim_settings.visible = false
 		_sheet.close()
 		_registry.visible = false
+		if _debug_panel != null:
+			_debug_panel.visible = false
 	_world_view.visible = not races
 	_camera.set_process_unhandled_input(not races)
 	_camera.set_process(not races)
