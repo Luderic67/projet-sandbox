@@ -535,14 +535,15 @@ func registry() -> PlayerRegistry:
 	return _registry
 
 
-## The debug panel (dev mode only, ADR-0018 §4): bottom right, over the status bar; its actions come from DebugActions.
+## The debug panel (dev mode only, ADR-0018 §4): at the bottom, just left of the right column (layers, sheet), over the
+## status bar; its actions come from DebugActions.
 func _build_debug() -> void:
 	_debug_panel = DebugPanel.new()
 	_debug_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_debug_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_debug_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_debug_panel.offset_right = -SHEET_MARGIN
-	_debug_panel.offset_left = -SHEET_MARGIN - DebugPanel.WIDTH
+	_debug_panel.offset_right = -2.0 * SHEET_MARGIN - AdventurerSheet.WIDTH
+	_debug_panel.offset_left = _debug_panel.offset_right - DebugPanel.WIDTH
 	_debug_panel.offset_bottom = -TOOL_PANEL_BOTTOM_MARGIN
 	_debug_panel.offset_top = -TOOL_PANEL_BOTTOM_MARGIN
 	_debug_panel.visible = false

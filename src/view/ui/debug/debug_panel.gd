@@ -8,6 +8,7 @@ const WIDTH := 300.0
 
 var _list := VBoxContainer.new()
 var _result: Label
+var _result_line: HSeparator
 var _titles: Array[String] = []
 var _helps: Array[String] = []
 var _buttons: Array[Button] = []
@@ -23,11 +24,13 @@ func _init() -> void:
 	col.add_child(HudBar._label("DEBUG", 10, SimTheme.FROST_3, true))
 	_list.add_theme_constant_override("separation", 12)
 	col.add_child(_list)
-	var line := HSeparator.new()
-	line.add_theme_stylebox_override("separator", _line_box())
-	col.add_child(line)
+	_result_line = HSeparator.new()
+	_result_line.add_theme_stylebox_override("separator", _line_box())
+	_result_line.visible = false
+	col.add_child(_result_line)
 	_result = HudBar._label("", 12, SimTheme.FROST_2)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_result.visible = false
 	col.add_child(_result)
 
 
@@ -83,6 +86,8 @@ func _add(title: String, help: String, button: String, spin: SpinBox, on_pressed
 
 func _show(text: Variant) -> void:
 	_result.text = str(text) if text != null else ""
+	_result.visible = _result.text != ""
+	_result_line.visible = _result.visible
 
 
 func action_titles() -> Array[String]:

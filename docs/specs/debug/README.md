@@ -10,9 +10,9 @@ Pendant le développement, pouvoir provoquer tout de suite ce qu'on veut tester 
 
 - **Le joueur ne voit jamais ces outils.** Ils n'existent qu'en **mode dev** : quand on lance le jeu depuis l'éditeur de Godot ou avec `Lancer le jeu.bat`. La version publiée sur Steam ne les a pas.
 - En mode dev, un bouton **Debug** se tient dans la barre du haut, après **Joueurs**. Il ouvre et ferme le **panneau de debug**, et reste enfoncé tant que le panneau est ouvert.
-- Le panneau est un **panneau de verre sombre** posé **en bas à droite**, au-dessus de la barre d'état, pour que la carte reste visible et qu'on voie l'effet de chaque action en direct.
+- Le panneau est un **panneau de verre sombre** posé **en bas**, juste à gauche de la colonne de droite (calques, fiche d'un aventurier), au-dessus de la barre d'état, pour que la carte reste visible et qu'on voie l'effet de chaque action en direct.
 - Il commence par le titre **DEBUG**, puis une **liste d'actions**. Chaque action a son **nom**, **une phrase** qui dit ce qu'elle fait, et son **bouton**.
-- Sous la liste, une ligne dit **ce qu'a fait la dernière action** (« Aldric s'est connecté. »).
+- Sous la liste, après la première action, une ligne dit **ce qu'a fait la dernière action** (« Aldric s'est connecté. »).
 - Le panneau ne s'affiche que dans l'onglet **Carte**. Le bouton Debug, depuis l'onglet Races, ramène à la carte.
 - Ces actions **ne s'annulent pas** (Ctrl+Z) : comme le reste de la vie des aventuriers, elles ne font pas partie de l'historique. Elles marquent le monde comme modifié.
 

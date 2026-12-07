@@ -21,6 +21,7 @@ func test_une_ligne_par_action_avec_son_aide():
 	assert_null(_p.action_count(0))
 	assert_eq(int(_p.action_count(1).value), 5)
 	assert_eq(_p.result_text(), "")
+	assert_false(_p._result.visible)
 
 
 func test_le_bouton_lance_laction_et_montre_son_resultat():
@@ -31,6 +32,7 @@ func test_le_bouton_lance_laction_et_montre_son_resultat():
 	_p.action_button(0).pressed.emit()
 	assert_eq(runs[0], 1)
 	assert_eq(_p.result_text(), "A fait.")
+	assert_true(_p._result.visible)
 
 
 func test_laction_a_nombre_recoit_la_valeur_choisie():
