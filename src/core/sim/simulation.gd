@@ -165,6 +165,28 @@ func debug_connect_all(minutes := 600.0) -> void:
 			_connect(a, now, now + minutes)
 
 
+## Debug (the debug panel, ADR-0018): at most `count` players who are offline and have not left, picked at random,
+## connect now for their usual session length. The pick has its own generator (the connection itself draws its
+## arrival spot from the simulation's, like any connection).
+## Returns the ids connected; nothing before the server opens.
+func debug_connect_random(count: int) -> Array[int]:
+	var ids: Array[int] = []
+	if not state.opened:
+		return ids
+	var pool: Array[Adventurer] = []
+	for a in state.adventurers:
+		if not a.online and a.status != Adventurer.Status.PARTI:
+			pool.append(a)
+	var pick := RandomNumberGenerator.new()
+	pick.randomize()
+	var now := state.clock.minutes
+	for i in mini(count, pool.size()):
+		var a: Adventurer = pool.pop_at(pick.randi_range(0, pool.size() - 1))
+		_connect(a, now, now + a.duree)
+		ids.append(a.id)
+	return ids
+
+
 func _arrival_point() -> Vector2:
 	var centre := Vector2.ONE * (WorldData.MAX_CHUNKS / 2.0) * WorldData.CHUNK_SIZE
 	var p := _nav.nearest_free(centre)
