@@ -42,11 +42,12 @@ Options de debug (builds de debug seulement, décrites en tête de [`src/main.gd
 | `--demo-*`, `--bench-*` | démos et mesures des paliers précédents (sols, calques, détails, décor, races) |
 | `--tab=races`, `--tool=<n>` | ouvre sur l'éditeur de races, ou sur un outil |
 | `--unlock-all` | débloque tous les blocs (comme F9) |
+| `--debug-panel` | ouvre le panneau de debug (bouton « Debug », mode dev seulement ; spec `docs/specs/debug/`) |
 
 ## Tester
 
 ```
-./run_tests.sh                       # toute la suite (environ 1 min, 509 tests au 2026-12-06)
+./run_tests.sh                       # toute la suite (environ 1 min, 521 tests au 2026-12-07)
 TEST_FILTER=player_registry ./run_tests.sh   # seulement les fichiers dont le nom contient ce texte
 ```
 
@@ -91,7 +92,7 @@ Direction artistique :
 - **Interface** : épurée, moderne, simple. Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles aux couleurs sourdes, panneaux translucides), **WareTrack** (cartes blanc cassé, ombres douces, typo sans empattement nette, pastilles de statut), **Northgard** (bord de carte en fondu au noir et brume froide).
 - **Rejeté** comme « cheap » : parchemin, ornements fantasy, polices à empattement, bulles de BD classiques, texte flottant, lavis d'encre.
 
-## État actuel (2026-12-06)
+## État actuel (2026-12-07)
 
 Les branches sont **empilées** : chacune part de la précédente et contient tout ce qui la précède. **`main` ne contient que le palier 0** ; aucune branche de palier n'a encore été fusionnée, en attendant la validation de l'utilisateur.
 
@@ -103,14 +104,18 @@ Les branches sont **empilées** : chacune part de la précédente et contient to
 | `palier-1c-sols` | 1c · sols et détails enrichis | En vérification |
 | `palier-3-decor` | 3 · décor | En vérification |
 | `palier-races` | races · apparence | En vérification |
-| **`palier-aventuriers`** | **aventuriers (phase B)** : le travail le plus récent, **à partir duquel continuer** | En vérification |
+| `palier-aventuriers` | aventuriers (phase B) | En vérification |
+| **`palier-debug`** | **outils de debug** (mode dev : bouton « Debug », connecter des aventuriers au hasard), tiré de `palier-aventuriers` | En vérification |
+
+`palier-interface` (la spec de la refonte, poussée sur `origin`) part encore de `palier-aventuriers` : il faudra la **rebaser sur `palier-debug`** (avec l'accord de l'utilisateur pour pousser), ajouter le bouton **Debug** au dock des menus dans sa spec (après les menus grisés, en mode dev seulement), et donner à l'ADR de la refonte le numéro **0019** (0018 est pris par les outils de debug).
 
 ADR à faire évoluer :
-- **ADR-0014, 0016, 0017** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers).
+- **ADR-0014, 0016, 0017, 0018** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug).
 
 ## Ce qui vient ensuite
 
 - **Faire valider le palier Aventuriers** par l'utilisateur (`--demo-adventurers` est fait pour ça), puis corriger ses retours.
+- **Faire valider les outils de debug** (`--demo-adventurers --debug-panel`). Pour ajouter une action de debug : un appel dans `src/view/ui/debug/debug_actions.gd`, et son test.
 - Points mineurs connus du palier Aventuriers, non traités :
   - sous environ 1 350 px de large, le tableau du registre des joueurs déborde sous la colonne de la fiche ;
   - un aventurier suivi peut disparaître entièrement derrière la couronne d'un arbre (une silhouette visible à travers le décor aiderait) ;

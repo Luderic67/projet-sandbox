@@ -27,3 +27,4 @@ Les ADR contiennent **le technique** : chacun enregistre une décision structura
 | [0015](2026-12-05-0015-decor-objets-par-calque.md) | 2026-12-05 | Décor : objets posés par calque, dessinés en atlas | Accepté le 2026-12-05 |
 | [0016](2026-12-05-0016-personnages-assembles-de-pieces.md) | 2026-12-05 | Personnages assemblés de pièces, dessinés en atlas | Proposé le 2026-12-05 |
 | [0017](2026-12-06-0017-aventuriers-simules.md) | 2026-12-06 | Aventuriers simulés : horloge, navigation, comportement et affichage | Proposé le 2026-12-06 |
+| [0018](2026-12-07-0018-outils-de-debug.md) | 2026-12-07 | Outils de debug en mode dev : panneau d'actions, connexions au hasard | Proposé le 2026-12-07 |

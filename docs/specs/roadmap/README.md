@@ -13,6 +13,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Bâtiments | — | Reporté |
 | | Zones (régions, villes, points d'apparition) | — | Reporté |
 | **B. La vie** | Aventuriers (apparition, déplacements, journée type, bulles, fiche, registre) | [Les aventuriers](../aventuriers/README.md) | **En vérification** |
+| | Outils de debug (mode dev : connecter des aventuriers au hasard) | [Les outils de debug](../debug/README.md) | **En vérification** |
 | | Grande échelle (milliers d'aventuriers, temps accéléré) | — | Plus tard |
 | | Monstres | — | Plus tard |
 | **C. Les règles** | Stats personnalisées | — | Plus tard |
