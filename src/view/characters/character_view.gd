@@ -260,6 +260,9 @@ func _upload() -> void:
 			if buf.size() > 0:
 				node.multimesh.buffer = buf
 		node.visible = true
+		# Godot keeps a canvas item's culling rect until it is redrawn, not when its buffer changes: without this, a
+		# reused node keeps the rect of where its instances were and is culled when the view no longer meets it.
+		node.queue_redraw()
 		move_child(node, mini(order, get_child_count() - 1))
 		order += 1
 	for i in range(used_bodies, _body_pool.size()):
@@ -269,6 +272,7 @@ func _upload() -> void:
 	_marks.multimesh.instance_count = _mark_names.size()
 	if _mark_names.size() > 0:
 		_marks.multimesh.buffer = _mark_buffer
+	_marks.queue_redraw() # the culling rect, as above
 
 
 func _plan() -> Array[Dictionary]:

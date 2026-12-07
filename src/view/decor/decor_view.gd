@@ -364,6 +364,9 @@ func _flush() -> void:
 		row.items.multimesh.buffer = row.item_buffer
 		row.shadows.multimesh.instance_count = keys.size()
 		row.shadows.multimesh.buffer = row.shadow_buffer
+		# Godot keeps a canvas item's culling rect until it is redrawn, not when its buffer changes.
+		row.items.queue_redraw()
+		row.shadows.queue_redraw()
 
 
 ## [row, index in the row] of a drawn element, empty when not drawn.
