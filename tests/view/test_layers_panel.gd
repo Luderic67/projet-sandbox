@@ -24,8 +24,8 @@ func test_boutons_et_ordre_affiche():
 	var sp := _panel()
 	var s: WorldSession = sp[0]
 	var p: LayersPanel = sp[1]
-	p.press("+ Calque")
-	p.press("+ Calque")
+	p.press("Nouveau calque")
+	p.press("Nouveau calque")
 	var top := p.item_for_layer(s.world.layers[1].id)
 	var bottom := p.item_for_layer(s.world.layers[0].id)
 	assert_true(top.get_index() < bottom.get_index())
@@ -103,7 +103,7 @@ func test_supprimer_un_calque_verrouille_affiche_le_message():
 	view.bind_world(s.world, s.registry)
 	ui.setup(s, view, cam)
 	var p: LayersPanel = ui._layers_panel
-	p.press("+ Calque")
+	p.press("Nouveau calque")
 	var id := s.active_layer_id
 	p.click_cell(p.item_for_layer(id), 1)
 	p.press("Supprimer")
@@ -145,3 +145,50 @@ func test_oeil_et_cadenas_sont_des_boutons_avec_icones():
 	p._on_tree_button(it, 1, 0, MOUSE_BUTTON_LEFT)
 	p._apply_pending_clicks()
 	assert_eq(p.item_for_layer(a).get_button(1, 0), Icons.texture("lock", LayersPanel.ICON_SIDE))
+
+
+func _order(p: LayersPanel, n: Control) -> int:
+	# Index of n's branch among the panel's column children.
+	var col := p.column()
+	while n.get_parent() != col:
+		n = n.get_parent()
+	return n.get_index()
+
+
+func test_nouveau_calque_et_groupe_en_tete():
+	var sp := _panel()
+	var p: LayersPanel = sp[1]
+	var add_layer := p.button("Nouveau calque")
+	var add_group := p.button("Nouveau groupe")
+	assert_not_null(add_layer)
+	assert_not_null(add_group)
+	assert_not_null(add_layer.icon)
+	assert_true(_order(p, add_layer) < _order(p, p.tree()))
+	assert_true(_order(p, add_group) < _order(p, p.tree()))
+	p.press("Nouveau groupe")
+	assert_eq((sp[0] as WorldSession).world.folders.size(), 1)
+
+
+func test_oeil_et_cadenas_au_trait():
+	var sp := _panel()
+	var p: LayersPanel = sp[1]
+	var it := p.item_for_layer((sp[0] as WorldSession).add_layer())
+	assert_eq(it.get_button(0, 0), Icons.texture("eye", LayersPanel.ICON_SIDE))
+	assert_eq(it.get_button(1, 0), Icons.texture("unlock", LayersPanel.ICON_SIDE))
+
+
+func test_opacite_en_curseur():
+	var sp := _panel()
+	var p: LayersPanel = sp[1]
+	assert_true(p.opacity_slider() is HSlider)
+	assert_eq(p.opacity_slider().value, 100.0)
+	assert_true(_order(p, p.tree()) < _order(p, p.opacity_slider()))
+
+
+func test_dupliquer_fusionner_supprimer_en_bas():
+	var sp := _panel()
+	var p: LayersPanel = sp[1]
+	for t in ["Dupliquer", "Fusionner vers le bas", "Supprimer"]:
+		assert_true(_order(p, p.button(t)) > _order(p, p.opacity_slider()), t)
+	var del := p.button("Supprimer")
+	assert_eq((del.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.BRICK)

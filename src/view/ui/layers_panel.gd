@@ -7,13 +7,16 @@ extends PanelContainer
 const COL_EYE := 0
 const COL_LOCK := 1
 const COL_NAME := 2
-const BUTTONS := ["+ Calque", "+ Dossier", "Dupliquer", "Fusionner vers le bas", "Supprimer"]
+const HEAD_BUTTONS := [["Nouveau calque", "plus"], ["Nouveau groupe", "folder-plus"]]
+const FOOT_BUTTONS := [["Dupliquer", "copy"], ["Fusionner vers le bas", "layers-merge"], ["Supprimer", "bin"]]
+const WIDTH := 264.0
 const ICON_SIDE := 18.0 # Keyline icons (Icons): eye / eye-off, lock / unlock
 const ICON_COLUMN_WIDTH := 30
 
 var _session: WorldSession
 var _world: WorldData
 var _tree: Tree
+var _col: VBoxContainer
 var _opacity: HSlider
 var _opacity_label: Label
 var _buttons: Dictionary = {} # text -> Button
@@ -30,7 +33,10 @@ func setup(session: WorldSession) -> void:
 	_session = session
 	if theme == null:
 		theme = SimTheme.build()
-	custom_minimum_size = Vector2(260, 0)
+	custom_minimum_size = Vector2(WIDTH, 0)
+	var box := SimTheme.glass_box(16)
+	box.set_content_margin_all(14)
+	add_theme_stylebox_override("panel", box)
 	_build()
 	_session.world_replaced.connect(func(_w): _bind_world())
 	_session.active_layer_changed.connect(func(_id): refresh())
@@ -167,12 +173,19 @@ func drop_layer(id: int, target_layer_id: int, section: int, target_folder_id :=
 
 func _build() -> void:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 8)
 	add_child(col)
+	_col = col
 	var title := Label.new()
 	title.text = "Calques"
-	title.add_theme_color_override("font_color", SimTheme.FROST)
+	title.add_theme_font_override("font", SimTheme.font(true))
+	title.add_theme_font_size_override("font_size", 15)
 	col.add_child(title)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	for entry in HEAD_BUTTONS:
+		top.add_child(_make_button(entry[0], entry[1]))
+	col.add_child(top)
 	_tree = Tree.new()
 	_tree.columns = 3
 	_tree.hide_root = true
@@ -209,16 +222,43 @@ func _build() -> void:
 	_opacity.drag_ended.connect(_on_opacity_drag_ended)
 	_opacity.value_changed.connect(_on_opacity_changed)
 	col.add_child(_opacity)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	for text in BUTTONS:
-		var b := Button.new()
-		b.text = text
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_on_button.bind(text))
-		grid.add_child(b)
-		_buttons[text] = b
-	col.add_child(grid)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 6)
+	for entry in FOOT_BUTTONS:
+		var b := _make_button(entry[0], entry[1])
+		if entry[0] != "Supprimer":
+			b.text = "" # icon only, the name in the tooltip
+		foot.add_child(b)
+	EditorUI._style_danger(_buttons["Supprimer"])
+	col.add_child(foot)
+
+
+func _make_button(text: String, icon_name: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.icon = Icons.texture(icon_name, 16.0)
+	b.tooltip_text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(_on_button.bind(text))
+	_buttons[text] = b
+	return b
+
+
+func column() -> VBoxContainer:
+	return _col
+
+
+func tree() -> Tree:
+	return _tree
+
+
+func opacity_slider() -> HSlider:
+	return _opacity
+
+
+func button(text: String) -> Button:
+	return _buttons.get(text)
 
 
 func _bind_world() -> void:
@@ -267,8 +307,8 @@ func _set_icons(it: TreeItem, is_visible: bool, is_locked: bool, what: String) -
 func _on_button(text: String) -> void:
 	var active := _session.active_layer()
 	match text:
-		"+ Calque": _session.add_layer()
-		"+ Dossier": _session.add_folder()
+		"Nouveau calque": _session.add_layer()
+		"Nouveau groupe": _session.add_folder()
 		"Dupliquer":
 			if active != null:
 				_session.duplicate_layer(active.id) # the copy becomes active (nothing happens while busy)

@@ -207,3 +207,17 @@ func test_fenetre_1280_sans_chevauchement():
 	ui._layout_for_test()
 	assert_false(_rect(ui.registry()).intersects(Rect2(ui.size.x - EditorUI.SHEET_MARGIN - AdventurerSheet.WIDTH, 0,
 			AdventurerSheet.WIDTH, ui.size.y)), "registre / fiche")
+
+
+func test_bouton_calques_du_rail_ouvre_et_ferme():
+	var ui := _ui()
+	assert_true(ui._layers_panel.visible)
+	var b := ui._tool_rail.layers_button()
+	b.button_pressed = false
+	assert_false(ui._layers_panel.visible)
+	b.button_pressed = true
+	assert_true(ui._layers_panel.visible)
+	ui.set_view(EditorUI.View.JOUEURS)
+	ui.set_view(EditorUI.View.CARTE)
+	assert_true(ui._layers_panel.visible)
+	assert_true(b.button_pressed)
