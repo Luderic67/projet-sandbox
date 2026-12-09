@@ -75,7 +75,7 @@ func test_economie_et_quetes_grises_avec_leur_bulle():
 	assert_eq(f[1].text, "Quêtes")
 	assert_eq(f[1].tooltip_text, "Arrive avec les quêtes")
 	assert_true(f[0].disabled and f[1].disabled)
-	assert_true(f[0].get_index() > 0 and f[0].get_parent().get_child(f[0].get_index() - 1) is VSeparator)
+	assert_true(f[0].get_index() > 0 and f[0].get_parent().get_child(f[0].get_index() - 1) in d.separators())
 
 
 func test_debug_en_dernier_en_mode_dev_seulement():
@@ -84,7 +84,7 @@ func test_debug_en_dernier_en_mode_dev_seulement():
 	var b := d.debug_button()
 	var row := b.get_parent()
 	assert_eq(b.get_index(), row.get_child_count() - 1)
-	assert_true(row.get_child(b.get_index() - 1) is VSeparator)
+	assert_true(row.get_child(b.get_index() - 1) in d.separators())
 	var ui := _make_ui(_session(3))
 	ui.dock().debug_button().pressed.emit()
 	assert_true(ui.debug_panel().visible)

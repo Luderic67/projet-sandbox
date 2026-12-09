@@ -9,14 +9,17 @@ const MINUS := "−"
 var _session: WorldSession
 var _values := {} # cell key -> Label
 var _deltas := {} # cell key -> Label
+var _captions := {} # cell key -> Label
 var _since := 0.0
 
 
 func _init() -> void:
-	add_theme_stylebox_override("panel", SimTheme.glass_box(12))
+	var box := SimTheme.glass_box(16)
+	box.set_content_margin_all(0)
+	add_theme_stylebox_override("panel", box)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 0)
 	add_child(row)
 	for cell in [["online", "users", "En ligne"], ["mood", "face-smile", "Humeur"], ["complaint", "flag", "On se plaint"]]:
 		if cell[0] != "online":
@@ -27,25 +30,28 @@ func _init() -> void:
 		row.add_child(_cell(cell[0], cell[1], cell[2]))
 
 
-func _cell(key: String, icon: String, caption: String) -> Control:
+func _cell(key: String, _icon: String, caption: String) -> Control:
+	var pad := MarginContainer.new() # 9 / 16 / 10 around each cell (the maquette)
+	for side in [["margin_left", 16], ["margin_right", 16], ["margin_top", 8], ["margin_bottom", 9]]:
+		pad.add_theme_constant_override(side[0], side[1])
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 1)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 5)
-	head.add_child(SimIcon.make(icon, SimTheme.FROST_3, 12.0))
-	head.add_child(_label(caption.to_upper(), 10, SimTheme.FROST_3, true))
-	col.add_child(head)
+	col.add_theme_constant_override("separation", 0)
+	pad.add_child(col)
+	var cap := _label(caption, 11, SimTheme.LABEL)
+	col.add_child(cap)
+	_captions[key] = cap
 	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 6)
-	var value := _label("—", 15 if key == "complaint" else 20, SimTheme.FROST, true)
-	var delta := _label("", 12, SimTheme.FROST_2, true)
+	line.add_theme_constant_override("separation", 4)
+	line.custom_minimum_size.y = 24
+	var value := _label("—", 14 if key == "complaint" else 17, SimTheme.FROST, true)
+	var delta := _label("", 12, SimTheme.FROST_2)
 	delta.size_flags_vertical = Control.SIZE_SHRINK_END
 	line.add_child(value)
 	line.add_child(delta)
 	col.add_child(line)
 	_values[key] = value
 	_deltas[key] = delta
-	return col
+	return pad
 
 
 static func _label(text: String, font_size: int, color: Color, bold := false) -> Label:
@@ -85,6 +91,10 @@ func _set_delta(key: String, d: int, suffix: String) -> void:
 
 
 ## The text of a cell's value ("online", "mood" or "complaint").
+func caption_text(key: String) -> String:
+	return _captions[key].text
+
+
 func value_text(key: String) -> String:
 	return _values[key].text
 

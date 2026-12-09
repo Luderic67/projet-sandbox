@@ -4,14 +4,14 @@ extends PanelContainer
 ## parent rows (an empty folder on top), eye and lock per row, the active layer selected. Every change goes
 ## through WorldSession.
 
-const COL_EYE := 0
-const COL_LOCK := 1
-const COL_NAME := 2
+const COL_NAME := 0
+const COL_EYE := 1
+const COL_LOCK := 2
 const HEAD_BUTTONS := [["Nouveau calque", "plus"], ["Nouveau groupe", "folder-plus"]]
 const FOOT_BUTTONS := [["Dupliquer", "copy"], ["Fusionner vers le bas", "layers-merge"], ["Supprimer", "bin"]]
-const WIDTH := 264.0
-const ICON_SIDE := 18.0 # Keyline icons (Icons): eye / eye-off, lock / unlock
-const ICON_COLUMN_WIDTH := 30
+const WIDTH := 300.0
+const ICON_SIDE := 16.0 # Keyline icons (Icons): eye / eye-off, lock / unlock
+const ICON_COLUMN_WIDTH := 28
 
 var _session: WorldSession
 var _world: WorldData
@@ -19,6 +19,7 @@ var _tree: Tree
 var _col: VBoxContainer
 var _opacity: HSlider
 var _opacity_label: Label
+var _opacity_name: Label
 var _buttons: Dictionary = {} # text -> Button
 var _layer_items: Dictionary = {} # layer id -> TreeItem
 var _folder_items: Dictionary = {} # folder id -> TreeItem
@@ -34,8 +35,11 @@ func setup(session: WorldSession) -> void:
 	if theme == null:
 		theme = SimTheme.build()
 	custom_minimum_size = Vector2(WIDTH, 0)
-	var box := SimTheme.glass_box(16)
-	box.set_content_margin_all(14)
+	var box := SimTheme.glass_box(20)
+	box.bg_color = Color(SimTheme.GLASS, 0.84)
+	box.set_content_margin_all(0)
+	box.content_margin_top = 12
+	box.content_margin_bottom = 16
 	add_theme_stylebox_override("panel", box)
 	_build()
 	_session.world_replaced.connect(func(_w): _bind_world())
@@ -75,6 +79,7 @@ func refresh() -> void:
 	_opacity.editable = active != null
 	_opacity.set_value_no_signal(roundf((active.opacity if active != null else 1.0) * 100.0))
 	_opacity_label.text = "%d %%" % int(_opacity.value)
+	_opacity_name.text = "Opacité · " + active.name if active != null else "Opacité"
 	_buttons["Dupliquer"].disabled = active == null
 	_buttons["Fusionner vers le bas"].disabled = active == null or w.layer_index(active.id) <= 0
 	_buttons["Supprimer"].disabled = active == null and _selected_folder < 0
@@ -173,29 +178,53 @@ func drop_layer(id: int, target_layer_id: int, section: int, target_folder_id :=
 
 func _build() -> void:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 0)
 	add_child(col)
 	_col = col
+	# Head: the title, then « Nouveau calque » and « Nouveau groupe » as icons.
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 2)
+	var head := _margins(16, 10, 4)
+	head.add_child(top)
+	col.add_child(head)
 	var title := Label.new()
 	title.text = "Calques"
 	title.add_theme_font_override("font", SimTheme.font(true))
 	title.add_theme_font_size_override("font_size", 15)
-	col.add_child(title)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 6)
+	title.add_theme_color_override("font_color", Color.WHITE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
 	for entry in HEAD_BUTTONS:
-		top.add_child(_make_button(entry[0], entry[1]))
-	col.add_child(top)
+		var b := _make_button(entry[0], entry[1])
+		b.text = "" # icon only, the name in the tooltip
+		b.icon = Icons.texture(entry[1], 17.0)
+		b.custom_minimum_size = Vector2(32, 32)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		b.add_theme_color_override("icon_normal_color", SimTheme.FROST)
+		top.add_child(b)
+	# The rows: the name first, then the eye and the padlock.
 	_tree = Tree.new()
 	_tree.columns = 3
 	_tree.hide_root = true
 	_tree.select_mode = Tree.SELECT_ROW
-	_tree.custom_minimum_size = Vector2(0, 260)
+	_tree.custom_minimum_size = Vector2(0, 252)
 	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tree.set_column_expand(COL_EYE, false)
 	_tree.set_column_custom_minimum_width(COL_EYE, ICON_COLUMN_WIDTH)
 	_tree.set_column_expand(COL_LOCK, false)
-	_tree.set_column_custom_minimum_width(COL_LOCK, ICON_COLUMN_WIDTH)
+	_tree.set_column_custom_minimum_width(COL_LOCK, ICON_COLUMN_WIDTH + 4)
+	_tree.add_theme_constant_override("v_separation", 11) # 36 px rows
+	_tree.add_theme_constant_override("item_margin", 20)
+	_tree.add_theme_constant_override("inner_item_margin_left", 2)
+	_tree.add_theme_constant_override("draw_guides", 0)
+	_tree.add_theme_constant_override("draw_relationship_lines", 0)
+	_tree.add_theme_constant_override("h_separation", 0)
+	_tree.add_theme_font_size_override("font_size", 13)
+	_tree.add_theme_color_override("font_color", Color("#d5dce3"))
+	_tree.add_theme_color_override("font_selected_color", Color.WHITE)
+	var chevron := Icons.texture("chevron-down", 13.0)
+	_tree.add_theme_icon_override("arrow", chevron)
+	_tree.add_theme_icon_override("arrow_collapsed", Icons.texture("chevron-right", 13.0))
 	_tree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN | Tree.DROP_MODE_ON_ITEM
 	_tree.item_mouse_selected.connect(_on_mouse_selected)
 	_tree.button_clicked.connect(_on_tree_button)
@@ -203,16 +232,37 @@ func _build() -> void:
 	_tree.item_edited.connect(_on_edited)
 	_tree.item_collapsed.connect(_on_collapsed)
 	_tree.set_drag_forwarding(_get_drag_data_fw, _can_drop_data_fw, _drop_data_fw)
-	col.add_child(_tree)
-	var head := HBoxContainer.new()
-	var ol := Label.new()
-	ol.text = "Opacité"
-	ol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(ol)
+	var rows := _margins(8, 8, 0)
+	rows.add_child(_tree)
+	col.add_child(rows)
+	# Foot, under a hairline: the active layer's opacity, then three action tiles.
+	var line := ColorRect.new()
+	line.color = SimTheme.LINE
+	line.custom_minimum_size = Vector2(0, 1)
+	var line_gap := Control.new()
+	line_gap.custom_minimum_size.y = 10
+	col.add_child(line_gap)
+	col.add_child(line)
+	var foot_box := VBoxContainer.new()
+	foot_box.add_theme_constant_override("separation", 12)
+	var foot_margins := _margins(16, 16, 12)
+	foot_margins.add_child(foot_box)
+	col.add_child(foot_margins)
+	var op := VBoxContainer.new()
+	op.add_theme_constant_override("separation", 3)
+	foot_box.add_child(op)
+	var head_op := HBoxContainer.new()
+	_opacity_name = Label.new()
+	_opacity_name.text = "Opacité"
+	_opacity_name.add_theme_font_size_override("font_size", 13)
+	_opacity_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opacity_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head_op.add_child(_opacity_name)
 	_opacity_label = Label.new()
-	_opacity_label.add_theme_color_override("font_color", SimTheme.FROST_3)
-	head.add_child(_opacity_label)
-	col.add_child(head)
+	_opacity_label.add_theme_font_size_override("font_size", 13)
+	_opacity_label.add_theme_color_override("font_color", SimTheme.FROST_2)
+	head_op.add_child(_opacity_label)
+	op.add_child(head_op)
 	_opacity = HSlider.new()
 	_opacity.min_value = 0.0
 	_opacity.max_value = 100.0
@@ -221,16 +271,30 @@ func _build() -> void:
 	_opacity.drag_started.connect(_on_opacity_drag_started)
 	_opacity.drag_ended.connect(_on_opacity_drag_ended)
 	_opacity.value_changed.connect(_on_opacity_changed)
-	col.add_child(_opacity)
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 6)
+	op.add_child(_opacity)
+	var foot := GridContainer.new()
+	foot.columns = 3
+	foot.add_theme_constant_override("h_separation", 6)
 	for entry in FOOT_BUTTONS:
 		var b := _make_button(entry[0], entry[1])
-		if entry[0] != "Supprimer":
-			b.text = "" # icon only, the name in the tooltip
+		EditorUI._action_tile(b, entry[1])
+		b.icon = Icons.texture(entry[1], 17.0)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		foot.add_child(b)
-	EditorUI._style_danger(_buttons["Supprimer"])
-	col.add_child(foot)
+	var del: Button = _buttons["Supprimer"]
+	del.theme_type_variation = "DangerButton"
+	del.add_theme_font_size_override("font_size", 11)
+	del.add_theme_font_override("font", SimTheme.font())
+	foot_box.add_child(foot)
+
+
+static func _margins(side: int, right: int, top: int) -> MarginContainer:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", side)
+	m.add_theme_constant_override("margin_right", right)
+	m.add_theme_constant_override("margin_top", top)
+	m.add_theme_constant_override("margin_bottom", 0)
+	return m
 
 
 func _make_button(text: String, icon_name: String) -> Button:
@@ -276,6 +340,8 @@ func _layer_row(parent: TreeItem, l: LayerData) -> TreeItem:
 	it.set_metadata(COL_NAME, {"layer": l.id})
 	_set_icons(it, l.visible, l.locked, "le calque")
 	it.set_text(COL_NAME, l.name)
+	if not l.visible:
+		it.set_custom_color(COL_NAME, Color("#6f7a85"))
 	if l.opacity < 1.0:
 		it.set_suffix(COL_NAME, "%d %%" % roundi(l.opacity * 100.0))
 	return it
@@ -285,8 +351,9 @@ func _folder_row(parent: TreeItem, f: LayerFolder) -> TreeItem:
 	var it := _tree.create_item(parent)
 	it.set_metadata(COL_NAME, {"folder": f.id})
 	_set_icons(it, f.visible, f.locked, "le dossier")
-	it.set_text(COL_NAME, "▸ " + f.name if f.collapsed else f.name)
-	it.set_custom_color(COL_NAME, SimTheme.FROST)
+	it.set_text(COL_NAME, f.name)
+	it.set_custom_font(COL_NAME, SimTheme.font(true))
+	it.set_custom_color(COL_NAME, SimTheme.FROST if f.visible else SimTheme.FROST_3)
 	it.collapsed = f.collapsed
 	return it
 
@@ -296,10 +363,10 @@ func _folder_row(parent: TreeItem, f: LayerFolder) -> TreeItem:
 func _set_icons(it: TreeItem, is_visible: bool, is_locked: bool, what: String) -> void:
 	it.add_button(COL_EYE, Icons.texture("eye" if is_visible else "eye-off", ICON_SIDE), 0, false,
 			("Cacher " if is_visible else "Afficher ") + what)
-	it.set_button_color(COL_EYE, 0, SimTheme.FROST_2 if is_visible else SimTheme.FROST_3)
+	it.set_button_color(COL_EYE, 0, SimTheme.FROST if is_visible else Color("#6f7a85"))
 	it.add_button(COL_LOCK, Icons.texture("lock" if is_locked else "unlock", ICON_SIDE), 0, false,
 			("Déverrouiller " if is_locked else "Verrouiller ") + what)
-	it.set_button_color(COL_LOCK, 0, SimTheme.FROST if is_locked else SimTheme.FROST_3)
+	it.set_button_color(COL_LOCK, 0, SimTheme.FROST if is_locked else Color("#6f7a85"))
 
 
 # --- Events -------------------------------------------------------------------

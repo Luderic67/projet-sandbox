@@ -71,8 +71,8 @@ func test_genres_de_boutons():
 	var cs := c.get_theme_stylebox("normal") as StyleBoxFlat
 	assert_eq(cs.bg_color.a, 0.0)
 	assert_true(cs.border_width_top >= 1) # outlined
-	assert_eq((p.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.INK)
-	assert_eq(p.get_theme_color("font_color"), SimTheme.PAPER)
+	assert_eq((p.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.NIGHT)
+	assert_eq(p.get_theme_color("font_color"), Color.WHITE)
 	assert_eq((x.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.BRICK)
 	assert_eq(d.primary(), p)
 
@@ -93,7 +93,7 @@ func test_texte_a_l_encre():
 	var d: PaperDialog = _keep(PaperDialog.new("Titre"))
 	d.text = "Bonjour"
 	assert_eq(d.text, "Bonjour")
-	assert_eq(d.text_label().get_theme_color("font_color"), SimTheme.INK)
+	assert_eq(d.text_label().get_theme_color("font_color"), PaperDialog.BODY, "encre adoucie, comme la maquette")
 
 
 # --- The game's windows -------------------------------------------------------------------------------------
@@ -116,8 +116,8 @@ func test_nouveau_monde_nom_graine_modele():
 	ui._open_new_dialog()
 	assert_true(ui._new_dialog.is_open())
 	assert_eq(ui._new_template_cards.size(), 2)
-	assert_true(ui._new_template_cards[0].text.begins_with("Exemple"))
-	assert_true(ui._new_template_cards[1].text.begins_with("Vierge"))
+	assert_true(ui._new_template_cards[0].tooltip_text.begins_with("Exemple"))
+	assert_true(ui._new_template_cards[1].tooltip_text.begins_with("Vierge"))
 	assert_true(ui._new_template_cards[0].button_pressed)
 	assert_eq(ui._new_dialog.primary().text, "Créer le monde")
 	ui._new_template_cards[1].button_pressed = true
@@ -179,3 +179,41 @@ func test_travail_en_cours_sur_verre_avec_pourcentage():
 	ui._show_progress(0.42)
 	assert_almost_eq(ui._progress_bar.value, 0.42)
 	assert_eq(ui._progress_pct.text, "42 %")
+
+
+func test_mesures_de_la_maquette():
+	var d: PaperDialog = _keep(PaperDialog.new("Titre"))
+	var c := d.add_button("Annuler", PaperDialog.ButtonKind.CANCEL, func(): pass)
+	var p := d.add_button("Créer", PaperDialog.ButtonKind.PRIMARY, func(): pass)
+	var box := d.card().get_theme_stylebox("panel") as StyleBoxFlat
+	assert_eq(box.content_margin_left, 22.0)
+	assert_eq(box.corner_radius_top_left, 20)
+	assert_eq(d.title_label().get_theme_font_size("font_size"), 18)
+	for b in [c, p]:
+		assert_eq(b.custom_minimum_size.y, 38.0)
+		assert_eq((b.get_theme_stylebox("normal") as StyleBoxFlat).corner_radius_top_left, 11)
+	assert_eq((c.get_theme_stylebox("normal") as StyleBoxFlat).border_color, PaperDialog.LINE)
+	assert_eq((p.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.NIGHT, "noir comme la maquette")
+	var field := d.theme.get_stylebox("normal", "LineEdit") as StyleBoxFlat
+	assert_eq(field.bg_color, Color.WHITE)
+	assert_eq(field.border_color, PaperDialog.LINE)
+	assert_eq(field.corner_radius_top_left, 11)
+
+
+func test_fenetres_nouveau_et_charger_comme_la_maquette():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.save()
+	var ui := _make_ui(s)
+	assert_eq(ui._new_seed.placeholder_text, "Vide : une graine au hasard")
+	assert_eq(ui._new_name.custom_minimum_size.y, 40.0)
+	assert_true(ui._new_template_cards[1].tooltip_text.contains("Aucun calque"))
+	assert_eq(ui._new_template_cards[0].find_children("*", "TextureRect", true, false).size(), 1, "une vignette au-dessus du nom")
+	ui._open_load_dialog()
+	assert_eq(ui._load_list.get_item_text(0).get_slice("\n", 0), "m")
+	assert_true(ui._load_list.get_item_text(0).get_slice("\n", 1).begins_with("Sauvegardé le "))
+	assert_not_null(ui._load_list.get_item_icon(0))
+	var hint := false
+	for l in ui._load_dialog.find_children("*", "Label", true, false):
+		hint = hint or l.text == "Double-clic pour charger tout de suite."
+	assert_true(hint)

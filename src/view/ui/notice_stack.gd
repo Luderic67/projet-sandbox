@@ -4,7 +4,8 @@ extends VBoxContainer
 ## the edges of up to two others behind it. Expanded: the list, newest first, with « Tout effacer »; opening it marks
 ## everything seen, so the stack does not come back when it folds.
 
-const WIDTH := 360.0
+const WIDTH := 330.0
+const CARD_HEIGHT := 44.0 # the newest message, one line on glass
 const MAX_EDGES := 2
 
 ## The list is spread out (a click on the stack or on the bell).
@@ -145,12 +146,14 @@ func _build_list() -> void:
 ## The newest unseen message, on glass.
 func _card(it: Dictionary, index: int) -> PanelContainer:
 	var p := PanelContainer.new()
-	var box := SimTheme.glass_box(12)
-	box.content_margin_left = 12
-	box.content_margin_right = 12
-	box.content_margin_top = 8
-	box.content_margin_bottom = 8
+	var box := SimTheme.glass_box(14)
+	box.bg_color = Color(SimTheme.GLASS, 0.92)
+	box.content_margin_left = 14
+	box.content_margin_right = 14
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
 	p.add_theme_stylebox_override("panel", box)
+	p.custom_minimum_size.y = CARD_HEIGHT
 	p.add_child(_line(it, index))
 	return p
 
@@ -176,7 +179,7 @@ func _line(it: Dictionary, _index: int) -> HBoxContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var dot := _Dot.new()
 	dot.color = Notices.color(it.kind)
-	dot.custom_minimum_size = Vector2(8, 8)
+	dot.custom_minimum_size = Vector2(7, 7)
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(dot)
@@ -185,11 +188,12 @@ func _line(it: Dictionary, _index: int) -> HBoxContainer:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_theme_color_override("font_color", SimTheme.FROST)
+	text.add_theme_font_size_override("font_size", 13)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(text)
 	var time := Label.new()
 	time.text = it.time
-	time.add_theme_color_override("font_color", SimTheme.FROST_3)
+	time.add_theme_color_override("font_color", SimTheme.LABEL)
 	time.add_theme_font_size_override("font_size", 12)
 	time.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(time)

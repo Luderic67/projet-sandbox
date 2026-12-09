@@ -162,3 +162,8 @@ func test_plus_de_fenetre_information():
 			func(d): return not (d is ConfirmationDialog) and not (d is FileDialog))
 	assert_eq(found.size(), 0)
 	assert_false("_message_dialog" in ui)
+
+
+func test_mesures_de_la_maquette():
+	assert_eq(NoticeStack.WIDTH, 330.0)
+	assert_eq(NoticeStack.CARD_HEIGHT, 44.0)

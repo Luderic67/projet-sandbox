@@ -29,8 +29,8 @@ func test_boutons_et_ordre_affiche():
 	var top := p.item_for_layer(s.world.layers[1].id)
 	var bottom := p.item_for_layer(s.world.layers[0].id)
 	assert_true(top.get_index() < bottom.get_index())
-	assert_eq(top.get_text(2), "Calque 2")
-	assert_true(top.is_selected(2))
+	assert_eq(top.get_text(LayersPanel.COL_NAME), "Calque 2")
+	assert_true(top.is_selected(LayersPanel.COL_NAME))
 
 
 func test_glisser_deposer_dans_un_dossier():
@@ -75,9 +75,9 @@ func test_oeil_cadenas_opacite_et_renommer():
 	var s: WorldSession = sp[0]
 	var p: LayersPanel = sp[1]
 	var a := s.add_layer()
-	p.click_cell(p.item_for_layer(a), 0)
+	p.click_cell(p.item_for_layer(a), LayersPanel.COL_EYE)
 	assert_false(s.world.layer_by_id(a).visible)
-	p.click_cell(p.item_for_layer(a), 1)
+	p.click_cell(p.item_for_layer(a), LayersPanel.COL_LOCK)
 	assert_true(s.world.layer_by_id(a).locked)
 	p.set_opacity_from_slider(40.0, 100.0)
 	assert_eq(s.world.layer_by_id(a).opacity, 0.4)
@@ -86,7 +86,7 @@ func test_oeil_cadenas_opacite_et_renommer():
 	var f := s.add_folder()
 	p.rename_item(p.item_for_folder(f), "Décor")
 	assert_eq(s.world.folder_by_id(f).name, "Décor")
-	p.click_cell(p.item_for_folder(f), 0)
+	p.click_cell(p.item_for_folder(f), LayersPanel.COL_EYE)
 	assert_false(s.world.folder_by_id(f).visible)
 
 
@@ -105,7 +105,7 @@ func test_supprimer_un_calque_verrouille_affiche_le_message():
 	var p: LayersPanel = ui._layers_panel
 	p.press("Nouveau calque")
 	var id := s.active_layer_id
-	p.click_cell(p.item_for_layer(id), 1)
+	p.click_cell(p.item_for_layer(id), LayersPanel.COL_LOCK)
 	p.press("Supprimer")
 	assert_true(s.world.layer_by_id(id) != null)
 	ui._process(0.0)
@@ -130,21 +130,21 @@ func test_oeil_et_cadenas_sont_des_boutons_avec_icones():
 	var p: LayersPanel = sp[1]
 	var a := s.add_layer()
 	var it := p.item_for_layer(a)
-	assert_eq(it.get_button_count(0), 1)
-	assert_eq(it.get_button_count(1), 1)
-	assert_eq(it.get_button(0, 0), Icons.texture("eye", LayersPanel.ICON_SIDE))
-	assert_eq(it.get_button(1, 0), Icons.texture("unlock", LayersPanel.ICON_SIDE))
-	assert_eq(it.get_button_tooltip_text(0, 0), "Cacher le calque")
-	p._on_tree_button(it, 0, 0, MOUSE_BUTTON_LEFT) # handled after the click, never while the tree handles it
+	assert_eq(it.get_button_count(LayersPanel.COL_EYE), 1)
+	assert_eq(it.get_button_count(LayersPanel.COL_LOCK), 1)
+	assert_eq(it.get_button(LayersPanel.COL_EYE, 0), Icons.texture("eye", LayersPanel.ICON_SIDE))
+	assert_eq(it.get_button(LayersPanel.COL_LOCK, 0), Icons.texture("unlock", LayersPanel.ICON_SIDE))
+	assert_eq(it.get_button_tooltip_text(LayersPanel.COL_EYE, 0), "Cacher le calque")
+	p._on_tree_button(it, LayersPanel.COL_EYE, 0, MOUSE_BUTTON_LEFT) # handled after the click, never while the tree handles it
 	assert_true(s.world.layer_by_id(a).visible)
 	p._apply_pending_clicks()
 	assert_false(s.world.layer_by_id(a).visible)
 	it = p.item_for_layer(a)
-	assert_eq(it.get_button(0, 0), Icons.texture("eye-off", LayersPanel.ICON_SIDE))
-	assert_eq(it.get_button_tooltip_text(0, 0), "Afficher le calque")
-	p._on_tree_button(it, 1, 0, MOUSE_BUTTON_LEFT)
+	assert_eq(it.get_button(LayersPanel.COL_EYE, 0), Icons.texture("eye-off", LayersPanel.ICON_SIDE))
+	assert_eq(it.get_button_tooltip_text(LayersPanel.COL_EYE, 0), "Afficher le calque")
+	p._on_tree_button(it, LayersPanel.COL_LOCK, 0, MOUSE_BUTTON_LEFT)
 	p._apply_pending_clicks()
-	assert_eq(p.item_for_layer(a).get_button(1, 0), Icons.texture("lock", LayersPanel.ICON_SIDE))
+	assert_eq(p.item_for_layer(a).get_button(LayersPanel.COL_LOCK, 0), Icons.texture("lock", LayersPanel.ICON_SIDE))
 
 
 func _order(p: LayersPanel, n: Control) -> int:
@@ -173,8 +173,8 @@ func test_oeil_et_cadenas_au_trait():
 	var sp := _panel()
 	var p: LayersPanel = sp[1]
 	var it := p.item_for_layer((sp[0] as WorldSession).add_layer())
-	assert_eq(it.get_button(0, 0), Icons.texture("eye", LayersPanel.ICON_SIDE))
-	assert_eq(it.get_button(1, 0), Icons.texture("unlock", LayersPanel.ICON_SIDE))
+	assert_eq(it.get_button(LayersPanel.COL_EYE, 0), Icons.texture("eye", LayersPanel.ICON_SIDE))
+	assert_eq(it.get_button(LayersPanel.COL_LOCK, 0), Icons.texture("unlock", LayersPanel.ICON_SIDE))
 
 
 func test_opacite_en_curseur():
@@ -189,6 +189,22 @@ func test_dupliquer_fusionner_supprimer_en_bas():
 	var sp := _panel()
 	var p: LayersPanel = sp[1]
 	for t in ["Dupliquer", "Fusionner vers le bas", "Supprimer"]:
-		assert_true(_order(p, p.button(t)) > _order(p, p.opacity_slider()), t)
+		assert_true(_order(p, p.button(t)) > _order(p, p.tree()), t)
+		assert_true(p.button(t).get_parent().get_index() > p.opacity_slider().get_parent().get_index(), t)
 	var del := p.button("Supprimer")
-	assert_eq((del.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.BRICK)
+	assert_eq(del.theme_type_variation, &"DangerButton", "rouge teinté, comme la maquette")
+	for t in ["Dupliquer", "Fusionner vers le bas", "Supprimer"]:
+		assert_eq(p.button(t).theme_type_variation, &"ActionTile" if t != "Supprimer" else &"DangerButton")
+		assert_eq(p.button(t).text, t, "une icône sur son nom")
+		assert_true(p.button(t).get_parent() is GridContainer)
+
+
+func test_mesures_de_la_maquette():
+	var sp := _panel()
+	var p: LayersPanel = sp[1]
+	assert_eq(LayersPanel.WIDTH, 300.0)
+	assert_eq(p.button("Nouveau calque").text, "", "en tête : icônes seules")
+	assert_eq(p.button("Nouveau groupe").text, "")
+	assert_eq(LayersPanel.COL_NAME, 0, "le nom d'abord, l'œil et le cadenas à droite")
+	assert_eq(LayersPanel.COL_EYE, 1)
+	assert_eq(LayersPanel.COL_LOCK, 2)

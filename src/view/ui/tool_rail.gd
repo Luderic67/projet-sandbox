@@ -16,17 +16,17 @@ const NAMES := {T.NAVIGATE: "Navigation", T.UNLOCK: "Débloquer un bloc", T.GENE
 const ICONS := {T.NAVIGATE: "move", T.UNLOCK: "grid-2x2-plus", T.GENERATE: "wand-sparkles", T.PAINT: "brush",
 		T.ERASE: "eraser", T.FILL: "paint-bucket", T.SMOOTH: "droplet", T.DECOR_PLACE: "tree-deciduous",
 		T.DECOR_BRUSH: "paintbrush", T.SELECT: "square-dashed", T.MANNEQUIN: "person-standing"}
-const BUTTON := 40.0
-const WIDTH := 52.0
+const BUTTON := 44.0
+const WIDTH := BUTTON + 12.0 # 6 px of glass on each side
 
 var _tools := {}
 var _layers: Button
-var _separators := 0
+var _separators: Array[Control] = []
 var _group := ButtonGroup.new()
 
 
 func _init() -> void:
-	var box := SimTheme.glass_box(16)
+	var box := SimTheme.glass_box(18)
 	box.set_content_margin_all(6)
 	add_theme_stylebox_override("panel", box)
 	var col := VBoxContainer.new()
@@ -60,11 +60,18 @@ func _icon_button(icon_name: String, tip: String) -> Button:
 	return b
 
 
-func _separator() -> HSeparator:
-	_separators += 1
-	var s := HSeparator.new()
-	s.add_theme_constant_override("separation", 6)
-	return s
+## A thin line between two families, 28 px wide, in an 11 px slot with the gaps (the maquette).
+func _separator() -> Control:
+	var slot := CenterContainer.new()
+	slot.custom_minimum_size = Vector2(0, 7) # 11 px in the maquette, with the 4 px between buttons
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := ColorRect.new()
+	line.color = SimTheme.EDGE
+	line.custom_minimum_size = Vector2(28, 1)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(line)
+	_separators.append(slot)
+	return slot
 
 
 ## The tools by family, then the layers button (as "layers").
@@ -75,6 +82,10 @@ func families() -> Array:
 
 
 func separator_count() -> int:
+	return _separators.size()
+
+
+func separators() -> Array[Control]:
 	return _separators
 
 

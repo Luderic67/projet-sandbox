@@ -6,7 +6,9 @@ extends VBoxContainer
 
 signal item_selected(index: int)
 
-const TILE := 30.0
+const TILE := 38.0 # six tiles 7 px apart fill the settings panel (the maquette)
+const COLUMNS := 6
+const GAP := 7
 
 var selected: int:
 	get:
@@ -16,9 +18,10 @@ var item_count: int:
 	get:
 		return _buttons.size()
 
-var _title := Label.new()
+var _title: Label
 var _chosen := Label.new()
-var _flow := HFlowContainer.new()
+var _flow := HFlowContainer.new() # chips
+var _grid := GridContainer.new() # colour tiles
 var _group := ButtonGroup.new()
 var _buttons: Array[Button] = []
 var _ids: Array[int] = []
@@ -27,18 +30,20 @@ var _selected := -1
 
 
 func _init(title := "") -> void:
-	add_theme_constant_override("separation", 6)
-	var head := HBoxContainer.new()
+	add_theme_constant_override("separation", 8)
+	var head := EditorUI.section_head(title, _chosen)
+	_title = head.get_child(0)
+	_chosen.add_theme_color_override("font_color", SimTheme.FROST)
+	head.visible = not title.is_empty()
 	add_child(head)
-	_title.text = title
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.visible = not title.is_empty()
-	head.add_child(_title)
-	_chosen.add_theme_color_override("font_color", SimTheme.FROST_2)
-	head.add_child(_chosen)
 	_flow.add_theme_constant_override("h_separation", 6)
 	_flow.add_theme_constant_override("v_separation", 6)
 	add_child(_flow)
+	_grid.columns = COLUMNS
+	_grid.add_theme_constant_override("h_separation", GAP)
+	_grid.add_theme_constant_override("v_separation", GAP)
+	add_child(_grid)
+	_grid.visible = false
 
 
 ## A colour tile when `color` is given (an « empty » tile for a transparent colour), a chip otherwise.
@@ -52,11 +57,13 @@ func add_item(text: String, id := -1, color: Variant = null) -> void:
 	if color is Color:
 		b.custom_minimum_size = Vector2(TILE, TILE)
 		_style_tile(b, color)
+		_grid.add_child(b)
+		_grid.visible = true
 	else:
 		b.text = text
-		b.theme_type_variation = "CheckBox" # the chips' look
+		b.theme_type_variation = "Chip" # the chips' look
+		_flow.add_child(b)
 	b.pressed.connect(func(): _pick(i, true))
-	_flow.add_child(b)
 	_buttons.append(b)
 	_ids.append(id if id >= 0 else i)
 	_texts.append(text)
@@ -105,6 +112,11 @@ func chosen_label() -> Label:
 	return _chosen
 
 
+## The grid of the colour tiles.
+func grid() -> GridContainer:
+	return _grid
+
+
 func button(i: int) -> Button:
 	return _buttons[i]
 
@@ -122,19 +134,60 @@ func _pick(i: int, by_player: bool) -> void:
 		item_selected.emit(i)
 
 
+## A tile painted by hand: the colour rounded at 9 px with a faint inner rim, the « empty » one striped; the chosen
+## one ringed by a 2 px dark gap and a 2 px frost ring around it (the maquette), the hovered one lightly lit.
 func _style_tile(b: Button, color: Color) -> void:
-	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var s := StyleBoxFlat.new()
-		s.bg_color = color if color.a > 0.0 else Color(SimTheme.FROST, 0.06)
-		s.set_corner_radius_all(8)
-		s.anti_aliasing = true
-		if state.contains("pressed"):
-			s.set_border_width_all(2)
-			s.border_color = Color.WHITE
-		elif state == "hover":
-			s.set_border_width_all(1)
-			s.border_color = Color(1, 1, 1, 0.5)
-		elif color.a == 0.0:
-			s.set_border_width_all(1)
-			s.border_color = Color(SimTheme.FROST, 0.3) # « Aucun sol »: an empty tile
-		b.add_theme_stylebox_override(state, s)
+	var empty := StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(state, empty)
+	b.draw.connect(func(): _draw_tile(b, color))
+
+
+static func _draw_tile(b: Button, color: Color) -> void:
+	var r := Rect2(Vector2.ZERO, b.size)
+	var ci := b.get_canvas_item()
+	if b.button_pressed:
+		_rounded(SimTheme.FROST, 13).draw(ci, r.grow(4))
+		_rounded(Color("#10151c"), 11).draw(ci, r.grow(2))
+	if color.a > 0.0:
+		_rounded(color, 9).draw(ci, r)
+	else:
+		b.draw_texture_rect(_stripes(int(r.size.x)), r, false)
+	var rim := _rounded(Color(0, 0, 0, 0), 9)
+	rim.set_border_width_all(1)
+	rim.border_color = Color(1, 1, 1, 0.30 if b.is_hovered() and not b.button_pressed else 0.10)
+	rim.draw(ci, r)
+
+
+static func _rounded(c: Color, radius: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(radius)
+	s.anti_aliasing = true
+	return s
+
+
+static var _stripes_cache := {}
+
+
+## « Aucun sol »: faint diagonal stripes in a rounded square.
+static func _stripes(side: int) -> ImageTexture:
+	if _stripes_cache.has(side):
+		return _stripes_cache[side]
+	var img := Image.create(side, side, false, Image.FORMAT_RGBA8)
+	var rad := 9.0
+	for y in side:
+		for x in side:
+			var c := Color(SimTheme.FROST, 0.16 if int(x + y) % 8 < 4 else 0.05)
+			var cx := clampf(x + 0.5, rad, side - rad)
+			var cy := clampf(y + 0.5, rad, side - rad)
+			c.a *= clampf(rad - Vector2(x + 0.5, y + 0.5).distance_to(Vector2(cx, cy)) + 0.5, 0.0, 1.0)
+			img.set_pixel(x, y, c)
+	var t := ImageTexture.create_from_image(img)
+	_stripes_cache[side] = t
+	return t
+
+
+## Drops the cached stripes (at exit: static textures would leak their RIDs).
+static func release() -> void:
+	_stripes_cache.clear()

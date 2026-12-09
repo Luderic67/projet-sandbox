@@ -176,12 +176,8 @@ func test_details_groupes_par_famille():
 	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
 	ui._set_tool(EditorUI.Tool.PAINT)
-	var titles := []
-	for n in ui._details_box.find_children("*", "Label", true, false):
-		titles.append(n.text)
-	for t in ["Plantes", "Objets posés", "Traces au sol", "Eau et glace"]:
-		assert_true(titles.has(t), t)
-	assert_true(ui._detail_checks[0].get_parent().get_parent().get_parent() is ScrollContainer) # chips in a flow, in the scroll
+	assert_eq(ui._detail_ids[0], "petites_herbes", "famille après famille, sans titres")
+	assert_true(ui._detail_checks[0].get_parent() is HFlowContainer)
 	ui._detail_checks[ui._detail_ids.find("ornieres")].button_pressed = true
 	ui._detail_checks[ui._detail_ids.find("flaques")].button_pressed = true
 	assert_eq(ui.brush_settings().detail_ids, PackedStringArray(["ornieres", "flaques"]))
@@ -219,11 +215,11 @@ func test_outils_de_decor_et_leurs_reglages():
 	ui._set_tool(EditorUI.Tool.PAINT)
 	assert_false(ui._decor_panel.visible)
 	assert_false(ui._selection_box.visible)
-	var titles := []
-	for n in ui._decor_panel.find_children("*", "Label", true, false):
-		titles.append(n.text)
-	for t in DecorTypeDef.FAMILY_TITLES:
-		assert_true(titles.has(t), t)
+	var tiles := []
+	for n in ui._decor_panel.find_children("*", "CheckBox", true, false):
+		tiles.append(n.tooltip_text)
+	assert_eq(tiles.size(), 20, "une tuile par type, sans titres de familles")
+	assert_eq(tiles[0], "Chêne")
 
 
 func test_decor_settings_rend_les_types_coches():

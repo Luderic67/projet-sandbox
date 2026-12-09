@@ -142,7 +142,7 @@ func test_selection_supprimer_rouge_brique():
 	ui._set_tool(T.SELECT)
 	var b := ui._delete_selection_btn
 	assert_eq(b.text, "Supprimer la sélection")
-	assert_eq((b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.BRICK)
+	assert_eq(b.theme_type_variation, &"DangerButton", "rouge teinté, comme la maquette")
 	assert_eq(ui._selection_label.text, "Aucune sélection")
 
 

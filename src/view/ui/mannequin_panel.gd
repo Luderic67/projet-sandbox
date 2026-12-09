@@ -1,34 +1,32 @@
 class_name MannequinPanel
 extends VBoxContainer
-## Settings of the mannequin tool (spec « Le mannequin sur la carte »): the race of the next mannequins, « Un » or
-## « Foule », and « Tout retirer ». The race list follows the world's races; the chosen race is kept while it exists.
+## Settings of the mannequin tool (spec « Le mannequin sur la carte »): the race of the next mannequins (chips), the
+## « Foule » switch (off: one mannequin) and « Tout retirer ». The race list follows the world's races; the chosen race
+## is kept while it exists.
 
 var _session: WorldSession
 var _world: WorldData
-var _races: OptionButton
-var _one: Button
-var _crowd: Button
+var _races: TileChoice
+var _crowd: CheckButton
 var _clear: Button
 
 
 func setup(session: WorldSession) -> void:
 	_session = session
-	add_theme_constant_override("separation", 6)
-	var title := Label.new()
-	title.text = "Mannequin"
-	add_child(title)
-	_races = OptionButton.new()
-	_races.fit_to_longest_item = false
+	add_theme_constant_override("separation", 16)
+	_races = TileChoice.new("Race")
 	add_child(_races)
-	var modes := HBoxContainer.new()
-	add_child(modes)
-	var group := ButtonGroup.new()
-	_one = _toggle("Un", group, true)
-	_crowd = _toggle("Foule", group, false)
-	modes.add_child(_one)
-	modes.add_child(_crowd)
+	_crowd = CheckButton.new()
+	_crowd.text = "Foule"
+	_crowd.tooltip_text = "Un groupe d'individus au lieu d'un seul"
+	_crowd.focus_mode = Control.FOCUS_NONE
+	_crowd.add_theme_font_size_override("font_size", 13)
+	add_child(_crowd)
 	_clear = Button.new()
 	_clear.text = "Tout retirer"
+	_clear.theme_type_variation = "OutlineButton"
+	_clear.custom_minimum_size.y = 34
+	_clear.focus_mode = Control.FOCUS_NONE
 	add_child(_clear)
 	_session.world_replaced.connect(func(_w): _bind_world())
 	_bind_world()
@@ -43,11 +41,11 @@ func crowd() -> bool:
 	return _crowd.button_pressed
 
 
-func race_list() -> OptionButton:
+func race_list() -> TileChoice:
 	return _races
 
 
-func crowd_button() -> Button:
+func crowd_button() -> CheckButton:
 	return _crowd
 
 

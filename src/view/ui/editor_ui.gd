@@ -8,12 +8,13 @@ enum View { CARTE, RACES, JOUEURS }
 
 const NOTICE_SECONDS := 4.0
 const FILL_PROGRESS_DELAY := 0.3
-const TOOL_PANEL_TOP := 12.0
+const MARGIN := 20.0 # every panel keeps 20 px from the screen edges (the maquette)
+const TOOL_PANEL_TOP := MARGIN
 const TOOL_PANEL_BOTTOM_MARGIN := 44.0 # status bar and a gap
-const DOCK_BOTTOM := 36.0 # the dock's gap above the bottom edge (the status bar is under it)
+const DOCK_BOTTOM := MARGIN # the dock's gap above the bottom edge
 const DOCK_ROOM := DOCK_BOTTOM + MenuDock.BUTTON_SIZE.y + 12.0 + 10.0 # what the dock takes at the bottom, and a gap
-const UNDER_WORLD := TOOL_PANEL_TOP + ClockChip.HEIGHT + 10.0 # the right column starts under the world block
-const UNDER_HUD := TOOL_PANEL_TOP + 64.0 + 10.0 # the left column (rail, races list) starts under the figures bar
+const UNDER_WORLD := 86.0 # the right column starts under the world block (the maquette)
+const UNDER_HUD := 86.0 # the left column (rail, races list) starts under the figures bar
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
 		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
 		[Tool.DECOR_PLACE, "Poser un décor"], [Tool.DECOR_BRUSH, "Pinceau de décor"], [Tool.SELECT, "Sélection"],
@@ -43,6 +44,8 @@ var _new_seed: LineEdit
 var _new_template_cards: Array[Button] = []
 var _load_dialog: PaperDialog
 var _load_list: ItemList
+var _load_scroll: ScrollContainer
+var _load_empty: Label
 var _confirm_dialog: PaperDialog
 ## Last save time of each world folder (unix seconds), read when the load window opens; set by the tests.
 var _world_dates := {}
@@ -65,6 +68,7 @@ var _edge_box: Control
 var _delete_selection_btn: Button
 var _erase_ground: CheckBox
 var _erase_checks: Array[CheckBox] = []
+var _erase_details: CheckBox # « Détails »: off, no detail is erased
 var _tool_panel: ToolSettings
 var _tool_scroll: ScrollContainer
 var _tool_col: VBoxContainer
@@ -99,6 +103,7 @@ var _erase_decor_ids := PackedStringArray()
 var _selection_box: VBoxContainer
 var _selection_label: Label
 var _selection_buttons: Array[Control] = []
+var _selection_actions: GridContainer
 var _recolor: ColorPickerButton
 var _ghost: DecorItem
 var _decor_stroking := false
@@ -121,7 +126,7 @@ var _registry_dim: ColorRect
 ## Dev mode (ADR-0018 §1): the debug tools exist only then. Read at setup(); tests may set it before.
 var dev_mode := OS.is_debug_build()
 var _debug_panel: DebugPanel
-const SHEET_MARGIN := 12.0
+const SHEET_MARGIN := MARGIN
 const PICK_RADIUS := 10.0 # screen pixels around an adventurer's feet
 const REGISTRY_DIM := Color(6 / 255.0, 9 / 255.0, 12 / 255.0, 0.35) # the map darkens behind the registry
 const REGISTRY_GAP := 10.0 # between the figures bar and the registry
@@ -186,7 +191,7 @@ func _build_dock_and_world() -> void:
 	_world_menu = WorldMenu.new(_session)
 	_world_menu.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_world_menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_world_menu.offset_right = -12.0
+	_world_menu.offset_right = -MARGIN
 	_world_menu.offset_top = TOOL_PANEL_TOP
 	_world_menu.new_requested.connect(func(): _guard_unsaved(_open_new_dialog))
 	_world_menu.load_requested.connect(func(): _guard_unsaved(_open_load_dialog))
@@ -200,14 +205,14 @@ func dock() -> MenuDock:
 
 func _build_tool_panel() -> void:
 	_tool_rail = ToolRail.new()
-	_tool_rail.position = Vector2(12, UNDER_HUD)
+	_tool_rail.position = Vector2(MARGIN, UNDER_HUD)
 	add_child(_tool_rail)
 	_tool_rail.tool_picked.connect(_set_tool)
 	_tool_rail.layers_toggled.connect(func(on):
 		_layers_open = on
 		_layers_panel.visible = on and _view == View.CARTE and not _sheet.visible)
 	var panel := ToolSettings.new()
-	panel.position = Vector2(_tool_rail.position.x + ToolRail.WIDTH + 10.0, _tool_rail.position.y)
+	panel.position = Vector2(_tool_rail.position.x + ToolRail.WIDTH + 16.0, _tool_rail.position.y)
 	add_child(panel)
 	_tool_panel = panel
 	# Scrolls when the window is too short for the settings of the selected tool (see _fit_tool_panel).
@@ -228,32 +233,32 @@ func _build_layers_panel() -> void:
 	add_child(_layers_panel)
 	_layers_panel.setup(_session)
 	_layers_panel.offset_top = UNDER_WORLD
-	_layers_panel.offset_right = -8
-	_layers_panel.offset_left = -8 - _layers_panel.custom_minimum_size.x
+	_layers_panel.offset_right = -MARGIN
+	_layers_panel.offset_left = -MARGIN - _layers_panel.custom_minimum_size.x
 
 
-## Tool settings, shown according to the selected tool.
+## Tool settings, shown according to the selected tool (the maquette « Réglages »: small grey section labels, chips,
+## tiles, segments and sliders, 16 px between sections).
 func _build_settings(col: VBoxContainer) -> void:
-	# Unlock: blank or generated.
 	# Navigation: moving by the edges.
 	_edge_switch = CheckButton.new()
 	_edge_switch.text = "Déplacement par les bords"
 	_edge_switch.focus_mode = Control.FOCUS_NONE
+	_edge_switch.add_theme_font_size_override("font_size", 13)
 	_edge_switch.toggled.connect(func(on): _camera.edge_pan_enabled = on)
 	_edge_box = _edge_switch
 	col.add_child(_edge_switch)
 	# Unlock: blank or generated.
-	var unlock := VBoxContainer.new()
-	unlock.add_child(_label("Un bloc débloqué s'ouvre"))
+	var unlock := _section("Un bloc débloqué s'ouvre")
 	var modes := [WorldSession.UnlockMode.VIERGE, WorldSession.UnlockMode.GENERE]
 	_unlock_segments = Segments.new(PackedStringArray(["Vierge", "Généré"]))
+	_unlock_segments.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_unlock_segments.selected = modes.find(_session.unlock_mode)
 	_unlock_segments.changed.connect(func(i): _session.unlock_mode = modes[i])
 	unlock.add_child(_unlock_segments)
 	_unlock_box = unlock
 	col.add_child(unlock)
 	# Ground type, sorted by priority, without the blank play space; « Aucun sol » paints details only.
-	var ground := VBoxContainer.new()
 	_ground_list = TileChoice.new("Sol")
 	_ground_list.add_item("Aucun sol", -1, Color(0, 0, 0, 0))
 	for id in _session.registry.ids():
@@ -262,40 +267,56 @@ func _build_settings(col: VBoxContainer) -> void:
 		_ground_ids.append(id)
 		_ground_list.add_item(_session.registry.get_def(id).display_name, -1, _session.registry.color_of(id))
 	_ground_list.select(1 if _ground_ids.size() > 0 else 0)
-	ground.add_child(_ground_list)
-	_ground_box = ground
-	col.add_child(ground)
-	# Details to paint (brush and fill), grouped by family.
-	var details := VBoxContainer.new()
-	var details_head := HBoxContainer.new()
-	var details_title := _label("Détails")
-	details_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details_head.add_child(details_title)
+	_ground_box = _ground_list
+	col.add_child(_ground_list)
+	# Details to paint (brush and fill): one wrap of chips, with how many are chosen; then the distribution.
 	_details_count = _label("aucun")
-	_details_count.add_theme_color_override("font_color", SimTheme.FROST_2)
-	details_head.add_child(_details_count)
-	details.add_child(details_head)
-	details.add_child(_detail_list(_detail_checks, false))
+	var details := _section("Détails", _details_count)
+	details.add_child(_detail_flow(_detail_checks, false))
 	for c in _detail_checks:
 		c.toggled.connect(func(_on): _count_details())
-	details.add_child(_label("Répartition"))
+	var spread := HBoxContainer.new()
+	var spread_label := _label("Répartition")
+	spread_label.add_theme_font_size_override("font_size", 13)
+	spread_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spread.add_child(spread_label)
 	_distribution = Segments.new(PackedStringArray(["Naturelle", "Uniforme"]))
-	details.add_child(_distribution)
+	spread.add_child(_distribution)
+	var spread_gap := Control.new()
+	spread_gap.custom_minimum_size.y = 4
+	details.add_child(spread_gap)
+	details.add_child(spread)
 	_details_box = details
 	col.add_child(details)
-	# Eraser: what it removes.
-	var erase := VBoxContainer.new()
-	erase.add_child(_label("Effacer"))
-	_erase_ground = CheckBox.new()
-	_erase_ground.text = "Sol"
-	_erase_ground.button_pressed = true
-	erase.add_child(_erase_ground)
-	erase.add_child(_detail_list(_erase_checks, true))
-	_erase_decor = CheckBox.new()
-	_erase_decor.text = "Décors"
-	_erase_decor.button_pressed = true
-	erase.add_child(_erase_decor)
-	erase.add_child(_decor_type_list())
+	# Eraser: what it removes — the ground, the details, the decor; which details and decor types, on demand.
+	var erase := _section("Effacer")
+	var what := HFlowContainer.new()
+	what.add_theme_constant_override("h_separation", 6)
+	what.add_theme_constant_override("v_separation", 6)
+	erase.add_child(what)
+	_erase_ground = _chip("Sol", true)
+	_erase_details = _chip("Détails", true)
+	_erase_decor = _chip("Décors", true)
+	for c in [_erase_ground, _erase_details, _erase_decor]:
+		what.add_child(c)
+	var pick_types := Button.new()
+	pick_types.text = "Choisir…"
+	pick_types.tooltip_text = "Choisir les détails et les décors effacés"
+	pick_types.toggle_mode = true
+	pick_types.focus_mode = Control.FOCUS_NONE
+	pick_types.theme_type_variation = "OutlineButton"
+	what.add_child(pick_types)
+	var types := VBoxContainer.new()
+	types.add_theme_constant_override("separation", 8)
+	types.visible = false
+	erase.add_child(types)
+	var detail_types := _detail_flow(_erase_checks, true)
+	types.add_child(detail_types)
+	var decor_types := _decor_type_flow()
+	types.add_child(decor_types)
+	pick_types.toggled.connect(func(on): types.visible = on; _fit_tool_panel.call_deferred())
+	_erase_details.toggled.connect(func(on): detail_types.visible = on)
+	_erase_decor.toggled.connect(func(on): decor_types.visible = on)
 	_erase_box = erase
 	col.add_child(erase)
 	# Decor: place and brush (ADR-0015 §2).
@@ -308,62 +329,116 @@ func _build_settings(col: VBoxContainer) -> void:
 	_mannequin_panel.setup(_session)
 	_mannequin_panel.clear_button().pressed.connect(func(): _world_view.clear_mannequins())
 	col.add_child(_mannequin_panel)
-	# Selection.
+	# Selection: how many, four action tiles, recolouring, deleting.
 	_selection_box = VBoxContainer.new()
+	_selection_box.add_theme_constant_override("separation", 12)
 	_selection_label = _label("")
+	_selection_label.add_theme_font_override("font", SimTheme.font(true))
+	_selection_label.add_theme_font_size_override("font_size", 13)
 	_selection_box.add_child(_selection_label)
-	var turn := GridContainer.new()
-	turn.columns = 2
+	_selection_actions = GridContainer.new()
+	_selection_actions.columns = 4
+	_selection_actions.add_theme_constant_override("h_separation", 6)
 	for entry in [["−15°", "rotate-ccw", "Tourner (Maj+R)", func(): _session.rotate_selection(-ROTATE_STEP)],
 			["+15°", "rotate-cw", "Tourner (R)", func(): _session.rotate_selection(ROTATE_STEP)],
 			["Réduire", "minus", "Réduire (−)", func(): _session.scale_selection(1.0 / SCALE_STEP)],
 			["Agrandir", "plus", "Agrandir (+)", func(): _session.scale_selection(SCALE_STEP)]]:
 		var b := _button(entry[0], entry[3])
-		b.icon = Icons.texture(entry[1], 16.0)
+		_action_tile(b, entry[1])
 		b.tooltip_text = entry[2]
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		turn.add_child(b)
-	_selection_box.add_child(turn)
+		_selection_actions.add_child(b)
+	_selection_box.add_child(_selection_actions)
+	var recolor_row := HBoxContainer.new()
+	recolor_row.add_theme_constant_override("separation", 10)
 	_recolor = ColorPickerButton.new()
-	_recolor.text = "Recolorer"
 	_recolor.edit_alpha = false
 	_recolor.color = Color("#a0522d")
+	_recolor.tooltip_text = "Recolorer"
+	_recolor.custom_minimum_size = Vector2(28, 28)
+	SimTheme.style_round_swatch(_recolor)
 	_recolor.popup_closed.connect(func(): _session.recolor_selection(_recolor.color, false))
-	_selection_box.add_child(_recolor)
-	_selection_box.add_child(_button("Couleur naturelle", func(): _session.recolor_selection(Color.WHITE, true)))
+	recolor_row.add_child(_recolor)
+	var recolor_label := _label("Recolorer")
+	recolor_label.add_theme_font_size_override("font_size", 13)
+	recolor_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	recolor_row.add_child(recolor_label)
+	var natural := _button("Couleur naturelle", func(): _session.recolor_selection(Color.WHITE, true))
+	natural.theme_type_variation = "OutlineButton"
+	natural.custom_minimum_size.y = 28
+	recolor_row.add_child(natural)
+	_selection_box.add_child(recolor_row)
 	_delete_selection_btn = _button("Supprimer la sélection", func(): _session.delete_selection())
 	_delete_selection_btn.tooltip_text = "Supprimer la sélection (Suppr)"
-	_style_danger(_delete_selection_btn)
+	_delete_selection_btn.theme_type_variation = "DangerButton"
+	_delete_selection_btn.custom_minimum_size.y = 34
 	_selection_box.add_child(_delete_selection_btn)
 	for n in _selection_box.find_children("*", "BaseButton", true, false):
 		_selection_buttons.append(n)
 	col.add_child(_selection_box)
 	# Brush.
-	var brush := VBoxContainer.new()
+	var brush := _slider_group()
 	_size_slider = _slider_row(brush, "Taille", GroundBrush.MIN_DIAMETER, GroundBrush.MAX_DIAMETER, 96.0, "")
 	_hardness_slider = _slider_row(brush, "Dureté", 0.0, 100.0, 30.0, " %")
 	_size_box = brush
 	col.add_child(brush)
-	var strength := VBoxContainer.new()
+	var strength := _slider_group()
 	_strength_slider = _slider_row(strength, "Force", 5.0, 100.0, 45.0, " %")
 	_strength_box = strength
 	col.add_child(strength)
 	# Fill.
-	var fill := VBoxContainer.new()
+	var fill := _slider_group()
 	_threshold_slider = _slider_row(fill, "Seuil", 5.0, 95.0, 50.0, " %")
 	_threshold_box = fill
 	col.add_child(fill)
 
 
+## A section of the settings: its small grey label, with a value on the right when given (a chosen name, a count).
+static func _section(title: String, value: Label = null) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	box.add_child(section_head(title, value))
+	return box
+
+
+## The head of a section: the label (11.5 px, grey, semi-bold) and its value on the right.
+static func section_head(title: String, value: Label = null) -> HBoxContainer:
+	var head := HBoxContainer.new()
+	var l := Label.new()
+	l.text = title
+	l.add_theme_font_override("font", SimTheme.font(true))
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", SimTheme.LABEL)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(l)
+	if value != null:
+		value.add_theme_font_override("font", SimTheme.font(true))
+		value.add_theme_font_size_override("font_size", 12)
+		value.add_theme_color_override("font_color", SimTheme.FROST_2)
+		head.add_child(value)
+	return head
+
+
+## Sliders stacked 12 px apart.
+static func _slider_group() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	return box
+
+
+## A slider with its name and value above it (12.5 px; the value grey, in tabular figures).
 func _slider_row(parent: Control, text: String, min_v: float, max_v: float, value: float, suffix: String) -> HSlider:
+	var group := VBoxContainer.new()
+	group.add_theme_constant_override("separation", 3)
 	var head := HBoxContainer.new()
 	var name_label := _label(text)
+	name_label.add_theme_font_size_override("font_size", 13)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_label)
 	var value_label := _label("")
-	value_label.add_theme_color_override("font_color", SimTheme.FROST_3)
+	value_label.add_theme_font_size_override("font_size", 13)
+	value_label.add_theme_color_override("font_color", SimTheme.FROST_2)
 	head.add_child(value_label)
-	parent.add_child(head)
+	group.add_child(head)
 	var slider := HSlider.new()
 	slider.min_value = min_v
 	slider.max_value = max_v
@@ -372,8 +447,28 @@ func _slider_row(parent: Control, text: String, min_v: float, max_v: float, valu
 	slider.focus_mode = Control.FOCUS_NONE
 	slider.value_changed.connect(func(v): value_label.text = "%d%s" % [int(v), suffix])
 	value_label.text = "%d%s" % [int(value), suffix]
-	parent.add_child(slider)
+	group.add_child(slider)
+	parent.add_child(group)
 	return slider
+
+
+## An icon over a short label, in the selection's grid.
+static func _action_tile(b: Button, icon_name: String) -> void:
+	b.theme_type_variation = "ActionTile"
+	b.icon = Icons.texture(icon_name, 18.0)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.custom_minimum_size = Vector2(0, 52)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.focus_mode = Control.FOCUS_NONE
+
+
+static func _chip(text: String, pressed: bool) -> CheckBox:
+	var c := CheckBox.new()
+	c.text = text
+	c.button_pressed = pressed
+	c.focus_mode = Control.FOCUS_NONE
+	return c
 
 
 static func _swatch(color: Color) -> ImageTexture:
@@ -415,7 +510,7 @@ func _fit_tool_panel() -> void:
 		return
 	var content := _tool_col.get_combined_minimum_size()
 	var room := get_viewport_rect().size.y - _tool_panel.position.y + TOOL_PANEL_TOP - 110.0 # title and help above
-	_tool_scroll.custom_minimum_size = Vector2(content.x + 12.0, tool_panel_height(content.y, room))
+	_tool_scroll.custom_minimum_size = Vector2(ToolSettings.CONTENT_WIDTH, tool_panel_height(content.y, room))
 	_tool_panel.reset_size()
 
 
@@ -468,7 +563,7 @@ func _build_sim_hud() -> void:
 	_notice_box = CenterContainer.new()
 	_notice_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_notice_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice_box.position.y = TOOL_PANEL_TOP + 48.0
+	_notice_box.position.y = TOOL_PANEL_TOP + 50.0
 	_notice_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_notice_box)
 	_notice_stack = NoticeStack.new(notices)
@@ -480,7 +575,7 @@ func _build_sim_hud() -> void:
 	_sim_settings = SimSettingsPanel.new()
 	_sim_settings.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_sim_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_sim_settings.position.y = TOOL_PANEL_TOP + 48.0
+	_sim_settings.position.y = TOOL_PANEL_TOP + 50.0
 	_sim_settings.visible = false
 	add_child(_sim_settings)
 	_sim_settings.bind(_session)
@@ -499,6 +594,7 @@ func _build_sheet() -> void:
 	_sheet.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	_sheet.offset_left = -SHEET_MARGIN - AdventurerSheet.WIDTH
 	_sheet.offset_right = -SHEET_MARGIN
+	_sheet.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_sheet.offset_top = UNDER_WORLD
 	_sheet.offset_bottom = -DOCK_ROOM
 	add_child(_sheet)
@@ -592,7 +688,7 @@ func debug_panel() -> DebugPanel:
 ## Under the figures bar, from the tools' left edge to the sheet's column, down to the status bar.
 func _place_registry() -> void:
 	var top := _hud.position.y + _hud.size.y + REGISTRY_GAP
-	_registry.position = Vector2(12.0, top)
+	_registry.position = Vector2(MARGIN, top)
 	_registry.size = Vector2(minf(PlayerRegistry.MAX_WIDTH, size.x - PlayerRegistry.SIDE_ROOM),
 		maxf(0.0, size.y - DOCK_ROOM - top))
 
@@ -612,7 +708,7 @@ func sheet() -> AdventurerSheet:
 
 ## The figures bar follows the right edge of the tool panel.
 func _place_sim_hud() -> void:
-	_hud.position = Vector2(12.0, TOOL_PANEL_TOP)
+	_hud.position = Vector2(MARGIN, TOOL_PANEL_TOP)
 
 
 func _build_race_editor() -> void:
@@ -623,14 +719,11 @@ func _build_race_editor() -> void:
 	_race_backdrop.visible = false
 	add_child(_race_backdrop)
 	move_child(_race_backdrop, 1)
-	_race_editor = RaceEditor.new()
+	_race_editor = RaceEditor.new() # the whole screen, under the top of the screen and the dock
 	_race_editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_race_editor.offset_top = UNDER_HUD
-	_race_editor.offset_bottom = -DOCK_ROOM
-	_race_editor.offset_left = 12.0
-	_race_editor.offset_right = -12.0
 	_race_editor.visible = false
 	add_child(_race_editor)
+	move_child(_race_editor, _race_backdrop.get_index() + 1)
 	_race_editor.setup(_session, _world_view.character_atlas())
 
 
@@ -686,19 +779,18 @@ func _build_status_bar() -> void:
 func _build_dialogs() -> void:
 	_new_dialog = PaperDialog.new("Nouveau monde")
 	var form := _new_dialog.content
-	form.add_child(_label("Nom"))
 	_new_name = LineEdit.new()
-	form.add_child(_new_name)
-	form.add_child(_label("Graine"))
+	_new_name.custom_minimum_size.y = 40
+	form.add_child(_paper_field("Nom", _new_name))
 	_new_seed = LineEdit.new()
-	_new_seed.placeholder_text = "vide : une graine au hasard"
-	form.add_child(_new_seed)
-	form.add_child(_label("Modèle"))
+	_new_seed.custom_minimum_size.y = 40
+	_new_seed.placeholder_text = "Vide : une graine au hasard"
+	form.add_child(_paper_field("Graine", _new_seed))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 8)
-	form.add_child(cards)
+	form.add_child(_paper_field("Modèle", cards))
 	var group := ButtonGroup.new()
-	for t in [["Exemple", "quelques calques et une petite carte"], ["Vierge", "aucun calque, tout est à faire"]]:
+	for t in [["Exemple", "Quelques calques et une petite carte"], ["Vierge", "Aucun calque, tout est à faire"]]:
 		var c := _template_card(t[0], t[1])
 		c.button_group = group
 		cards.add_child(c)
@@ -708,10 +800,31 @@ func _build_dialogs() -> void:
 	add_child(_new_dialog)
 
 	_load_dialog = PaperDialog.new("Charger un monde")
+	_load_dialog.content.add_theme_constant_override("separation", 14)
 	_load_list = ItemList.new()
-	_load_list.custom_minimum_size = Vector2(380, 260)
+	_load_list.custom_minimum_size = Vector2(PaperDialog.WIDTH - 2 * PaperDialog.PADDING, 0)
+	_load_list.auto_height = true
+	_load_list.max_text_lines = 2
+	_load_list.fixed_icon_size = Vector2i(40, 40)
+	_load_list.icon_mode = ItemList.ICON_MODE_LEFT
+	_load_list.focus_mode = Control.FOCUS_NONE
 	_load_list.item_activated.connect(func(i): _load_list.select(i); _load_dialog.close(); _load_selected())
-	_load_dialog.content.add_child(_load_list)
+	var scroll := ScrollContainer.new() # a long list of worlds scrolls
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = 0
+	_load_scroll = scroll
+	scroll.add_child(_load_list)
+	_load_dialog.content.add_child(scroll)
+	_load_empty = Label.new()
+	_load_empty.text = "Aucun monde sauvegardé pour l'instant."
+	_load_empty.add_theme_font_size_override("font_size", 13)
+	_load_empty.add_theme_color_override("font_color", PaperDialog.MUTED)
+	_load_dialog.content.add_child(_load_empty)
+	var hint := Label.new()
+	hint.text = "Double-clic pour charger tout de suite."
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", PaperDialog.MUTED)
+	_load_dialog.content.add_child(hint)
 	_load_dialog.add_button("Annuler", PaperDialog.ButtonKind.CANCEL, func(): pass)
 	_load_dialog.add_button("Charger", PaperDialog.ButtonKind.PRIMARY, _load_selected)
 	add_child(_load_dialog)
@@ -751,32 +864,118 @@ func _build_dialogs() -> void:
 	add_child(_progress_panel)
 
 
-## A template card of « Nouveau monde »: its name and a line saying what it holds; ink when chosen.
+## A field of a window: its small grey label above the widget (the maquette).
+static func _paper_field(title: String, widget: Control) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var l := Label.new()
+	l.text = title
+	l.add_theme_font_override("font", SimTheme.font(true))
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", PaperDialog.MUTED)
+	box.add_child(l)
+	box.add_child(widget)
+	return box
+
+
+## A template card of « Nouveau monde »: a thumbnail, its name in bold and a grey line saying what it holds;
+## outlined in ink when chosen. The words are also its tooltip.
 func _template_card(title: String, line: String) -> Button:
 	var c := Button.new()
 	c.toggle_mode = true
-	c.text = title + "
-" + line
-	c.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.tooltip_text = title + " : " + line
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c.custom_minimum_size = Vector2(0, 64)
 	c.focus_mode = Control.FOCUS_NONE
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var on: bool = (state as String).contains("pressed")
 		var b := StyleBoxFlat.new()
-		b.bg_color = SimTheme.INK if on else Color(SimTheme.INK, 0.04 if state == "normal" else 0.08)
-		b.set_border_width_all(1)
-		b.border_color = Color(SimTheme.INK, 0.9 if on else 0.16)
-		b.set_corner_radius_all(12)
-		b.set_content_margin_all(12)
+		b.bg_color = Color.WHITE
+		b.set_border_width_all(2 if on else 1)
+		b.border_color = SimTheme.INK if on else (Color("#e3dfd4") if state == "normal" else PaperDialog.LINE.darkened(0.15))
+		b.set_corner_radius_all(14)
 		b.anti_aliasing = true
 		c.add_theme_stylebox_override(state, b)
-	for col in ["font_color", "font_hover_color"]:
-		c.add_theme_color_override(col, SimTheme.INK)
-	for col in ["font_pressed_color", "font_hover_pressed_color"]:
-		c.add_theme_color_override(col, SimTheme.PAPER)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 10)
+	c.add_child(margin)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 4)
+	margin.add_child(col)
+	var thumb := TextureRect.new()
+	thumb.texture = _template_thumb(title == "Vierge")
+	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	thumb.stretch_mode = TextureRect.STRETCH_SCALE
+	thumb.custom_minimum_size.y = 64
+	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(thumb)
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.add_theme_font_override("font", SimTheme.font(true))
+	name_label.add_theme_font_size_override("font_size", 13)
+	name_label.add_theme_color_override("font_color", SimTheme.INK)
+	col.add_child(name_label)
+	var what := Label.new()
+	what.text = line
+	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	what.custom_minimum_size.x = 140
+	what.add_theme_font_size_override("font_size", 12)
+	what.add_theme_color_override("font_color", PaperDialog.MUTED)
+	col.add_child(what)
+	c.custom_minimum_size.y = 64 + 4 + 18 + 4 + 34 + 20
 	return c
+
+
+## The thumbnail of a template: a little green map (Exemple) or faint stripes on paper (Vierge), 166 × 64.
+static func _template_thumb(blank: bool) -> ImageTexture:
+	var w := 166
+	var h := 64
+	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var col: Color
+			if blank:
+				col = Color("#ece9e0") if (x + y) % 12 >= 6 else Color("#e5e2d9")
+			else:
+				col = Color("#2a3226")
+				for blob in [[0.40, 0.50, 0.40, 0.34, Color("#8a9a5a")], [0.66, 0.42, 0.30, 0.30, Color("#6f7f45")]]:
+					var dx: float = (x / float(w) - blob[0]) / blob[2]
+					var dy: float = (y / float(h) - blob[1]) / blob[3]
+					var d := sqrt(dx * dx + dy * dy)
+					col = col.lerp(blob[4], clampf(1.0 - d / 0.7, 0.0, 1.0))
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(_round_corners(img, 9))
+
+
+## A saved world's thumbnail: a soft disc of a colour drawn from its name, 40 × 40 with round corners.
+static func _world_thumb(world_name: String) -> ImageTexture:
+	var tints := [Color("#6f7f45"), Color("#9b7d58"), Color("#7d8fa0"), Color("#5f7a3e")]
+	var tint: Color = tints[absi(hash(world_name)) % tints.size()]
+	var n := 40
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - 0.40 * n, y - 0.45 * n).length() / (0.8 * n)
+			img.set_pixel(x, y, tint.lerp(Color("#2a3226"), clampf(d, 0.0, 1.0)))
+	return ImageTexture.create_from_image(_round_corners(img, 10))
+
+
+static func _round_corners(img: Image, r: int) -> Image:
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in h:
+		for x in w:
+			var cx := clampi(x, r, w - 1 - r)
+			var cy := clampi(y, r, h - 1 - r)
+			var d := Vector2(x - cx, y - cy).length()
+			if d > r - 0.5:
+				var c := img.get_pixel(x, y)
+				c.a = clampf(r + 0.5 - d, 0.0, 1.0)
+				img.set_pixel(x, y, c)
+	return img
 
 
 ## The bar and the percentage of the fill in progress.
@@ -830,11 +1029,15 @@ func _open_load_dialog() -> void:
 	worlds.sort_custom(func(a, b): return _world_dates[a] > _world_dates[b]) # the most recent first
 	for w: String in worlds:
 		var when := Time.get_datetime_string_from_unix_time(_world_dates[w] + _utc_offset_seconds(), true)
-		var i := _load_list.add_item("%s    ·    %s/%s/%s %s" % [w, when.substr(8, 2), when.substr(5, 2), when.substr(0, 4),
-				when.substr(11, 5)])
+		var i := _load_list.add_item("%s\nSauvegardé le %s/%s/%s à %s" % [w, when.substr(8, 2), when.substr(5, 2),
+				when.substr(0, 4), when.substr(11, 5)], _world_thumb(w))
 		_load_list.set_item_metadata(i, w)
 	if _load_list.item_count > 0:
 		_load_list.select(0)
+	_load_scroll.custom_minimum_size.y = minf(_load_list.get_combined_minimum_size().y, 320.0)
+	_load_scroll.visible = _load_list.item_count > 0
+	_load_empty.visible = _load_list.item_count == 0
+	_load_dialog.primary().disabled = _load_list.item_count == 0
 	_load_dialog.open()
 
 
@@ -920,7 +1123,7 @@ func brush_settings() -> BrushSettings:
 	elif _tool == Tool.ERASE:
 		b.erase_ground = _erase_ground.button_pressed
 		for i in _erase_checks.size():
-			if _erase_checks[i].button_pressed:
+			if _erase_details.button_pressed and _erase_checks[i].button_pressed:
 				b.erase_ids.append(_detail_ids[i])
 		b.erase_decor = _erase_decor.button_pressed
 		for i in _erase_decor_checks.size():
@@ -1234,61 +1437,33 @@ func _label(text: String) -> Label:
 	return l
 
 
-## Scrolling list of one check per detail kind, under the titles of their families (Plantes, Objets posés, Traces
-## au sol, Eau et glace). The checks go into `checks`, in the order of _detail_ids.
-func _detail_list(checks: Array[CheckBox], pressed: bool) -> ScrollContainer:
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 170)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
+## One wrap of chips, one per detail kind, family after family (Plantes, Objets posés, Traces au sol, Eau et glace),
+## without titles (the maquette). The chips go into `checks`, in the order of _detail_ids.
+func _detail_flow(checks: Array[CheckBox], pressed: bool) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
 	var fill_ids := _detail_ids.is_empty()
 	for f in DetailTypeDef.FAMILIES.size():
-		var defs := _session.detail_registry.by_family(DetailTypeDef.FAMILIES[f])
-		if defs.is_empty():
-			continue
-		var title := _label(DetailTypeDef.FAMILY_TITLES[f])
-		title.add_theme_color_override("font_color", SimTheme.FROST_3)
-		title.add_theme_font_size_override("font_size", 12)
-		list.add_child(title)
-		var chips := HFlowContainer.new()
-		chips.add_theme_constant_override("h_separation", 6)
-		chips.add_theme_constant_override("v_separation", 6)
-		list.add_child(chips)
-		for d in defs:
-			var cb := CheckBox.new()
-			cb.text = d.name
-			cb.button_pressed = pressed
-			cb.focus_mode = Control.FOCUS_NONE
-			chips.add_child(cb)
+		for d in _session.detail_registry.by_family(DetailTypeDef.FAMILIES[f]):
+			var cb := _chip(d.name, pressed)
+			flow.add_child(cb)
 			checks.append(cb)
 			if fill_ids:
 				_detail_ids.append(d.id)
-	return scroll
+	return flow
 
 
-## Eraser: one check per decor type (all checked), under the titles of their families. The checks go into
-## _erase_decor_checks, in the order of _erase_decor_ids.
-func _decor_type_list() -> ScrollContainer:
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 140)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
+## Eraser: one chip per decor type (all on), family after family. The chips go into _erase_decor_checks, in the
+## order of _erase_decor_ids.
+func _decor_type_flow() -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
 	for f in DecorTypeDef.FAMILIES.size():
-		var defs := _session.decor_registry.by_family(DecorTypeDef.FAMILIES[f])
-		if defs.is_empty():
-			continue
-		var title := _label(DecorTypeDef.FAMILY_TITLES[f])
-		title.add_theme_color_override("font_color", SimTheme.FROST)
-		list.add_child(title)
-		for d in defs:
-			var cb := CheckBox.new()
-			cb.text = d.name
-			cb.button_pressed = true
-			list.add_child(cb)
+		for d in _session.decor_registry.by_family(DecorTypeDef.FAMILIES[f]):
+			var cb := _chip(d.name, true)
+			flow.add_child(cb)
 			_erase_decor_checks.append(cb)
 			_erase_decor_ids.append(d.id)
-	return scroll
+	return flow

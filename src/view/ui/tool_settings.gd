@@ -7,7 +7,8 @@ extends PanelContainer
 signal collapse_requested
 
 const T := EditorUI.Tool
-const WIDTH := 264.0
+const WIDTH := 300.0
+const CONTENT_WIDTH := WIDTH - 26.0 # inside the margins (16 left, 10 right: room for the scrollbar)
 ## The help sentence of each tool, word for word from the spec.
 const HELP := {
 	T.NAVIGATE: "Faites glisser la carte pour vous déplacer, molette pour zoomer.",
@@ -40,12 +41,16 @@ var _shown := true
 
 
 func _init() -> void:
-	var box := SimTheme.glass_box(16)
-	box.set_content_margin_all(14)
+	var box := SimTheme.glass_box(20)
+	box.bg_color = Color(SimTheme.GLASS, 0.84)
+	box.set_content_margin_all(16)
+	box.content_margin_top = 14
+	box.content_margin_right = 10
+	box.content_margin_bottom = 18
 	add_theme_stylebox_override("panel", box)
 	custom_minimum_size.x = WIDTH
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 3)
 	add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
@@ -53,20 +58,25 @@ func _init() -> void:
 	_title.add_theme_font_size_override("font_size", 15)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
-	_collapse.icon = Icons.texture("chevron-left", 16.0)
+	_collapse.icon = Icons.texture("chevron-left", 15.0)
 	_collapse.tooltip_text = "Replier"
 	_collapse.focus_mode = Control.FOCUS_NONE
 	_collapse.flat = true
+	_collapse.custom_minimum_size = Vector2(26, 26)
+	_collapse.add_theme_color_override("icon_normal_color", SimTheme.FROST_2)
 	_collapse.pressed.connect(func(): collapsed = true; collapse_requested.emit())
 	head.add_child(_collapse)
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help.add_theme_color_override("font_color", SimTheme.FROST_2)
-	_help.add_theme_font_size_override("font_size", 13)
-	_help.custom_minimum_size.x = WIDTH - 28.0
+	_help.add_theme_font_size_override("font_size", 12)
+	_help.custom_minimum_size.x = WIDTH - 42.0
 	col.add_child(_help)
+	var gap := Control.new() # 16 px between the help and the first setting
+	gap.custom_minimum_size.y = 13
+	col.add_child(gap)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(_scroll)
-	content.add_theme_constant_override("separation", 10)
+	content.add_theme_constant_override("separation", 16)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(content)
 
