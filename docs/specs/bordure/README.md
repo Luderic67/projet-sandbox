@@ -20,7 +20,7 @@ Palier « Fondu de brume » de la [feuille de route](../roadmap/README.md). Il c
 Les blocs verrouillés ne montrent plus une grille de lignes. Ils montrent :
 
 - **un fond très sombre**, presque noir, légèrement bleuté près du terrain et plus noir en s'éloignant ;
-- **des points fins et pâles**, un à chaque croisement de l'ancienne grille (8 par côté de bloc). Ils restent nets à tous les niveaux de zoom ;
+- **des points fins et pâles partout dans le vide**, un à chaque croisement de l'ancienne grille (8 par côté de bloc), aussi visibles loin du terrain qu'à côté. Seuls les points qui s'allument (plus bas) restent près du terrain. Ils restent nets à tous les niveaux de zoom ;
 - **le liseré des blocs disparaît** du vide : on ne voit plus le découpage en blocs, sauf avec l'outil Débloquer (plus bas).
 
 ### Les points qui s'allument

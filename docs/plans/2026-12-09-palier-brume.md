@@ -18,6 +18,7 @@
 ## Contraintes globales
 
 - Godot **4.7.2**, GDScript uniquement, moteur **Compatibility**.
+- **Points du vide** : partout, même intensité à toute distance du terrain (précision de l'utilisateur, 2026-12-10) ; seuls les points qui s'allument dépendent de la distance.
 - **Couleurs** (des maquettes) : fond près du bord `#1b1f23`, puis `#0c0e11`, loin `#040506` ; points `#cdcbc4` à 30 % d'opacité au plus ; halo et points allumés `#eef2f6`, lueur `rgba(190,215,240,.45)` ; brume `rgb(0.60, 0.67, 0.76)` ; ombres de nuages `#07090c` à 18 % au plus ; anneau du pinceau `#f0f4f8`.
 - **Tailles** : points de 1,5 px de rayon à l'écran ; halo de 230 px de rayon à l'écran ; un point allumé atteint la moitié de l'éclat d'un point du halo ; probabilité qu'un point s'allume `0,35 × exp(−d / 140 px maquette)`, soit `exp(−d / 900 unités)` à l'échelle du monde, nulle au-delà de 2 blocs.
 - **Textes** : « Débloquer ce bloc ».

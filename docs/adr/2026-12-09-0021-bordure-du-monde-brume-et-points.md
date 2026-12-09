@@ -31,7 +31,7 @@ Le palier « Fondu de brume » remplace la grille animée du vide (ADR-0010) par
 `locked_grid.gdshader` devient `border_void.gdshader`, toujours sur le grand rectangle du monde sous les blocs (`z_index` −1, `WorldView.LockedBackground`). Il dessine, dans l'ordre :
 
 - le **fond** : un bleu-noir près du bord qui va vers le noir avec la distance ;
-- les **points** aux croisements des cases de 128 unités (`GRID_CELLS_PER_CHUNK` inchangé). Leur rayon est fixé en pixels à l'écran avec `fwidth`, comme les lignes de l'ADR-0010, donc nets à tous les zooms. Plus de lignes, plus de liseré de bloc, plus de respiration ;
+- les **points** partout dans le vide, de même intensité à toute distance, aux croisements des cases de 128 unités (`GRID_CELLS_PER_CHUNK` inchangé). Leur rayon est fixé en pixels à l'écran avec `fwidth`, comme les lignes de l'ADR-0010, donc nets à tous les zooms. Plus de lignes, plus de liseré de bloc, plus de respiration ;
 - les **points qui s'allument** : un hachage par point décide s'il est « vivant », avec une probabilité qui décroît avec la distance au bord (nulle au-delà de 2 blocs). Chaque point vivant a sa période (11 à 23 s) et sa phase. Il s'allume pendant environ un tiers de son cycle, jusqu'à la moitié de l'éclat d'un point du halo ;
 - la **nappe de brume du fond** : un bruit fractal (bruit de valeur, 4 octaves) en coordonnées du monde, qui dérive avec `TIME`, et dont l'opacité suit un profil de distance (forte au bord, nulle vers 1,5 bloc) ;
 - le **halo de la souris** : uniformes `pointer_world` (position) et `pointer_on`. Le rayon est en pixels à l'écran (`halo_radius_px`), converti avec `fwidth`. Les points y sont éclaircis suivant une courbe douce.
