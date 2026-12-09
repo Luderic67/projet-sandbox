@@ -24,6 +24,12 @@ body{margin:0}
 @keyframes sp{0%,100%{opacity:0}14%{opacity:.5}34%{opacity:0}}
 .sp{opacity:0;animation-name:sp;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
 .tw{animation-name:tw;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
+@keyframes reveal{0%,12%{clip-path:circle(0% at 75% 50%);opacity:1}50%,88%{clip-path:circle(80% at 75% 50%);opacity:1}100%{clip-path:circle(80% at 75% 50%);opacity:0}}
+@keyframes puff{0%,10%{opacity:.95;transform:scale(1)}58%,100%{opacity:0;transform:scale(1.8)}}
+@keyframes fly{0%{transform:translate(0,0);opacity:0}25%{opacity:.85}60%{transform:translate(16px,-20px);opacity:.6}100%{transform:translate(-8px,-36px);opacity:0}}
+.rv{animation:reveal 8s cubic-bezier(.2,.8,.2,1) infinite}
+.pf{animation:puff 8s ease-out infinite}
+.ff{animation-name:fly;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
 .blk{transition:left .18s cubic-bezier(.2,.8,.2,1),top .18s cubic-bezier(.2,.8,.2,1),opacity .2s}
 </style>
 </helmet>
@@ -35,7 +41,7 @@ body{margin:0}
 <svg width="1280" height="720" style="position: absolute; left: 0; top: 0" aria-hidden="true"><g fill="#cdcbc4"><sc-for list="{{dots}}" as="d" hint-placeholder-count="0"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill-opacity="{{d.ob}}" class="{{d.cls}}" style="animation-duration: {{d.dur}}s; animation-delay: {{d.del}}s"></circle></sc-for></g></svg>
 </sc-if>
 
-<div style="position: absolute; inset: 0; -webkit-mask-image: radial-gradient(ellipse 600px 440px at 640px 320px, #000 42%, rgba(0,0,0,.35) 70%, transparent 96%); mask-image: radial-gradient(ellipse 600px 440px at 640px 320px, #000 42%, rgba(0,0,0,.35) 70%, transparent 96%)">
+<div style="position: absolute; inset: 0; -webkit-mask-image: {{backMask}}; mask-image: {{backMask}}; -webkit-mask-composite: {{wkComp}}; mask-composite: {{comp}}">
 <div class="fa" style="position: absolute; left: -200px; top: -150px; width: 1680px; height: 1020px">
 <svg width="1680" height="1020" aria-hidden="true"><defs><filter id="fogA-{{amb}}" x="0" y="0" width="1680" height="1020" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency="0.0035 0.006" numOctaves="4" seed="7"></feTurbulence><feColorMatrix type="matrix" values="{{fogMatrix}}"></feColorMatrix></filter></defs><rect width="1680" height="1020" filter="url(#fogA-{{amb}})"></rect></svg>
 </div>
@@ -64,6 +70,9 @@ body{margin:0}
 <radialGradient id="dark-{{amb}}"><stop offset="0" stop-color="#3c4628" stop-opacity=".6"></stop><stop offset="1" stop-color="#3c4628" stop-opacity="0"></stop></radialGradient>
 <radialGradient id="vig-{{amb}}" cx=".5" cy=".5" r=".62"><stop offset=".6" stop-color="{{edgeTint}}" stop-opacity="0"></stop><stop offset="1" stop-color="{{edgeTint}}" stop-opacity=".55"></stop></radialGradient>
 <filter id="rag-{{amb}}" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="3" seed="4" result="n"></feTurbulence><feGaussianBlur in="SourceGraphic" stdDeviation="16" result="b"></feGaussianBlur><feDisplacementMap in="b" in2="n" scale="70" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap></filter>
+<linearGradient id="slg-{{amb}}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#363a3e" stop-opacity="0"></stop><stop offset=".3" stop-color="#363a3e" stop-opacity="1"></stop><stop offset="1" stop-color="#363a3e" stop-opacity="1"></stop></linearGradient>
+<pattern id="slp-{{amb}}" x="-20" y="-20" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="1.6" fill="#e2e6ea" fill-opacity=".5"></circle></pattern>
+<filter id="cloud-{{amb}}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"></feGaussianBlur></filter>
 <filter id="soft-{{amb}}"><feGaussianBlur stdDeviation="2"></feGaussianBlur></filter>
 <mask id="m-{{amb}}"><rect x="320" y="80" width="640" height="480" rx="30" fill="#fff" filter="url(#rag-{{amb}})"></rect></mask>
 </defs>
@@ -77,16 +86,51 @@ body{margin:0}
 <g fill="#000" opacity=".26"><ellipse cx="406" cy="182" rx="26" ry="20"></ellipse><ellipse cx="455" cy="210" rx="20" ry="15"></ellipse><ellipse cx="378" cy="250" rx="22" ry="17"></ellipse><ellipse cx="886" cy="162" rx="28" ry="21"></ellipse><ellipse cx="926" cy="210" rx="22" ry="17"></ellipse><ellipse cx="856" cy="482" rx="26" ry="20"></ellipse><ellipse cx="906" cy="532" rx="30" ry="23"></ellipse><ellipse cx="426" cy="512" rx="24" ry="18"></ellipse><ellipse cx="475" cy="540" rx="18" ry="14"></ellipse><ellipse cx="705" cy="140" rx="18" ry="14"></ellipse><ellipse cx="606" cy="530" rx="20" ry="15"></ellipse><ellipse cx="936" cy="360" rx="20" ry="15"></ellipse><ellipse cx="360" cy="390" rx="18" ry="14"></ellipse></g>
 <g fill="url(#tree-{{amb}})"><circle cx="400" cy="170" r="26"></circle><circle cx="450" cy="200" r="20"></circle><circle cx="372" cy="240" r="22"></circle><circle cx="880" cy="150" r="28"></circle><circle cx="920" cy="200" r="22"></circle><circle cx="850" cy="470" r="26"></circle><circle cx="900" cy="520" r="30"></circle><circle cx="420" cy="500" r="24"></circle><circle cx="470" cy="530" r="18"></circle><circle cx="700" cy="130" r="18"></circle><circle cx="600" cy="520" r="20"></circle><circle cx="930" cy="350" r="20"></circle><circle cx="355" cy="380" r="18"></circle></g>
 <g fill="url(#rock-{{amb}})"><ellipse cx="560" cy="250" rx="10" ry="7"></ellipse><ellipse cx="760" cy="420" rx="12" ry="8"></ellipse><ellipse cx="640" cy="390" rx="8" ry="6"></ellipse></g>
+<sc-if value="{{aventuriers}}" hint-placeholder-val="{{ false }}">
+<g><animateTransform attributeName="transform" type="translate" values="0 0; -135 8; 0 0" dur="16s" repeatCount="indefinite"></animateTransform><ellipse cx="430" cy="344" rx="9" ry="3.5" fill="#000" opacity=".3"></ellipse><rect x="424" y="328" width="12" height="13" rx="5" fill="#5f6f8f"></rect><circle cx="430" cy="322" r="8.5" fill="#e8c9a8" stroke="#1d1a14" stroke-width="1.2"></circle></g>
+<g><animateTransform attributeName="transform" type="translate" values="0 0; 125 -6; 0 0" dur="19s" repeatCount="indefinite"></animateTransform><ellipse cx="880" cy="264" rx="9" ry="3.5" fill="#000" opacity=".3"></ellipse><rect x="874" y="248" width="12" height="13" rx="5" fill="#8a5f4f"></rect><circle cx="880" cy="242" r="8.5" fill="#cfe0b8" stroke="#1d1a14" stroke-width="1.2"></circle></g>
+<g><animateTransform attributeName="transform" type="translate" values="0 0; 10 95; 0 0" dur="14s" repeatCount="indefinite"></animateTransform><ellipse cx="660" cy="494" rx="9" ry="3.5" fill="#000" opacity=".3"></ellipse><rect x="654" y="478" width="12" height="13" rx="5" fill="#6f7f4f"></rect><circle cx="660" cy="472" r="8.5" fill="#f0dcc8" stroke="#1d1a14" stroke-width="1.2"></circle></g>
+</sc-if>
+<sc-if value="{{ardoise}}" hint-placeholder-val="{{ false }}">
+<rect x="760" y="20" width="270" height="600" fill="url(#slg-{{amb}})"></rect>
+<rect x="820" y="20" width="210" height="600" fill="url(#slp-{{amb}})"></rect>
+</sc-if>
+<sc-if value="{{nuages}}" hint-placeholder-val="{{ false }}">
+<g opacity=".24" filter="url(#cloud-{{amb}})" fill="#07090c"><animateTransform attributeName="transform" type="translate" values="-170 -20; 230 30; -170 -20" dur="70s" repeatCount="indefinite"></animateTransform><ellipse cx="400" cy="220" rx="170" ry="90"></ellipse><ellipse cx="760" cy="470" rx="210" ry="110"></ellipse><ellipse cx="990" cy="160" rx="150" ry="80"></ellipse></g>
+</sc-if>
+<rect x="250" y="20" width="780" height="600" fill="{{tint}}"></rect>
 <rect x="250" y="20" width="780" height="600" fill="url(#vig-{{amb}})"></rect>
 </g>
 </svg>
 
-<div style="position: absolute; inset: 0; pointer-events: none; opacity: .85; -webkit-mask-image: radial-gradient(ellipse 430px 330px at 640px 320px, transparent 60%, #000 80%, rgba(0,0,0,.55) 100%, transparent 128%); mask-image: radial-gradient(ellipse 430px 330px at 640px 320px, transparent 60%, #000 80%, rgba(0,0,0,.55) 100%, transparent 128%)">
+<sc-if value="{{repere}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; pointer-events: none; -webkit-mask-image: {{repereMask}}; mask-image: {{repereMask}}; filter: drop-shadow(0 0 2px rgba(190,215,240,.4))">
+<svg width="1280" height="720" style="position: absolute; left: 0; top: 0" aria-hidden="true"><g fill="#f2f5f8" fill-opacity=".7"><sc-for list="{{gridPts}}" as="q" hint-placeholder-count="0"><circle cx="{{q.x}}" cy="{{q.y}}" r="1.5"></circle></sc-for></g></svg>
+</div>
+</sc-if>
+
+
+<div style="position: absolute; inset: 0; pointer-events: none; opacity: .85; -webkit-mask-image: {{frontMask}}; mask-image: {{frontMask}}; -webkit-mask-composite: {{wkComp}}; mask-composite: {{comp}}">
 <div class="fc" style="position: absolute; left: -200px; top: -150px; width: 1680px; height: 1020px">
 <svg width="1680" height="1020" aria-hidden="true"><defs><filter id="fogC-{{amb}}" x="0" y="0" width="1680" height="1020" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="3" seed="42"></feTurbulence><feColorMatrix type="matrix" values="{{fogMatrix}}"></feColorMatrix></filter></defs><rect width="1680" height="1020" filter="url(#fogC-{{amb}})"></rect></svg>
 </div>
 </div>
 
+<sc-if value="{{ouverture}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 130px; top: 215px; width: 240px; height: 210px; pointer-events: none">
+<div class="rv" style="position: absolute; inset: 0; border-radius: 46% 40% 44% 50%; background: radial-gradient(ellipse at 40% 35%, rgba(160,160,95,.45), transparent 60%), linear-gradient(135deg, #6f7d47, #55633a 60%, #4a5631); -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%)"></div>
+<div class="pf" style="position: absolute; left: 0px; top: -10px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, rgba(165,180,200,.6), rgba(165,180,200,0) 70%); filter: blur(6px)"></div>
+<div class="pf" style="position: absolute; left: 80px; top: 20px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, rgba(165,180,200,.6), rgba(165,180,200,0) 70%); filter: blur(6px); animation-delay: .25s"></div>
+<div class="pf" style="position: absolute; left: 20px; top: 70px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, rgba(165,180,200,.55), rgba(165,180,200,0) 70%); filter: blur(6px); animation-delay: .5s"></div>
+<div class="pf" style="position: absolute; left: 100px; top: 90px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgba(165,180,200,.55), rgba(165,180,200,0) 70%); filter: blur(6px); animation-delay: .15s"></div>
+</div>
+</sc-if>
+<sc-if value="{{lucioles}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{flies}}" as="f" hint-placeholder-count="0"><div class="ff" style="position: absolute; left: {{f.x}}px; top: {{f.y}}px; width: 4px; height: 4px; border-radius: 50%; background: #f3dc8f; box-shadow: 0 0 8px 2px rgba(243,214,120,.55); animation-duration: {{f.dur}}s; animation-delay: {{f.del}}s; pointer-events: none"></div></sc-for>
+</sc-if>
+<sc-if value="{{pinceau}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: {{px}}px; top: {{py}}px; width: 96px; height: 96px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(240,244,248,.9); box-shadow: 0 0 10px rgba(190,215,240,.45), inset 0 0 8px rgba(190,215,240,.25); pointer-events: none"></div>
+</sc-if>
 <sc-if value="{{showBlock}}" hint-placeholder-val="{{ false }}">
 <div class="blk" style="position: absolute; left: {{bx}}px; top: {{by}}px; width: 160px; height: 160px; box-sizing: border-box; border-radius: 14px; border: 1.5px solid {{blockLine}}; box-shadow: 0 0 18px {{blockGlow}}, inset 0 0 22px {{blockGlow}}; pointer-events: none">
 <div style="position: absolute; left: 50%; top: -38px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(18,21,25,.78); backdrop-filter: blur(10px); color: #f2f1ec; font-size: 12px; font-weight: 500; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.25)">
@@ -96,19 +140,36 @@ Débloquer ce bloc
 </div>
 </sc-if>
 
+<sc-if value="{{showCap}}" hint-placeholder-val="{{ true }}">
 <div style="position: absolute; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 3px; padding: 11px 16px; border-radius: 14px; background: rgba(18,21,25,.74); backdrop-filter: blur(12px); color: #f2f1ec; box-shadow: 0 6px 20px rgba(0,0,0,.22); pointer-events: none">
 <div style="font-size: 14px; font-weight: 600">{{legende}}</div>
-<div style="font-size: 12px; color: #c9c7c0">Survolez le vide autour du terrain</div>
+<div style="font-size: 12px; color: #c9c7c0">{{aide}}</div>
 </div>
+</sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"ambiance":{"editor":"enum","options":["sombre","claire"],"default":"sombre"},"grille":{"editor":"enum","options":["carree","losanges","points"],"default":"carree"},"rayon":{"editor":"range","min":120,"max":380,"step":10,"unit":"px","default":230},"densite":{"editor":"range","min":0.3,"max":1.6,"step":0.1,"default":1},"alea":{"editor":"enum","options":["non","fixe","scintille","nappes","eveil"],"default":"non"},"deblocage":{"editor":"boolean","default":true},"legende":{"editor":"text","default":"A · Brume sombre, grille carrée"},"$preview":{"width":1280,"height":720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"ambiance":{"editor":"enum","options":["sombre","claire"],"default":"sombre"},"grille":{"editor":"enum","options":["carree","losanges","points"],"default":"carree"},"rayon":{"editor":"range","min":120,"max":380,"step":10,"unit":"px","default":230},"densite":{"editor":"range","min":0.3,"max":1.6,"step":0.1,"default":1},"alea":{"editor":"enum","options":["non","fixe","scintille","nappes","eveil"],"default":"non"},"deblocage":{"editor":"boolean","default":true},"heure":{"editor":"enum","options":["defaut","nuit","aube","jour","crepuscule"],"default":"defaut"},"remous":{"editor":"boolean","default":false},"nuages":{"editor":"boolean","default":false},"lucioles":{"editor":"boolean","default":false},"repere":{"editor":"boolean","default":false},"pinceau":{"editor":"boolean","default":false},"ardoise":{"editor":"boolean","default":false},"aventuriers":{"editor":"boolean","default":false},"ouverture":{"editor":"boolean","default":false},"legende":{"editor":"text","default":"A · Brume sombre, grille carrée"},"aide":{"editor":"text","default":"Survolez le vide autour du terrain"},"$preview":{"width":1280,"height":720}}'>
 class Component extends DCLogic {
   renderVals() {
     const p = this.props, s = this.state || {};
     const amb = p.ambiance ?? 'sombre', g = p.grille ?? 'carree';
     const R = p.rayon ?? 230, d = p.densite ?? 1;
-    const x = s.x ?? 236, y = s.y ?? 330;
+    const x = s.x ?? Number(p.sx ?? 236), y = s.y ?? Number(p.sy ?? 330);
+    const on = (k) => p[k] === true || p[k] === 'true';
+    const heure = p.heure ?? 'defaut';
+    const H = { nuit: { fc: [0.48, 0.56, 0.72], bg: '#141a28', tint: 'rgba(25,40,80,.32)' }, aube: { fc: [0.82, 0.74, 0.78], bg: '#2a2127', tint: 'rgba(255,190,175,.10)' }, jour: { fc: [0.80, 0.82, 0.84], bg: '#262a2e', tint: 'rgba(255,255,255,.04)' }, crepuscule: { fc: [0.90, 0.72, 0.50], bg: '#2c2118', tint: 'rgba(255,150,60,.16)' } }[heure];
+    const rem = on('remous');
+    const hole = 'radial-gradient(circle 150px at ' + x + 'px ' + y + 'px, transparent 0%, transparent 30%, #000 100%)';
+    const backBase = 'radial-gradient(ellipse 600px 440px at 640px 320px, #000 42%, rgba(0,0,0,.35) 70%, transparent 96%)';
+    const frontBase = 'radial-gradient(ellipse 430px 330px at 640px 320px, transparent 60%, #000 80%, rgba(0,0,0,.55) 100%, transparent 128%)';
+    const hf = (k) => { const v = Math.sin(k * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
+    const flies = [];
+    for (let k = 0; k < 18; k++) {
+      const t = k / 18 * Math.PI * 2 + hf(k) * 0.3;
+      flies.push({ x: Math.round(640 + Math.cos(t) * (380 + 60 * hf(k + 40))), y: Math.round(320 + Math.sin(t) * (285 + 50 * hf(k + 80))), dur: (6 + 6 * hf(k + 120)).toFixed(1), del: (-10 * hf(k + 160)).toFixed(1) });
+    }
+    const gridPts = [];
+    for (let j = 2; j <= 14; j++) for (let i = 8; i <= 24; i++) gridPts.push({ x: i * 40, y: j * 40 });
     const dark = amb !== 'claire';
     const base = dark ? 'rgba(205,203,196,.07)' : 'rgba(255,255,255,.17)';
     const bright = dark ? 'rgba(236,240,244,.92)' : 'rgba(255,255,255,.97)';
@@ -117,7 +178,7 @@ class Component extends DCLogic {
       if (g === 'points') return 'radial-gradient(circle, ' + c + ' 0 1.6px, transparent 2.2px)';
       return 'linear-gradient(to right, ' + c + ' 0 1px, transparent 1px), linear-gradient(to bottom, ' + c + ' 0 1px, transparent 1px)';
     };
-    const fc = dark ? [0.60, 0.67, 0.76] : [0.91, 0.92, 0.93];
+    const fc = H ? H.fc : (dark ? [0.60, 0.67, 0.76] : [0.91, 0.92, 0.93]);
     const A = (1.8 * d).toFixed(2), O = (-0.74 * d).toFixed(2);
     const fogMatrix = '0 0 0 0 ' + fc[0] + ' 0 0 0 0 ' + fc[1] + ' 0 0 0 0 ' + fc[2] + ' ' + A + ' 0 0 0 ' + O;
     const bxi = Math.floor(x / 160), byi = Math.floor((y - 80) / 160);
@@ -153,7 +214,14 @@ class Component extends DCLogic {
     const mk = 'radial-gradient(circle ' + R + 'px at ' + x + 'px ' + y + 'px, #000 0%, rgba(0,0,0,.55) 38%, rgba(0,0,0,.15) 70%, transparent 100%)';
     return {
       amb, legende: p.legende ?? 'A · Brume sombre, grille carrée',
-      bg: dark ? 'radial-gradient(ellipse 900px 620px at 50% 45%, #1b1f23 0%, #0c0e11 55%, #040506 100%)' : 'radial-gradient(ellipse 900px 640px at 62% 38%, #dcdddd 0%, #cbcdce 50%, #b7babc 100%)',
+      aide: p.aide ?? 'Survolez le vide autour du terrain', showCap: (p.legende ?? 'x') !== '',
+      backMask: rem ? backBase + ', ' + hole : backBase, frontMask: rem ? frontBase + ', ' + hole : frontBase,
+      wkComp: rem ? 'source-in' : 'source-over', comp: rem ? 'intersect' : 'add',
+      tint: H ? H.tint : 'rgba(0,0,0,0)',
+      repere: on('repere'), repereMask: 'radial-gradient(circle 210px at ' + x + 'px ' + y + 'px, #000 0%, rgba(0,0,0,.45) 45%, transparent 100%)', gridPts,
+      ouverture: on('ouverture'), lucioles: on('lucioles'), flies, pinceau: on('pinceau'), px: x - 48, py: y - 48,
+      aventuriers: on('aventuriers'), ardoise: on('ardoise'), nuages: on('nuages'),
+      bg: H ? 'radial-gradient(ellipse 900px 620px at 50% 45%, ' + H.bg + ' 0%, #0c0e11 58%, #040506 100%)' : dark ? 'radial-gradient(ellipse 900px 620px at 50% 45%, #1b1f23 0%, #0c0e11 55%, #040506 100%)' : 'radial-gradient(ellipse 900px 640px at 62% 38%, #dcdddd 0%, #cbcdce 50%, #b7babc 100%)',
       gridBase: svgDots ? 'none' : lines(base), gridBright: svgDots ? 'none' : lines(bright), svgDots, dots, sparks, hasSparks: sparks.length > 0,
       gridSize: g === 'losanges' ? 'auto' : '40px 40px',
       gridPos: g === 'points' ? '20px 60px' : (g === 'losanges' ? '0px 0px' : '0px 80px'),
@@ -162,7 +230,7 @@ class Component extends DCLogic {
       glow: 'radial-gradient(circle ' + Math.round(R * 1.3) + 'px at ' + x + 'px ' + y + 'px, ' + (dark ? 'rgba(170,200,230,.10)' : 'rgba(255,255,255,.38)') + ', transparent 70%)',
       lineShadow: dark ? 'drop-shadow(0 0 3px rgba(190,215,240,.45))' : 'drop-shadow(0 0 1px rgba(60,66,74,.35))',
       fogMatrix, edgeTint: dark ? '#05070a' : '#c4c7c9',
-      showBlock: (p.deblocage ?? true) && !inside && dx + dy === 1,
+      showBlock: (p.deblocage === undefined || on('deblocage')) && !inside && dx + dy === 1,
       bx: bxi * 160, by: 80 + byi * 160,
       blockLine: dark ? 'rgba(236,240,244,.85)' : 'rgba(255,255,255,.95)',
       blockGlow: dark ? 'rgba(170,200,230,.22)' : 'rgba(255,255,255,.45)',

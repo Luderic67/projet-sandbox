@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>La brume suit l'heure</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; background: #040506; font-family: Inter, 'Segoe UI', system-ui, sans-serif">
+<div style="position: absolute; left: 0px; top: 0px; width: 640px; height: 360px; overflow: hidden">
+<div style="width: 1280px; height: 720px; transform: scale(.5); transform-origin: 0 0"><dc-import name="Main" ambiance="sombre" grille="points" alea="eveil" heure="aube" deblocage="false" sx="1180" sy="640" legende="" aide="" hint-size="1280px,720px"></dc-import></div>
+<div style="position: absolute; left: 14px; top: 14px; padding: 6px 12px; border-radius: 999px; background: rgba(18,21,25,.78); color: #f2f1ec; font-size: 13px; font-weight: 600">Aube</div>
+</div>
+<div style="position: absolute; left: 640px; top: 0px; width: 640px; height: 360px; overflow: hidden">
+<div style="width: 1280px; height: 720px; transform: scale(.5); transform-origin: 0 0"><dc-import name="Main" ambiance="sombre" grille="points" alea="eveil" heure="jour" deblocage="false" sx="1180" sy="640" legende="" aide="" hint-size="1280px,720px"></dc-import></div>
+<div style="position: absolute; left: 14px; top: 14px; padding: 6px 12px; border-radius: 999px; background: rgba(18,21,25,.78); color: #f2f1ec; font-size: 13px; font-weight: 600">Jour</div>
+</div>
+<div style="position: absolute; left: 0px; top: 360px; width: 640px; height: 360px; overflow: hidden">
+<div style="width: 1280px; height: 720px; transform: scale(.5); transform-origin: 0 0"><dc-import name="Main" ambiance="sombre" grille="points" alea="eveil" heure="crepuscule" deblocage="false" sx="1180" sy="640" legende="" aide="" hint-size="1280px,720px"></dc-import></div>
+<div style="position: absolute; left: 14px; top: 14px; padding: 6px 12px; border-radius: 999px; background: rgba(18,21,25,.78); color: #f2f1ec; font-size: 13px; font-weight: 600">Crépuscule</div>
+</div>
+<div style="position: absolute; left: 640px; top: 360px; width: 640px; height: 360px; overflow: hidden">
+<div style="width: 1280px; height: 720px; transform: scale(.5); transform-origin: 0 0"><dc-import name="Main" ambiance="sombre" grille="points" alea="eveil" heure="nuit" deblocage="false" sx="1180" sy="640" legende="" aide="" hint-size="1280px,720px"></dc-import></div>
+<div style="position: absolute; left: 14px; top: 14px; padding: 6px 12px; border-radius: 999px; background: rgba(18,21,25,.78); color: #f2f1ec; font-size: 13px; font-weight: 600">Nuit</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
