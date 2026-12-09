@@ -16,7 +16,7 @@ extends Node
 ## moving, at 100 % and zoomed out (ADR-0016 §6), then quits.
 ## `-- --demo-races` (debug builds) places a crowd of each example race and a row of the 4 directions × 4 races.
 ## `-- --tab=races` (debug builds) opens on the race editor.
-## `-- --dialog=nouveau|charger` (debug builds) opens a window, `-- --notice=<texte>` adds a message (for screenshots).
+## `-- --dialog=nouveau|charger` (debug builds) opens a window, `-- --menu=monde` the world menu, `-- --notice=<texte>` adds a message (for screenshots).
 ## `-- --debug-panel` (debug builds) opens the debug panel.
 ## `-- --demo-adventurers` (debug builds) plants a forest around the arrival point, signs up 12 adventurers at 18:00
 ## and follows the first one who connects.
@@ -72,6 +72,8 @@ func _ready() -> void:
 			ui._open_new_dialog()
 		if a == "--dialog=charger" and OS.is_debug_build(): # debug: opens « Charger un monde »
 			ui._open_load_dialog()
+		if a == "--menu=monde" and OS.is_debug_build(): # debug: opens the world menu
+			ui._world_menu.set_deferred("menu_open", true)
 		if a.begins_with("--notice=") and OS.is_debug_build(): # debug: an error message under the clock
 			ui.notices.push(Notices.Kind.ERROR, a.trim_prefix("--notice="))
 		if a == "--debug-panel" and OS.is_debug_build(): # debug: opens the debug panel (ADR-0018)

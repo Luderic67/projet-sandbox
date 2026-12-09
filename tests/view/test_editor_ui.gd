@@ -65,11 +65,11 @@ func test_le_remplissage_desactive_la_sauvegarde():
 	var ui := _make_ui(s)
 	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	ui._refresh()
-	assert_true(ui._save_btn.disabled)
-	assert_true(ui._undo_btn.disabled)
+	assert_true(ui._world_menu.entry_button(2).disabled)
+	assert_true(ui._world_menu.undo_button().disabled)
 	s.cancel_fill()
 	ui._refresh()
-	assert_false(ui._save_btn.disabled)
+	assert_false(ui._world_menu.entry_button(2).disabled)
 
 
 func test_g_bascule_la_grille():

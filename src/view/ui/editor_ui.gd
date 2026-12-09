@@ -25,13 +25,9 @@ var _race_editor: RaceEditor
 var _top_bar: PanelContainer
 var _status_bar: PanelContainer
 
-var _title: Label
 var _status: Label
-var _new_btn: Button
-var _load_btn: Button
-var _save_btn: Button
-var _undo_btn: Button
-var _redo_btn: Button
+## The world, top right: undo, redo, the name and its menu (ADR-0019 §3).
+var _world_menu: WorldMenu
 var _new_dialog: PaperDialog
 var _new_name: LineEdit
 var _new_seed: LineEdit
@@ -190,23 +186,14 @@ func _build_top_bar() -> void:
 		_debug_btn.tooltip_text = "Outils de debug (mode dev seulement)"
 		_debug_btn.pressed.connect(func(): toggle_debug())
 		row.add_child(_debug_btn)
-	row.add_child(VSeparator.new())
-	_new_btn = _button("Nouveau", func(): _guard_unsaved(_open_new_dialog))
-	_load_btn = _button("Charger", func(): _guard_unsaved(_open_load_dialog))
-	_save_btn = _button("Sauvegarder", _save)
-	row.add_child(_new_btn)
-	row.add_child(_load_btn)
-	row.add_child(_save_btn)
-	_undo_btn = _button("Annuler", func(): _session.undo())
-	_redo_btn = _button("Rétablir", func(): _session.redo())
-	row.add_child(_undo_btn)
-	row.add_child(_redo_btn)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	_title = Label.new()
-	_title.add_theme_color_override("font_color", SimTheme.FROST)
-	row.add_child(_title)
+	_world_menu = WorldMenu.new(_session)
+	_world_menu.new_requested.connect(func(): _guard_unsaved(_open_new_dialog))
+	_world_menu.load_requested.connect(func(): _guard_unsaved(_open_load_dialog))
+	_world_menu.save_requested.connect(_save)
+	row.add_child(_world_menu)
 
 
 func _build_tool_panel() -> void:
@@ -849,6 +836,7 @@ func _save() -> void:
 		return
 	var err := _session.save()
 	if err == OK:
+		_world_menu.mark_saved()
 		notices.push(Notices.Kind.SUCCESS, "Monde sauvegardé")
 	else:
 		notices.push(Notices.Kind.ERROR, "Échec de la sauvegarde (%s)" % error_string(err))
@@ -1167,13 +1155,7 @@ func _process(_delta: float) -> void:
 
 
 func _refresh() -> void:
-	_title.text = _session.world.world_name + (" •" if _session.is_dirty else "")
-	var busy := _session.is_busy()
-	_new_btn.disabled = busy
-	_load_btn.disabled = busy
-	_save_btn.disabled = busy
-	_undo_btn.disabled = busy or not _session.history.can_undo()
-	_redo_btn.disabled = busy or not _session.history.can_redo()
+	_world_menu.set_busy(_session.is_busy())
 
 
 func _button(text: String, on_pressed: Callable) -> Button:
