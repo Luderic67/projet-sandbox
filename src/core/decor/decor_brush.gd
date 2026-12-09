@@ -15,6 +15,8 @@ var _label: String
 var _settings: DecorSettings
 var _registry: DecorTypeRegistry
 var _picker: DecorPicker
+## Water, paths and bridges the brush skips (ADR-0020), null for none.
+var space: TraceSpace
 var _added: Array[DecorItem] = []
 var _last := Vector2.INF
 var _step := 1.0
@@ -71,6 +73,10 @@ func _stamp(center: Vector2) -> void:
 		var it := _picker.next(_settings, _registry)
 		if it == null:
 			return
+		if space != null:
+			var def := _registry.get_def(it.type_id)
+			if space.blocks_decor(p, def.pied * it.taille if def != null else 0.0):
+				continue
 		it.id = world.new_decor_id()
 		it.pos = p
 		_layer.add_decor(it)

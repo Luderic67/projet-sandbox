@@ -31,6 +31,7 @@ const MSG_NO_DECOR_TYPE := "Cochez au moins un type de décor."
 const MSG_LAST_RACE := "Un monde garde au moins une race."
 const MSG_RACE_NAME_TAKEN := "Une race porte déjà ce nom."
 const MSG_DECOR_LOCKED := "Le décor ne peut pas aller sur un bloc verrouillé."
+const MSG_DECOR_ON_WATER := "Pas de décor sur l'eau ni sur un chemin."
 
 var registry := GroundTypeRegistry.new()
 var detail_registry := DetailTypeRegistry.new()
@@ -624,7 +625,11 @@ func generate_at(world_pos: Vector2) -> bool:
 	if ground != null:
 		parts.append(ground)
 	# Decor (ADR-0015 §3): the elements whose foot is in the chunk are replaced by the generated ones.
-	var added := decor_generator.items_for(layer, c)
+	var added: Array[DecorItem] = []
+	for it in decor_generator.items_for(layer, c):
+		var gdef := decor_registry.get_def(it.type_id)
+		if not trace_space.blocks_decor(it.pos, gdef.pied * it.taille if gdef != null else 0.0):
+			added.append(it)
 	for it in added:
 		it.id = world.new_decor_id()
 	var decor_cmd := DecorEditCommand.new(layer, label, layer.decor.in_chunk(c), added)
@@ -966,10 +971,13 @@ func place_decor(item: DecorItem, pos: Vector2) -> bool:
 	var layer := _edit_target(parts)
 	if layer == null:
 		return false
+	var def := decor_registry.get_def(item.type_id)
+	if trace_space.blocks_decor(pos, def.pied * item.taille if def != null else 0.0):
+		notice.emit(MSG_DECOR_ON_WATER)
+		return false
 	var placed := item.copy()
 	placed.id = world.new_decor_id()
 	placed.pos = pos
-	var def := decor_registry.get_def(placed.type_id)
 	var cmd := DecorEditCommand.new(layer, "Poser (%s)" % (def.name if def != null else placed.type_id),
 		[] as Array[DecorItem], [placed] as Array[DecorItem])
 	cmd.apply()
@@ -992,6 +1000,7 @@ func begin_decor_stroke(settings: DecorSettings) -> void:
 		return
 	_pending = parts
 	_decor_brush = DecorBrush.new(layer, "Pinceau de décor", settings, decor_registry, _picker)
+	_decor_brush.space = trace_space
 
 
 func decor_stroke_to(world_pos: Vector2) -> void:
