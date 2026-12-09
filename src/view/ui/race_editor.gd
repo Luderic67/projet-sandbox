@@ -1,16 +1,20 @@
 class_name RaceEditor
-extends PanelContainer
-## The Races view (spec « La vue Races », ADR-0016 §4, ADR-0019), in three columns:
-##   left (240 px, glass): the world's races with a portrait each, then « Nouvelle race », « Dupliquer », « Aléatoire »
-##     (a race drawn at random) and « Supprimer » (red brick, confirmed);
-##   centre: the RacePreview;
-##   right (380 px): the chosen race's name, its body settings in %, its three palettes (a swatch per colour, right
-##     click to remove, « + » to add) and its ten parts (« n / m » and one chip per variant).
+extends Control
+## The Races view (spec « La vue Races », ADR-0016 §4, ADR-0019, the maquette « Races »): the RacePreview fills the
+## screen, and over it float
+##   left (280 px, glass, as high as its content): the world's races with a portrait each, then « Nouvelle race »,
+##     « Dupliquer », « Aléatoire » (a race drawn at random) and « Supprimer » (tinted red, confirmed);
+##   right (360 px, glass, scrolling): the chosen race's name, its body settings in %, its three palettes (a round
+##     swatch per colour, right click to remove, « + » to add) and its ten parts (« n / m » and one chip per variant);
+##   bottom centre, above the dock: the preview's bar.
 ## Every change goes through the session. On races_changed the widgets are updated in place (a drag or an open
 ## colour picker survives); on world_replaced the first race is chosen.
 
-const LEFT_WIDTH := 240.0
-const RIGHT_WIDTH := 380.0
+const LEFT_WIDTH := 280.0
+const RIGHT_WIDTH := 360.0
+const BAR_BOTTOM := EditorUI.DOCK_ROOM + 8.0 # the preview bar floats just above the dock
+const RIGHT_BOTTOM := 164.0 # the settings end above the bar
+const GAP := 20.0 # between a panel and the figures
 const SETTINGS := [["taille", "Taille", 70, 140, ""], ["carrure", "Carrure", 70, 140, ""], ["tete", "Tête", 80, 125, ""],
 	["ecart", "Écart de taille", 0, 20, "± "]]
 const PALETTE_TITLES := {"peaux": "Peaux", "cheveux": "Cheveux / poils", "tenues": "Tenues"}
@@ -44,16 +48,16 @@ func setup(session: WorldSession, atlas: CharacterAtlas) -> void:
 		atlas = CharacterAtlas.new()
 		add_child(atlas)
 		atlas.build(parts)
-	add_theme_stylebox_override("panel", StyleBoxEmpty.new()) # the night behind is the editor's
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	add_child(row)
-	row.add_child(_build_left())
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview = RacePreview.new()
-	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_preview)
+	_preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_preview)
 	_preview.setup(parts, atlas)
-	row.add_child(_build_right())
+	_preview.stage = Rect2(EditorUI.MARGIN + LEFT_WIDTH + GAP, EditorUI.UNDER_HUD,
+			EditorUI.MARGIN + RIGHT_WIDTH + GAP, BAR_BOTTOM + 60.0) # left, top, right, bottom margins
+	_preview.place_bar(BAR_BOTTOM)
+	add_child(_build_left())
+	add_child(_build_right())
 	_session.world_replaced.connect(func(_w): _bind_world())
 	_bind_world()
 
@@ -157,17 +161,49 @@ func remove_color(key: String, index: int) -> void:
 # --- Building ---------------------------------------------------------------------------------------------
 
 func _build_left() -> Control:
-	var panel := _glass()
+	var panel := _glass(12)
 	panel.custom_minimum_size = Vector2(LEFT_WIDTH, 0)
+	panel.position = Vector2(EditorUI.MARGIN, EditorUI.UNDER_HUD)
 	_left = panel
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 12)
 	panel.add_child(col)
-	col.add_child(_heading("Races du monde", true))
+	var title := _heading("Races du monde", true)
+	title.add_theme_color_override("font_color", Color.WHITE)
+	var title_box := MarginContainer.new()
+	title_box.add_theme_constant_override("margin_left", 4)
+	title_box.add_child(title)
+	col.add_child(title_box)
 	_list = ItemList.new()
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.auto_height = true
 	_list.fixed_icon_size = Vector2i(28, 36)
 	_list.icon_mode = ItemList.ICON_MODE_LEFT
+	_list.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_list.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var row_on := StyleBoxFlat.new()
+	row_on.bg_color = Color(SimTheme.FROST, 0.10)
+	row_on.set_corner_radius_all(12)
+	row_on.border_width_left = 2
+	row_on.border_color = Color.WHITE
+	row_on.anti_aliasing = true
+	var row_hover := StyleBoxFlat.new()
+	row_hover.bg_color = SimTheme.FROST_HOVER
+	row_hover.set_corner_radius_all(12)
+	for st in ["selected", "selected_focus"]:
+		_list.add_theme_stylebox_override(st, row_on)
+	_list.add_theme_stylebox_override("hovered", row_hover)
+	_list.add_theme_stylebox_override("cursor", StyleBoxEmpty.new())
+	_list.add_theme_stylebox_override("cursor_unfocused", StyleBoxEmpty.new())
+	_list.add_theme_constant_override("v_separation", 4)
+	_list.add_theme_color_override("guide_color", Color(0, 0, 0, 0))
+	_list.add_theme_constant_override("h_separation", 12)
+	_list.add_theme_constant_override("icon_margin", 12)
+	_list.add_theme_font_override("font", SimTheme.font(true))
+	_list.add_theme_font_size_override("font_size", 14)
+	_list.add_theme_color_override("font_color", Color("#d5dce3"))
+	_list.add_theme_color_override("font_selected_color", Color.WHITE)
+	_list.add_theme_color_override("font_hovered_color", Color.WHITE)
+	_list.add_theme_color_override("font_hovered_selected_color", Color.WHITE)
 	_list.item_selected.connect(func(i: int): select(_list_ids[i]))
 	col.add_child(_list)
 	var buttons := GridContainer.new()
@@ -180,12 +216,21 @@ func _build_left() -> Control:
 	_surprise_btn = _button(buttons, "Aléatoire", func(): select(_session.surprise_race()), "dice-5")
 	_surprise_btn.tooltip_text = "Une race tirée au hasard, comme point de départ"
 	_delete_btn = _button(buttons, "Supprimer", _ask_delete, "bin")
-	EditorUI._style_danger(_delete_btn)
+	_delete_btn.theme_type_variation = "DangerButton"
+	_delete_btn.add_theme_font_override("font", SimTheme.font())
+	_delete_btn.add_theme_constant_override("h_separation", 7)
+	_delete_btn.custom_minimum_size.y = 36
 	var note := Label.new()
 	note.text = "Un nouveau monde part de quatre races d'exemple, qu'on garde, modifie ou supprime."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_color_override("font_color", SimTheme.FROST_3)
-	col.add_child(note)
+	note.custom_minimum_size.x = LEFT_WIDTH - 32.0
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", SimTheme.LABEL)
+	var note_box := MarginContainer.new()
+	note_box.add_theme_constant_override("margin_left", 4)
+	note_box.add_theme_constant_override("margin_right", 4)
+	note_box.add_child(note)
+	col.add_child(note_box)
 	_confirm = PaperDialog.new()
 	_confirm.add_button("Annuler", PaperDialog.ButtonKind.CANCEL, func(): pass)
 	_confirm.add_button("Supprimer", PaperDialog.ButtonKind.DANGER, delete_selected)
@@ -194,83 +239,126 @@ func _build_left() -> Control:
 
 
 func _build_right() -> Control:
-	_right = _glass()
-	_right.custom_minimum_size = Vector2(RIGHT_WIDTH, 0)
+	_right = _glass(0)
+	_right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	_right.offset_left = -EditorUI.MARGIN - RIGHT_WIDTH
+	_right.offset_right = -EditorUI.MARGIN
+	_right.offset_top = EditorUI.UNDER_HUD
+	_right.offset_bottom = -RIGHT_BOTTOM
+	_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_right.add_child(scroll)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 4)
+	for side in [["left", 16], ["right", 16], ["top", 16], ["bottom", 20]]:
+		margin.add_theme_constant_override("margin_" + side[0], side[1])
 	scroll.add_child(margin)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 4)
+	col.add_theme_constant_override("separation", 18)
 	margin.add_child(col)
+	var name_box := VBoxContainer.new()
+	name_box.add_theme_constant_override("separation", 6)
+	name_box.add_child(EditorUI.section_head("Nom de la race"))
 	_name = LineEdit.new()
+	_name.custom_minimum_size.y = 38
+	_name.add_theme_font_override("font", SimTheme.font(true))
+	_name.add_theme_font_size_override("font_size", 15)
+	_name.add_theme_color_override("font_color", Color.WHITE)
+	var field := StyleBoxFlat.new()
+	field.bg_color = Color(SimTheme.FROST, 0.07)
+	field.set_corner_radius_all(10)
+	field.set_border_width_all(1)
+	field.border_color = SimTheme.EDGE
+	field.content_margin_left = 12
+	field.content_margin_right = 12
+	field.anti_aliasing = true
+	_name.add_theme_stylebox_override("normal", field)
+	var field_on := field.duplicate() as StyleBoxFlat
+	field_on.border_color = Color(SimTheme.FROST, 0.5)
+	_name.add_theme_stylebox_override("focus", field_on)
 	_name.text_submitted.connect(func(_t): _commit_name())
 	_name.focus_exited.connect(_commit_name)
-	col.add_child(_name)
-	col.add_child(_heading("Corps", true))
+	name_box.add_child(_name)
+	col.add_child(name_box)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	body.add_child(EditorUI.section_head("Corps"))
+	col.add_child(body)
 	for s in SETTINGS:
+		var group := VBoxContainer.new()
+		group.add_theme_constant_override("separation", 3)
 		var line := HBoxContainer.new()
-		col.add_child(line)
 		var label := Label.new()
 		label.text = s[1]
-		label.custom_minimum_size = Vector2(120, 0)
+		label.add_theme_font_size_override("font_size", 13)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(label)
+		var value := Label.new()
+		value.add_theme_font_size_override("font_size", 13)
+		value.add_theme_color_override("font_color", SimTheme.FROST_2)
+		line.add_child(value)
+		group.add_child(line)
 		var sl := HSlider.new()
 		sl.min_value = s[2]
 		sl.max_value = s[3]
 		sl.step = 1
-		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.focus_mode = Control.FOCUS_NONE
 		var key: String = s[0]
 		sl.value_changed.connect(func(v: float): _on_slider(key, v))
-		line.add_child(sl)
-		var value := Label.new()
-		value.custom_minimum_size = Vector2(58, 0)
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		line.add_child(value)
+		group.add_child(sl)
+		body.add_child(group)
 		_sliders[key] = sl
 		_slider_labels[key] = value
-	col.add_child(_heading("Couleurs", true))
+	var colors := VBoxContainer.new()
+	colors.add_theme_constant_override("separation", 10)
+	colors.add_child(EditorUI.section_head("Couleurs"))
+	col.add_child(colors)
 	for key in RaceDef.PALETTES:
 		var line := HBoxContainer.new()
-		col.add_child(line)
+		line.add_theme_constant_override("separation", 10)
+		colors.add_child(line)
 		var label := Label.new()
 		label.text = PALETTE_TITLES[key]
-		label.custom_minimum_size = Vector2(120, 0)
+		label.add_theme_font_size_override("font_size", 13)
+		label.custom_minimum_size = Vector2(104, 0)
 		line.add_child(label)
 		var flow := HFlowContainer.new()
 		flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
 		line.add_child(flow)
 		var plus := Button.new()
-		plus.text = "+"
 		plus.custom_minimum_size = Vector2(22, 22)
 		plus.tooltip_text = "Ajouter une couleur (8 au plus)"
+		plus.focus_mode = Control.FOCUS_NONE
+		plus.icon = Icons.texture("plus", 12.0)
+		plus.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		for st in ["normal", "hover", "pressed", "hover_pressed"]:
+			plus.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		plus.draw.connect(func(): _draw_dashed_ring(plus))
 		plus.pressed.connect(func(): add_color(key))
 		flow.add_child(plus)
 		_palettes[key] = flow
 	var parts := _session.race_parts
 	for part in parts.part_ids():
-		var head := HBoxContainer.new()
-		col.add_child(head)
-		var title := _heading(parts.part_name(part), true)
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		head.add_child(title)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 8)
+		col.add_child(box)
 		var count := Label.new()
-		count.add_theme_color_override("font_color", SimTheme.FROST_3)
-		head.add_child(count)
+		box.add_child(EditorUI.section_head(parts.part_name(part), count))
+		count.add_theme_color_override("font_color", SimTheme.FROST_2)
 		_counts[part] = count
 		var flow := HFlowContainer.new()
-		col.add_child(flow)
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
+		box.add_child(flow)
 		var chips := {}
 		for v in parts.variant_ids(part):
 			var b := Button.new()
 			b.text = parts.variant(part, v)["name"]
-			b.theme_type_variation = "CheckBox" # chips
+			b.theme_type_variation = "Chip" # chips
 			b.toggle_mode = true
 			b.focus_mode = Control.FOCUS_NONE
 			var vid: String = v
@@ -280,6 +368,17 @@ func _build_right() -> Control:
 			chips[v] = b
 		_chips[part] = chips
 	return _right
+
+
+## « Add a colour »: a dashed ring around the plus.
+static func _draw_dashed_ring(b: Button) -> void:
+	var c := b.size / 2.0
+	var r := minf(c.x, c.y) - 1.0
+	var col := Color(SimTheme.FROST, 0.4 if not b.is_hovered() else 0.8)
+	var n := 12
+	for i in n:
+		var a0 := TAU * i / n
+		b.draw_arc(c, r, a0, a0 + TAU / n * 0.55, 4, col, 1.5, true)
 
 
 # --- World and race ---------------------------------------------------------------------------------------
@@ -365,8 +464,8 @@ func _sync_palette(key: String) -> void:
 		b.queue_free()
 	while buttons.size() < colors.size():
 		var b := ColorPickerButton.new()
-		b.custom_minimum_size = Vector2(26, 26)
-		SimTheme.style_swatch(b)
+		b.custom_minimum_size = Vector2(22, 22)
+		SimTheme.style_round_swatch(b, Color(1, 1, 1, 0.12), 1)
 		b.edit_alpha = false
 		b.tooltip_text = "Clic droit : retirer"
 		b.color_changed.connect(func(c: Color): _on_swatch(key, b, c))
@@ -448,10 +547,14 @@ func _heading(text: String, accent := false) -> Label:
 	return l
 
 
-func _glass() -> PanelContainer:
+func _glass(margin: int) -> PanelContainer:
 	var p := PanelContainer.new()
-	var box := SimTheme.glass_box(16)
-	box.set_content_margin_all(14)
+	var box := SimTheme.glass_box(20)
+	box.bg_color = Color(SimTheme.GLASS, 0.84)
+	box.set_content_margin_all(margin)
+	if margin > 0:
+		box.content_margin_top = 16
+		box.content_margin_bottom = 16
 	p.add_theme_stylebox_override("panel", box)
 	return p
 
@@ -461,6 +564,9 @@ func _button(parent: Control, text: String, on_pressed: Callable, icon_name := "
 	b.text = text
 	if icon_name != "":
 		b.icon = Icons.texture(icon_name, 16.0)
+	b.theme_type_variation = "SoftButton"
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size.y = 36
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(on_pressed)

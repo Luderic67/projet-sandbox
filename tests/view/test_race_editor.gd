@@ -239,7 +239,7 @@ func test_liste_a_gauche_portrait_et_nom():
 	e.size = Vector2(1600, 800)
 	assert_eq(e.race_list().get_item_text(0), s.world.races[0].name)
 	assert_not_null(e.race_list().get_item_icon(0))
-	assert_true(e.left_panel().get_index() < e.preview().get_index())
+	assert_true(e.left_panel().get_index() > e.preview().get_index(), "les panneaux flottent sur la scène")
 	assert_true(e.left_panel().get_theme_stylebox("panel") is StyleBoxFlat)
 
 
@@ -252,7 +252,7 @@ func test_actions_nouvelle_dupliquer_aleatoire_supprimer():
 	assert_eq(e.delete_button().text, "Supprimer")
 	for b in [e.add_button(), e.duplicate_button(), e.surprise_button(), e.delete_button()]:
 		assert_not_null(b.icon, b.text)
-	assert_eq((e.delete_button().get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.BRICK)
+	assert_eq(e.delete_button().theme_type_variation, &"DangerButton", "rouge teinté, comme la maquette")
 	assert_false(_texts(e).has("Race surprise"))
 
 
@@ -295,5 +295,25 @@ func test_haut_et_dock_restent_visibles():
 	assert_true(ui._bell.visible)
 	assert_true(ui._world_menu.visible)
 	assert_true(ui.dock().visible)
-	assert_true(ui._race_editor.offset_top >= EditorUI.UNDER_HUD - 1.0)
-	assert_true(ui._race_editor.offset_bottom <= -EditorUI.DOCK_ROOM + 1.0)
+	var e: RaceEditor = ui._race_editor
+	assert_true(e.get_index() < ui._hud.get_index(), "la scène passe sous le haut de l'écran")
+	assert_true(e.get_index() < ui.dock().get_index(), "et sous le dock")
+
+
+func test_mesures_de_la_maquette():
+	var ui := _ui(_session())
+	ui.size = Vector2(1600, 900)
+	ui.set_view(EditorUI.View.RACES)
+	var e: RaceEditor = ui._race_editor
+	e.size = ui.size
+	assert_eq(RaceEditor.LEFT_WIDTH, 280.0)
+	assert_eq(RaceEditor.RIGHT_WIDTH, 360.0)
+	assert_eq(e.left_panel().position, Vector2(EditorUI.MARGIN, EditorUI.UNDER_HUD))
+	assert_eq(e.right_panel().offset_right, -EditorUI.MARGIN)
+	assert_eq(e.right_panel().offset_top, EditorUI.UNDER_HUD)
+	assert_true(e.race_list().auto_height, "la liste prend la hauteur de ses races")
+	var bar := e.preview().bar()
+	assert_eq(bar.offset_bottom, -RaceEditor.BAR_BOTTOM, "la barre d'aperçu flotte au-dessus du dock")
+	for b in [e.add_button(), e.duplicate_button(), e.surprise_button()]:
+		assert_eq(b.theme_type_variation, &"SoftButton", b.text)
+	assert_eq(e.name_edit().get_theme_font_size("font_size"), 15)

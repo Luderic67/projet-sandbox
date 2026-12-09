@@ -1,11 +1,13 @@
 class_name RacePreview
-extends VBoxContainer
+extends Control
 ## The preview of the race editor (spec « L'éditeur de races », maquette races-editeur.html): a SubViewport on a
 ## grass background with its own CharacterView, sharing the parts atlas. Two layouts:
 ##   Individus: one individual at 600 %, a crowd of 12 at 200 %, then 60 individuals at 100 % that walk;
 ##   Groupes: alone, two and three at min(400 %, width ÷ 150), then the same 60 in groups of 1 to 3 walking across.
 ## Direction and animation apply to the large figures; « 🎲 Retirer » draws other individuals; « Montrer le repère »
 ## marks the point above each head (ADR-0016 §1). portrait() renders the small figures of the race list.
+## The scene fills the whole control (it fades to night at the edges); the figures keep to the stage, between the
+## panels that float over it; the bar floats at the bottom centre (place_bar).
 
 enum View { INDIVIDUS, GROUPES }
 
@@ -37,35 +39,37 @@ var _time := 0.0
 var _dir_buttons: Array[Button] = []
 var _anim_buttons: Array[Button] = []
 var _view_buttons: Array[Button] = []
-var _legend: Label
+var _legend := "" # the layout in words (tests)
 var _bar_box: PanelContainer
 var _vignette: TextureRect
 var _anchor_box: CheckBox
 var _portraits := {} # race id -> {viewport, view}
 var _empty_icon: ImageTexture
+## Margins of the stage, where the figures stand: left, top, right, bottom (Rect2 used as four numbers).
+var stage := Rect2(0, 0, 0, 0)
+var _crowd_caption: Label
+var _mass_caption: Label
 
 
 func setup(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 	_parts = parts
 	_atlas = atlas
-	add_theme_constant_override("separation", 10)
 	_bar_box = _bar()
-	var top := _bar_box.get_child(0) as HFlowContainer
-	top.add_child(_title("Direction"))
+	var top := _bar_box.get_child(0) as HBoxContainer
 	var dg := ButtonGroup.new()
+	var dirs := _segments(top, "Direction")
 	for entry in [[D.FACE, "Face"], [D.PROFIL, "Profil"], [D.DOS, "Dos"]]:
 		var d: int = entry[0]
-		_dir_buttons.append(_toggle(top, entry[1], dg, d == _dir, func(): set_dir(d)))
-	top.add_child(_gap())
-	top.add_child(_title("Animation"))
+		_dir_buttons.append(_toggle(dirs, entry[1], dg, d == _dir, func(): set_dir(d)))
 	var ag := ButtonGroup.new()
+	var anims := _segments(top, "Animation")
 	for entry in [[A.REPOS, "Repos"], [A.MARCHE, "Marche"], [A.COURSE, "Course"], [A.INTERACTION, "Interaction"]]:
 		var a: int = entry[0]
-		_anim_buttons.append(_toggle(top, entry[1], ag, a == _anim, func(): set_anim(a)))
+		_anim_buttons.append(_toggle(anims, entry[1], ag, a == _anim, func(): set_anim(a)))
 	_container = SubViewportContainer.new()
 	_container.stretch = true
-	_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_container.resized.connect(func(): _layout.call_deferred())
 	add_child(_container)
 	_vignette = TextureRect.new()
@@ -88,14 +92,14 @@ func setup(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 	_overlay.preview = self
 	_viewport.add_child(_overlay)
 	var bottom := top
-	bottom.add_child(_gap())
-	bottom.add_child(_title("Vue"))
 	var vg := ButtonGroup.new()
+	var views := _segments(bottom, "Vue")
 	for entry in [[View.INDIVIDUS, "Individus"], [View.GROUPES, "Groupes"]]:
 		var v: int = entry[0]
-		_view_buttons.append(_toggle(bottom, entry[1], vg, v == _view_mode, func(): set_view_mode(v)))
-	bottom.add_child(_gap())
+		_view_buttons.append(_toggle(views, entry[1], vg, v == _view_mode, func(): set_view_mode(v)))
 	var reroll := Button.new()
+	reroll.theme_type_variation = "SoftButton"
+	reroll.custom_minimum_size.y = 34
 	reroll.text = "Retirer la foule"
 	reroll.icon = Icons.texture("dice-5", 16.0)
 	reroll.tooltip_text = "Tirer d'autres individus"
@@ -104,16 +108,14 @@ func setup(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 	bottom.add_child(reroll)
 	var anchor := CheckBox.new()
 	anchor.text = "Montrer le repère"
+	anchor.focus_mode = Control.FOCUS_NONE
+	anchor.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	anchor.toggled.connect(set_show_anchor)
 	bottom.add_child(anchor)
 	_anchor_box = anchor
-	_legend = Label.new()
-	_legend.add_theme_color_override("font_color", SimTheme.FROST_3)
-	_legend.add_theme_font_size_override("font_size", 12)
-	_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_crowd_caption = _caption()
+	_mass_caption = _caption()
 	add_child(_bar_box)
-	add_child(_legend)
 	atlas.built.connect(_refresh_portraits)
 	roll()
 
@@ -232,30 +234,40 @@ func _layout() -> void:
 	var id := 1
 	var sd := _base_seed
 	if _view_mode == View.INDIVIDUS:
-		_legend.text = "En haut : un individu à 600 %. En bas : une foule de 12 à 200 %, puis 60 individus à 100 % (taille réelle sur la carte)."
-		groups.append(_make(id, Vector2(s.x / 2, s.y * 0.47), _dir, _anim, [sd], 6.0))
+		_legend = "En haut : un individu à 600 %. En bas : une foule de 12 à 200 %, puis 60 individus à 100 % (taille réelle sur la carte)."
+		var st := _stage(s)
+		groups.append(_make(id, Vector2(st.get_center().x, st.position.y + st.size.y * 0.62), _dir, _anim, [sd], 6.0))
 		id += 1
 		sd += 1
-		var step := minf(60.0, (s.x - 60.0) / CROWD)
+		var step := minf(46.0, st.size.x / CROWD)
+		var crowd_y := st.position.y + st.size.y * 0.80
 		for i in CROWD:
-			groups.append(_make(id, Vector2(s.x / 2 + (i - (CROWD - 1) / 2.0) * step, s.y * 0.68), _dir, _anim, [sd], 2.0))
+			groups.append(_make(id, Vector2(st.get_center().x + (i - (CROWD - 1) / 2.0) * step, crowd_y), _dir, _anim, [sd], 2.0))
 			id += 1
 			sd += 1
 		var walk := A.MARCHE if _anim == A.REPOS else _anim
+		var mass_w := minf(st.size.x, 600.0)
+		var mass_x := st.get_center().x - mass_w / 2.0
+		var mass_y := st.position.y + st.size.y * 0.93
+		_place_caption(_crowd_caption, "Une foule à 200 %", st.get_center().x - (CROWD / 2.0) * step - 16.0, crowd_y)
+		_place_caption(_mass_caption, "Taille réelle sur la carte", mass_x - 16.0, mass_y)
 		for i in MASSES:
-			var foot := Vector2(40 + (i % 30) * ((s.x - 80) / 29.0), s.y * 0.8 + floorf(i / 30.0) * 30 + (i % 2) * 6)
+			var foot := Vector2(mass_x + (i % 30) * (mass_w / 29.0), mass_y + floorf(i / 30.0) * 22 + (i % 2) * 4)
 			groups.append(_make(id, foot, Mannequins.dir_of(sd), walk, [sd], 1.0))
 			id += 1
 			sd += 1
 	else:
-		_legend.text = "En haut : seul, à deux, à trois, à 400 %. En bas : 60 individus en groupes de 1 à 3 qui se déplacent ensemble, à 100 %."
-		var gs := minf(4.0, s.x / 150.0)
+		_legend = "En haut : seul, à deux, à trois, à 400 %. En bas : 60 individus en groupes de 1 à 3 qui se déplacent ensemble, à 100 %."
+		_crowd_caption.visible = false
+		_mass_caption.visible = false
+		var st := _stage(s)
+		var gs := minf(4.0, st.size.x / 150.0)
 		for n in [1, 2, 3]:
 			var members := []
 			for k in n:
 				members.append(sd)
 				sd += 1
-			groups.append(_make(id, Vector2(s.x * (1 + 2 * (n - 1)) / 6.0, s.y * 0.5), _dir, _anim, members, gs))
+			groups.append(_make(id, _group_foot(st, n - 1), _dir, _anim, members, gs))
 			id += 1
 		var left := MASSES
 		while left > 0:
@@ -275,13 +287,13 @@ func _layout() -> void:
 
 
 func _move_bands() -> void:
-	var s := _area()
-	var span := s.x + 80.0
-	var top := s.y * 0.68
-	var h := s.y * 0.26
+	var st := _stage(_area())
+	var span := st.size.x + 80.0
+	var top := st.position.y + st.size.y * 0.74
+	var h := st.size.y * 0.22
 	for b in _bands:
 		var g: CharacterGroup = b["group"]
-		g.foot = Vector2(fmod(b["x"] * span + _time * b["v"], span) - 40.0, top + b["y"] * h)
+		g.foot = Vector2(st.position.x + fmod(b["x"] * span + _time * b["v"], span) - 40.0, top + b["y"] * h)
 	_characters.mark_dirty()
 
 
@@ -292,6 +304,11 @@ func _make(id: int, foot: Vector2, dir: int, anim: int, seeds: Array, scale: flo
 	var group := CharacterGroup.make(id, foot, dir, members, anim)
 	group.display_scale = scale
 	return group
+
+
+## The feet of the alone / two / three groups (Groupes), on a third of the stage each.
+static func _group_foot(st: Rect2, i: int) -> Vector2:
+	return Vector2(st.position.x + st.size.x * (1 + 2 * i) / 6.0, st.position.y + st.size.y * 0.55)
 
 
 static func _unit(sd: int, key: String) -> float:
@@ -308,24 +325,70 @@ func _sync_buttons() -> void:
 		_view_buttons[i].set_pressed_no_signal(i == _view_mode)
 
 
-## The bar under the scene: a glass pill whose controls wrap on narrow windows.
+## The bar: a glass pill on one row (the maquette): each group's grey label and its segments, then the buttons.
 func _bar() -> PanelContainer:
 	var pill := PanelContainer.new()
-	var box := SimTheme.glass_box(16)
-	box.set_content_margin_all(8)
+	var box := SimTheme.glass_box(18)
+	box.content_margin_left = 14
+	box.content_margin_right = 8
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
 	pill.add_theme_stylebox_override("panel", box)
-	var flow := HFlowContainer.new()
-	flow.alignment = FlowContainer.ALIGNMENT_CENTER
-	flow.add_theme_constant_override("h_separation", 6)
-	flow.add_theme_constant_override("v_separation", 6)
-	pill.add_child(flow)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	pill.add_child(row)
 	return pill
 
 
-func _gap() -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(14, 0)
-	return c
+## The bar floats at the bottom centre, bottom px above the edge.
+func place_bar(bottom: float) -> void:
+	_bar_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_bar_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_bar_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bar_box.offset_bottom = -bottom
+	_bar_box.offset_top = -bottom
+
+
+## A group of the bar: its label, then its choices in a faint rail; the rail's row is returned.
+func _segments(parent: Control, title: String) -> HBoxContainer:
+	var group := HBoxContainer.new()
+	group.add_theme_constant_override("separation", 8)
+	group.add_child(_title(title))
+	var rail := PanelContainer.new()
+	rail.theme_type_variation = "SegmentsPanel"
+	rail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	rail.add_child(row)
+	group.add_child(rail)
+	parent.add_child(group)
+	return row
+
+
+## The stage: the area left between the floating panels.
+func _stage(s: Vector2) -> Rect2:
+	var r := Rect2(stage.position, s - stage.position - stage.size)
+	return r if r.size.x >= 200.0 and r.size.y >= 200.0 else Rect2(Vector2.ZERO, s)
+
+
+func _caption() -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", Color("#d5dce3"))
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+
+## A caption ending at x, its middle a little above the feet at y.
+func _place_caption(l: Label, text: String, x: float, y: float) -> void:
+	l.text = text
+	l.visible = true
+	l.reset_size()
+	l.position = Vector2(x - l.size.x, y - 14.0 - l.size.y / 2.0)
 
 
 ## The scene fades to night at its edges (the mockup's vignette).
@@ -355,7 +418,8 @@ func scene() -> SubViewportContainer:
 func _title(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", SimTheme.FROST_2)
+	l.add_theme_font_override("font", SimTheme.font(true))
+	l.add_theme_color_override("font_color", SimTheme.LABEL)
 	l.add_theme_font_size_override("font_size", 12)
 	return l
 
@@ -363,6 +427,7 @@ func _title(text: String) -> Label:
 func _toggle(parent: Control, text: String, group: ButtonGroup, pressed: bool, on_pressed: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
+	b.theme_type_variation = "SegmentButton"
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.button_group = group
@@ -401,13 +466,13 @@ class _Overlay:
 	func _draw() -> void:
 		var view := preview._characters
 		if preview._view_mode == View.GROUPES:
-			var s := preview._area()
-			var gs := minf(4.0, s.x / 150.0)
+			var st := preview._stage(preview._area())
+			var gs := minf(4.0, st.size.x / 150.0)
 			var font := ThemeDB.fallback_font
 			for i in 3:
 				var text: String = ["Seul", "À deux", "À trois"][i]
 				var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-				draw_string(font, Vector2(s.x * (1 + 2 * i) / 6.0 - w / 2, s.y * 0.5 + 11 * gs + 6), text,
+				draw_string(font, RacePreview._group_foot(st, i) + Vector2(-w / 2, 11 * gs + 6), text,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f0ead8"))
 		if not preview._show_anchor:
 			return
