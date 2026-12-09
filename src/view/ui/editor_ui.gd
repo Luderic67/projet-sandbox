@@ -661,7 +661,7 @@ func _build_debug() -> void:
 	_debug_panel.offset_top = -DOCK_ROOM
 	_debug_panel.visible = false
 	add_child(_debug_panel)
-	DebugActions.register(_debug_panel, _session)
+	DebugActions.register(_debug_panel, _session, _world_view)
 	_debug_panel.visibility_changed.connect(func(): _dock.set_debug_on(_debug_panel.visible))
 
 

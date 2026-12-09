@@ -50,7 +50,7 @@ func _ready() -> void:
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
-			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races", "--demo-water"]
+			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races", "--demo-water", "--demo-trails"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -231,6 +231,8 @@ func _handle_screenshot_arg() -> void:
 		_demo_adventurers()
 	if OS.is_debug_build() and "--demo-water" in args:
 		_demo_water()
+	if OS.is_debug_build() and "--demo-trails" in args:
+		_demo_trails()
 	for arg in args:
 		if arg.begins_with("--advance-sim=") and OS.is_debug_build(): # debug: runs the adventurers ahead
 			for i in int(arg.trim_prefix("--advance-sim=").to_float() * 2.0):
@@ -545,6 +547,41 @@ func _demo_water() -> void:
 		session.place_decor(session.next_decor(trees), p)
 	camera.position = g + Vector2(1350, 1150)
 	camera.zoom = Vector2.ONE * 0.75
+
+
+## Debug: natural trails (ADR-0020 §6): grass around the arrival point, four spots worth a walk (a forest, rocks,
+## bushes, a pond), 12 adventurers from 18:00. Run it ahead with --advance-sim to see the trails form;
+## --wear-heat shows the wear in colours.
+func _demo_trails() -> void:
+	var centre := Vector2.ONE * (WorldData.MAX_CHUNKS / 2.0) * WorldData.CHUNK_SIZE
+	session.add_layer("Sol")
+	for row in 12:
+		session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 512.0, 1.0, 1.0))
+		session.stroke_to(centre + Vector2(-1950, -1900 + row * 340))
+		session.stroke_to(centre + Vector2(1950, -1900 + row * 340))
+		session.end_stroke()
+	session.add_layer("Coins")
+	session.decor_seed(3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var spots := [[Vector2(900, -700), ["chene", "bouleau", "sapin"]], [Vector2(-950, -500), ["rocher", "rocher_moussu"]],
+			[Vector2(-700, 850), ["buisson"]], [Vector2(950, 800), ["sapin", "pin"]]]
+	for spot in spots:
+		var kinds := DecorSettings.of(PackedStringArray(spot[1]))
+		for i in 26:
+			var p: Vector2 = centre + spot[0] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60, 330)
+			session.place_decor(session.next_decor(kinds), p)
+	session.begin_water_stroke(300, false)
+	session.water_stroke_to(centre + Vector2(150, 1350))
+	session.end_water_stroke()
+	var sim := session.world.sim
+	sim.settings.opening_count = 12
+	sim.clock.minutes = GameClock.OPENING
+	_simulate = true
+	if "--wear-heat" in OS.get_cmdline_user_args():
+		world_view.wear.show_heat = true
+	camera.position = centre
+	camera.zoom = Vector2.ONE * 0.45
 
 
 func _demo_adventurers() -> void:

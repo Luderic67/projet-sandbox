@@ -7,13 +7,24 @@ const MAX_CONNECT := 50
 const DEFAULT_CONNECT := 5
 
 
-static func register(panel: DebugPanel, session: WorldSession) -> void:
+## view: the world view, for the display switches (none in the tests of the session actions).
+static func register(panel: DebugPanel, session: WorldSession, view: WorldView = null) -> void:
 	panel.add_action("Connecter un joueur au hasard",
 		"Un joueur hors ligne, pris au hasard, se connecte tout de suite.", "Connecter",
 		func(): return connect_players(session, 1))
 	panel.add_count_action("Connecter plusieurs joueurs",
 		"Ce nombre de joueurs hors ligne, pris au hasard, se connectent tout de suite.", "Connecter",
 		1, MAX_CONNECT, DEFAULT_CONNECT, func(n: int): return connect_players(session, n))
+	if view != null and view.wear != null:
+		panel.add_action("Montrer l'usure",
+			"Colore l'usure du sol laissée par les pas des aventuriers (les sentiers naturels).", "Basculer",
+			func(): return toggle_wear(view))
+
+
+## Shows or hides the wear in colours; returns the sentence the panel shows.
+static func toggle_wear(view: WorldView) -> String:
+	view.wear.show_heat = not view.wear.show_heat
+	return "L'usure du sol est affichée en couleurs." if view.wear.show_heat else "L'usure du sol n'est plus affichée."
 
 
 ## Connects `n` offline players picked at random; returns the sentence the panel shows.

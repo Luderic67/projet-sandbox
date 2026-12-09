@@ -42,6 +42,7 @@ var _adventurer_groups: Array[CharacterGroup] = []
 var _traces_root: Node2D
 var _space: TraceSpace
 var water: WaterView
+var wear: WearView
 var paths: PathsView
 var bridges: BridgesView
 
@@ -250,6 +251,9 @@ func _bind_traces() -> void:
 		_traces_root = Node2D.new()
 		_traces_root.name = "Traces"
 		add_child(_traces_root)
+		wear = WearView.new()
+		wear.name = "Wear"
+		_traces_root.add_child(wear)
 		paths = PathsView.new()
 		paths.name = "Paths"
 		_traces_root.add_child(paths)
@@ -260,6 +264,7 @@ func _bind_traces() -> void:
 		bridges.name = "Bridges"
 		_traces_root.add_child(bridges)
 	_keep_traces_above_chunks()
+	wear.bind(_world)
 	paths.bind(_world, _space)
 	water.bind(_world, _space)
 	bridges.bind(_world, _space)
