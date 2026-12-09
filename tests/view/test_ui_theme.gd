@@ -80,3 +80,21 @@ func test_segments_choix_par_le_code_sans_signal():
 	assert_true(s.get_button(1).button_pressed)
 	assert_eq(seen, [])
 	s.free()
+
+
+func _sources(dir: String, out: Array) -> void:
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		_sources(dir.path_join(d), out)
+
+
+func test_plus_aucun_ancien_style():
+	var files := []
+	_sources("res://src", files)
+	assert_true(files.size() > 20)
+	for path in files:
+		var text := FileAccess.get_file_as_string(path)
+		for old in ["EditorTheme", "AcceptDialog", "ConfirmationDialog"]:
+			assert_false(text.contains(old), "%s nomme %s" % [path, old])

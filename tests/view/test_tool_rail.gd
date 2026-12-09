@@ -221,3 +221,15 @@ func test_bouton_calques_du_rail_ouvre_et_ferme():
 	ui.set_view(EditorUI.View.CARTE)
 	assert_true(ui._layers_panel.visible)
 	assert_true(b.button_pressed)
+
+
+func test_panneau_de_debug_au_dessus_du_dock():
+	var ui := _ui()
+	ui.size = Vector2(1280, 720)
+	ui.dev_mode = true
+	if ui.debug_panel() == null:
+		ui._build_debug()
+	ui.toggle_debug()
+	var p := ui.debug_panel()
+	p.reset_size()
+	assert_true(p.offset_bottom <= -EditorUI.DOCK_ROOM + 1.0)

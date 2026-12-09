@@ -561,8 +561,8 @@ func _build_debug() -> void:
 	_debug_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_debug_panel.offset_right = -2.0 * SHEET_MARGIN - AdventurerSheet.WIDTH
 	_debug_panel.offset_left = _debug_panel.offset_right - DebugPanel.WIDTH
-	_debug_panel.offset_bottom = -TOOL_PANEL_BOTTOM_MARGIN
-	_debug_panel.offset_top = -TOOL_PANEL_BOTTOM_MARGIN
+	_debug_panel.offset_bottom = -DOCK_ROOM # above the dock
+	_debug_panel.offset_top = -DOCK_ROOM
 	_debug_panel.visible = false
 	add_child(_debug_panel)
 	DebugActions.register(_debug_panel, _session)
