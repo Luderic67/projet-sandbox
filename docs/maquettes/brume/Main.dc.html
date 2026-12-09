@@ -21,6 +21,8 @@ body{margin:0}
 .fc{animation:fogC 19s ease-in-out infinite;will-change:transform}
 .br{animation:breathe 5s ease-in-out infinite}
 @keyframes tw{0%,100%{opacity:1}50%{opacity:.1}}
+@keyframes sp{0%,100%{opacity:0}8%{opacity:1}22%{opacity:0}}
+.sp{opacity:0;animation-name:sp;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
 .tw{animation-name:tw;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
 .blk{transition:left .18s cubic-bezier(.2,.8,.2,1),top .18s cubic-bezier(.2,.8,.2,1),opacity .2s}
 </style>
@@ -50,6 +52,9 @@ body{margin:0}
 </div>
 </sc-if>
 
+<sc-if value="{{hasSparks}}" hint-placeholder-val="{{ false }}">
+<svg width="1280" height="720" style="position: absolute; left: 0; top: 0; filter: drop-shadow(0 0 4px rgba(190,215,240,.8))" aria-hidden="true"><g fill="#f4f7fa"><sc-for list="{{sparks}}" as="s" hint-placeholder-count="0"><circle cx="{{s.x}}" cy="{{s.y}}" r="2.1" class="sp" style="animation-duration: {{s.dur}}s; animation-delay: {{s.del}}s"></circle></sc-for></g></svg>
+</sc-if>
 <svg width="1280" height="720" viewBox="0 0 1280 720" style="position: absolute; left: 0; top: 0" role="img" aria-label="Terrain débloqué, au bord effiloché">
 <defs>
 <linearGradient id="grass-{{amb}}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#75834b"></stop><stop offset=".55" stop-color="#5a683c"></stop><stop offset="1" stop-color="#4a5631"></stop></linearGradient>
@@ -97,7 +102,7 @@ Débloquer ce bloc
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"ambiance":{"editor":"enum","options":["sombre","claire"],"default":"sombre"},"grille":{"editor":"enum","options":["carree","losanges","points"],"default":"carree"},"rayon":{"editor":"range","min":120,"max":380,"step":10,"unit":"px","default":230},"densite":{"editor":"range","min":0.3,"max":1.6,"step":0.1,"default":1},"alea":{"editor":"enum","options":["non","fixe","scintille","nappes"],"default":"non"},"deblocage":{"editor":"boolean","default":true},"legende":{"editor":"text","default":"A · Brume sombre, grille carrée"},"$preview":{"width":1280,"height":720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"ambiance":{"editor":"enum","options":["sombre","claire"],"default":"sombre"},"grille":{"editor":"enum","options":["carree","losanges","points"],"default":"carree"},"rayon":{"editor":"range","min":120,"max":380,"step":10,"unit":"px","default":230},"densite":{"editor":"range","min":0.3,"max":1.6,"step":0.1,"default":1},"alea":{"editor":"enum","options":["non","fixe","scintille","nappes","eveil"],"default":"non"},"deblocage":{"editor":"boolean","default":true},"legende":{"editor":"text","default":"A · Brume sombre, grille carrée"},"$preview":{"width":1280,"height":720}}'>
 class Component extends DCLogic {
   renderVals() {
     const p = this.props, s = this.state || {};
@@ -128,13 +133,19 @@ class Component extends DCLogic {
       const a = hs(i, j, 9), b = hs(i + 1, j, 9), c = hs(i, j + 1, 9), e = hs(i + 1, j + 1, 9);
       return (a + (b - a) * fu) + ((c + (e - c) * fu) - (a + (b - a) * fu)) * fv;
     };
-    const dots = [];
+    const dots = [], sparks = [];
     if (svgDots) {
       for (let j = 0; j <= 18; j++) for (let i = 0; i <= 32; i++) {
         const h = hs(i, j, 1), h2 = hs(i, j, 2), h3 = hs(i, j, 3);
         let o, cls = '', r = 1.5;
         if (alea === 'fixe') { o = 0.12 + 0.88 * h * h; r = 1.1 + 0.9 * h; }
         else if (alea === 'scintille') { o = 0.3 + 0.7 * h; cls = h2 < 0.55 ? 'tw' : ''; }
+        else if (alea === 'eveil') {
+          o = 0.55 + 0.25 * h;
+          const ddx = Math.max(320 - i * 40, 0, i * 40 - 960), ddy = Math.max(80 - j * 40, 0, j * 40 - 560);
+          const dist = Math.sqrt(ddx * ddx + ddy * ddy);
+          if (dist > 0 && hs(i, j, 5) < 0.6 * Math.exp(-dist / 140)) sparks.push({ x: i * 40, y: j * 40, dur: (7 + h2 * 9).toFixed(1), del: (-h3 * 16).toFixed(1) });
+        }
         else { const n = vnoise(i / 6.5, j / 6.5) * 0.7 + vnoise(i / 2.5 + 40, j / 2.5) * 0.3; o = Math.max(0.05, Math.min(1, (n * 2.4 - 0.85))) * (0.65 + 0.35 * h); r = 1.2 + 0.6 * o; }
         dots.push({ x: i * 40, y: j * 40, r: r.toFixed(2), rb: (r + 0.3).toFixed(2), ob: (o * 0.3).toFixed(3), obb: (0.25 + 0.75 * o).toFixed(3), cls, dur: (5 + h2 * 9).toFixed(1), del: (-h3 * 14).toFixed(1) });
       }
@@ -143,7 +154,7 @@ class Component extends DCLogic {
     return {
       amb, legende: p.legende ?? 'A · Brume sombre, grille carrée',
       bg: dark ? 'radial-gradient(ellipse 900px 620px at 50% 45%, #1b1f23 0%, #0c0e11 55%, #040506 100%)' : 'radial-gradient(ellipse 900px 640px at 62% 38%, #dcdddd 0%, #cbcdce 50%, #b7babc 100%)',
-      gridBase: svgDots ? 'none' : lines(base), gridBright: svgDots ? 'none' : lines(bright), svgDots, dots,
+      gridBase: svgDots ? 'none' : lines(base), gridBright: svgDots ? 'none' : lines(bright), svgDots, dots, sparks, hasSparks: sparks.length > 0,
       gridSize: g === 'losanges' ? 'auto' : '40px 40px',
       gridPos: g === 'points' ? '20px 60px' : (g === 'losanges' ? '0px 0px' : '0px 80px'),
       blockBase: g === 'carree' ? 'linear-gradient(to right, ' + base + ' 0 1px, transparent 1px), linear-gradient(to bottom, ' + base + ' 0 1px, transparent 1px)' : 'none',

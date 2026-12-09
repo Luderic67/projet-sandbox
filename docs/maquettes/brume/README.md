@@ -14,4 +14,5 @@ Comme pour `refonte-interface/`, ils ne s'ouvrent pas seuls dans un navigateur (
 | `BrumeClaire.dc.html` | **B** : brume claire sur fond gris doux (l'image de référence de l'utilisateur) |
 | `GrilleCarree.dc.html`, `GrilleLosanges.dc.html`, `GrillePoints.dc.html` | Les trois grilles du vide, révélées en halo autour de la souris |
 | `PointsFixes.dc.html`, `PointsScintillants.dc.html`, `PointsNappes.dc.html` | Brume sombre et points rendus moins visibles au hasard : intensité fixe, scintillement, ou effacement par nappes (demandé le 2026-12-09) |
+| `PointsEveil.dc.html` | **7** : sans survol, des points proches du terrain s'allument un instant au hasard (précision de l'utilisateur, 2026-12-09) |
 | `Idees.dc.html` | Quatorze idées dans le même esprit, à choisir pour ce palier ou plus tard |
