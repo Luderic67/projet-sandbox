@@ -50,7 +50,7 @@ func _ready() -> void:
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
-			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races"]
+			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races", "--demo-water"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -229,6 +229,8 @@ func _handle_screenshot_arg() -> void:
 		_demo_layers()
 	if OS.is_debug_build() and "--demo-adventurers" in args:
 		_demo_adventurers()
+	if OS.is_debug_build() and "--demo-water" in args:
+		_demo_water()
 	for arg in args:
 		if arg.begins_with("--advance-sim=") and OS.is_debug_build(): # debug: runs the adventurers ahead
 			for i in int(arg.trim_prefix("--advance-sim=").to_float() * 2.0):
@@ -506,6 +508,45 @@ func _bench_races() -> void:
 
 ## Debug: a ring of forest around the arrival point (a clearing in the middle), 12 adventurers from 18:00 on the
 ## first day; the camera follows the first one who connects, with its sheet open.
+## Debug: the water mockup (ADR-0020): a winding river into a lake, a road over a stone bridge, a footpath over a
+## plank bridge, a few trees, on grass.
+func _demo_water() -> void:
+	var o := float(WorldData.CHUNK_SIZE)
+	var top_left := Vector2i(99, 99)
+	for c in session.world.unlocked_coords():
+		top_left = Vector2i(mini(top_left.x, c.x), mini(top_left.y, c.y))
+	var g := Vector2(top_left) * o
+	session.add_layer("Sol")
+	for row in 9:
+		session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", 512.0, 1.0, 1.0))
+		session.stroke_to(g + Vector2(80, 150 + row * 340))
+		session.stroke_to(g + Vector2(3 * o - 80, 150 + row * 340))
+		session.end_stroke()
+	session.add_layer("Eau et chemins")
+	var river := session.new_trace("riviere", g + Vector2(200, 700))
+	for p in [Vector2(900, 1000), Vector2(1500, 900), Vector2(2000, 1300), Vector2(2250, 1900)]:
+		session.add_trace_point(river, g + p)
+	session.begin_water_stroke(420, false)
+	for p in [Vector2(2250, 2000), Vector2(2450, 2150), Vector2(2300, 2350)]:
+		session.water_stroke_to(g + p)
+	session.end_water_stroke()
+	var road := session.new_trace("route", g + Vector2(1200, 300))
+	for p in [Vector2(1300, 1000), Vector2(1150, 1700), Vector2(1400, 2600)]:
+		session.add_trace_point(road, g + p)
+	var path := session.new_trace("sentier", g + Vector2(2700, 700))
+	for p in [Vector2(2000, 1000), Vector2(1700, 1500), Vector2(1250, 1750)]:
+		session.add_trace_point(path, g + p)
+	session.add_layer("Arbres")
+	var trees := DecorSettings.of(PackedStringArray(["chene", "bouleau", "sapin", "buisson"]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 160:
+		var p := g + Vector2(rng.randf_range(100, 3 * o - 100), rng.randf_range(100, 3 * o - 100))
+		session.place_decor(session.next_decor(trees), p)
+	camera.position = g + Vector2(1350, 1150)
+	camera.zoom = Vector2.ONE * 0.75
+
+
 func _demo_adventurers() -> void:
 	var centre := Vector2.ONE * (WorldData.MAX_CHUNKS / 2.0) * WorldData.CHUNK_SIZE
 	session.decor_seed(7)

@@ -38,6 +38,10 @@ var _decor_atlas: DecorAtlas
 ## The adventurers of the simulation (ADR-0017 §5), drawn with the mannequins by the same CharacterView.
 var adventurers: AdventurersView
 var _adventurer_groups: Array[CharacterGroup] = []
+## Water, paths, bridges and worn ground (ADR-0020 §4): above the chunks, under the decor.
+var _traces_root: Node2D
+var _space: TraceSpace
+var water: WaterView
 
 
 ## decor: the decor catalogue (ADR-0015); without it no decor is shown. race_parts: the catalogue of the race parts
@@ -81,6 +85,7 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	_adventurer_groups.clear()
 	clear_mannequins()
 	_on_races_changed()
+	_bind_traces()
 	_hover_visible = false
 	queue_redraw()
 
@@ -232,6 +237,28 @@ func _ensure_characters(race_parts: RacePartRegistry) -> void:
 func bind_session(session: WorldSession) -> void:
 	if adventurers != null:
 		adventurers.bind(session, _characters)
+	_space = session.trace_space
+	_bind_traces()
+
+
+func _bind_traces() -> void:
+	if _space == null or _world == null:
+		return
+	if _traces_root == null:
+		_traces_root = Node2D.new()
+		_traces_root.name = "Traces"
+		add_child(_traces_root)
+		water = WaterView.new()
+		water.name = "Water"
+		_traces_root.add_child(water)
+	_keep_traces_above_chunks()
+	water.bind(_world, _space)
+
+
+## The chunks are drawn first (same z_index, tree order), then the traces.
+func _keep_traces_above_chunks() -> void:
+	if _traces_root != null:
+		move_child(_traces_root, get_child_count() - 1)
 
 
 ## Mannequins and adventurers, together, to the character view.
@@ -284,6 +311,7 @@ func _add_view(c: Vector2i) -> void:
 	view.setup(_world, c, _compositor, _registry, grid_everywhere, _details)
 	add_child(view)
 	_views[c] = view
+	_keep_traces_above_chunks()
 
 
 func _on_chunk_unlocked(c: Vector2i) -> void:
