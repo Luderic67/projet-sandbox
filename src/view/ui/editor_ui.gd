@@ -31,9 +31,9 @@ var _dock: MenuDock
 var _pick_override := -1
 var _race_editor: RaceEditor
 var _race_backdrop: ColorRect
-var _status_bar: PanelContainer
 
 var _status: Label
+var _status_line: StatusLine # the same node as _status
 ## The world, top right: undo, redo, the name and its menu (ADR-0019 §3).
 var _world_menu: WorldMenu
 var _new_dialog: PaperDialog
@@ -650,6 +650,7 @@ func set_view(v: int) -> void:
 	var players := v == View.JOUEURS
 	_race_editor.visible = races
 	_race_backdrop.visible = races
+	_status_line.visible = v == View.CARTE
 	_tool_rail.visible = v == View.CARTE
 	_tool_panel.set_shown(v == View.CARTE)
 	_layers_panel.visible = v == View.CARTE and _layers_open
@@ -675,14 +676,11 @@ func current_view() -> int:
 	return _view
 
 
+## The status line, bare text bottom right, in the Carte view only.
 func _build_status_bar() -> void:
-	var bar := PanelContainer.new()
-	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	add_child(bar)
-	_status_bar = bar
-	_status = Label.new()
-	bar.add_child(_status)
+	_status_line = StatusLine.new()
+	add_child(_status_line)
+	_status = _status_line
 
 
 func _build_dialogs() -> void:
@@ -1139,11 +1137,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var k := event as InputEventKey
 		var plain := not k.ctrl_pressed and not k.alt_pressed and not _typing()
-		if k.keycode == KEY_ESCAPE and _sheet.visible:
+		# Escape, in order: a window and the world menu close themselves first (their _input), then the list of
+		# messages, the sheet, the Joueurs view (back to the previous view), and last the decor selection.
+		if k.keycode == KEY_ESCAPE and _notice_stack.expanded:
+			_notice_stack.expanded = false
+			_handled()
+		elif k.keycode == KEY_ESCAPE and _sheet.visible:
 			_sheet.close()
 			_handled()
 		elif k.keycode == KEY_ESCAPE and _view == View.JOUEURS:
-			set_view(View.CARTE)
+			set_view(_prev_view)
 			_handled()
 		elif k.keycode == KEY_J and plain:
 			toggle_registry()
@@ -1168,7 +1171,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _tool == Tool.SELECT and not _session.is_busy() and _selection_key(k):
 			if is_inside_tree():
 				get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_F9 and OS.is_debug_build():
+		elif k.keycode == KEY_F9 and dev_mode:
 			_session.execute(UnlockAllCommand.new(_session.world))
 			get_viewport().set_input_as_handled()
 
@@ -1208,8 +1211,7 @@ func _process(_delta: float) -> void:
 		else:
 			_progress_panel.visible = now - _fill_started >= FILL_PROGRESS_DELAY
 			_show_progress(_session.fill_progress())
-	var text := "x : %d   y : %d · bloc (%d, %d) · zoom %d %% · %d i/s" % [
-		int(mouse.x), int(mouse.y), c.x, c.y, roundi(_camera.zoom.x * 100.0), Engine.get_frames_per_second()]
+	var text := StatusLine.text_for(mouse, c, _camera.zoom.x, roundi(Engine.get_frames_per_second()))
 	if now < _status_message_until:
 		text = _status_message + "   —   " + text
 	_status.text = text
