@@ -32,13 +32,16 @@ var _load_btn: Button
 var _save_btn: Button
 var _undo_btn: Button
 var _redo_btn: Button
-var _new_dialog: ConfirmationDialog
+var _new_dialog: PaperDialog
 var _new_name: LineEdit
 var _new_seed: LineEdit
-var _new_template: OptionButton # item index = WorldSession.Template
-var _load_dialog: ConfirmationDialog
+## The two template cards, Exemple then Vierge (index = WorldSession.Template).
+var _new_template_cards: Array[Button] = []
+var _load_dialog: PaperDialog
 var _load_list: ItemList
-var _confirm_dialog: ConfirmationDialog
+var _confirm_dialog: PaperDialog
+## Last save time of each world folder (unix seconds), read when the load window opens; set by the tests.
+var _world_dates := {}
 var _pending_action: Callable
 var _status_message := ""
 var _status_message_until := 0.0
@@ -65,8 +68,9 @@ var _size_slider: HSlider
 var _hardness_slider: HSlider
 var _strength_slider: HSlider
 var _threshold_slider: HSlider
-var _progress_panel: PanelContainer
+var _progress_panel: GlassPanel
 var _progress_bar: ProgressBar
+var _progress_pct: Label
 var _stroking := false
 var _filling := false
 var _fill_started := 0.0
@@ -664,58 +668,64 @@ func _build_status_bar() -> void:
 
 
 func _build_dialogs() -> void:
-	_new_dialog = ConfirmationDialog.new()
-	_new_dialog.title = "Nouveau monde"
-	_new_dialog.ok_button_text = "Créer"
-	_new_dialog.cancel_button_text = "Annuler"
-	var form := VBoxContainer.new()
+	_new_dialog = PaperDialog.new("Nouveau monde")
+	var form := _new_dialog.content
 	form.add_child(_label("Nom"))
 	_new_name = LineEdit.new()
 	form.add_child(_new_name)
 	form.add_child(_label("Graine"))
 	_new_seed = LineEdit.new()
-	_new_seed.placeholder_text = "vide = aléatoire"
+	_new_seed.placeholder_text = "vide : une graine au hasard"
 	form.add_child(_new_seed)
 	form.add_child(_label("Modèle"))
-	_new_template = OptionButton.new()
-	_new_template.add_item("Exemple (quelques calques et une petite carte)", WorldSession.Template.EXEMPLE)
-	_new_template.add_item("Vierge (aucun calque)", WorldSession.Template.VIERGE)
-	form.add_child(_new_template)
-	_new_dialog.add_child(form)
-	_new_dialog.confirmed.connect(_create_world)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 8)
+	form.add_child(cards)
+	var group := ButtonGroup.new()
+	for t in [["Exemple", "quelques calques et une petite carte"], ["Vierge", "aucun calque, tout est à faire"]]:
+		var c := _template_card(t[0], t[1])
+		c.button_group = group
+		cards.add_child(c)
+		_new_template_cards.append(c)
+	_new_dialog.add_button("Annuler", PaperDialog.ButtonKind.CANCEL, func(): pass)
+	_new_dialog.add_button("Créer le monde", PaperDialog.ButtonKind.PRIMARY, _create_world)
 	add_child(_new_dialog)
 
-	_load_dialog = ConfirmationDialog.new()
-	_load_dialog.title = "Charger un monde"
-	_load_dialog.ok_button_text = "Charger"
-	_load_dialog.cancel_button_text = "Annuler"
+	_load_dialog = PaperDialog.new("Charger un monde")
 	_load_list = ItemList.new()
-	_load_list.custom_minimum_size = Vector2(360, 260)
-	_load_list.item_activated.connect(func(_i): _load_dialog.hide(); _load_selected())
-	_load_dialog.add_child(_load_list)
-	_load_dialog.confirmed.connect(_load_selected)
+	_load_list.custom_minimum_size = Vector2(380, 260)
+	_load_list.item_activated.connect(func(i): _load_list.select(i); _load_dialog.close(); _load_selected())
+	_load_dialog.content.add_child(_load_list)
+	_load_dialog.add_button("Annuler", PaperDialog.ButtonKind.CANCEL, func(): pass)
+	_load_dialog.add_button("Charger", PaperDialog.ButtonKind.PRIMARY, _load_selected)
 	add_child(_load_dialog)
 
-	_confirm_dialog = ConfirmationDialog.new()
-	_confirm_dialog.title = "Modifications non sauvegardées"
-	_confirm_dialog.dialog_text = "Des modifications ne sont pas sauvegardées. Continuer quand même ?"
-	_confirm_dialog.ok_button_text = "Continuer"
-	_confirm_dialog.cancel_button_text = "Annuler"
-	_confirm_dialog.confirmed.connect(func(): _pending_action.call())
+	_confirm_dialog = PaperDialog.new("Modifications non sauvegardées")
+	_confirm_dialog.text = "Des modifications ne sont pas sauvegardées. Continuer quand même ?"
+	_confirm_dialog.add_button("Annuler", PaperDialog.ButtonKind.CANCEL, func(): pass)
+	_confirm_dialog.add_button("Continuer", PaperDialog.ButtonKind.PRIMARY, func(): _pending_action.call())
 	add_child(_confirm_dialog)
 
-
-	_progress_panel = PanelContainer.new()
+	_progress_panel = GlassPanel.new(16)
 	_progress_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_progress_panel.custom_minimum_size = Vector2(320, 0)
+	_progress_panel.custom_minimum_size = Vector2(340, 0)
 	_progress_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_progress_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	box.add_child(_label("Remplissage en cours…"))
+	box.add_theme_constant_override("separation", 10)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var what := _label("Remplissage en cours…")
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(what)
+	_progress_pct = _label("0 %")
+	_progress_pct.add_theme_color_override("font_color", SimTheme.FROST_2)
+	head.add_child(_progress_pct)
 	_progress_bar = ProgressBar.new()
 	_progress_bar.max_value = 1.0
 	_progress_bar.step = 0.001
+	_progress_bar.show_percentage = false
+	_progress_bar.custom_minimum_size.y = 6
 	box.add_child(_progress_bar)
 	var cancel := _button("Annuler", _cancel_fill)
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -723,6 +733,40 @@ func _build_dialogs() -> void:
 	_progress_panel.add_child(box)
 	_progress_panel.visible = false
 	add_child(_progress_panel)
+
+
+## A template card of « Nouveau monde »: its name and a line saying what it holds; ink when chosen.
+func _template_card(title: String, line: String) -> Button:
+	var c := Button.new()
+	c.toggle_mode = true
+	c.text = title + "
+" + line
+	c.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.custom_minimum_size = Vector2(0, 64)
+	c.focus_mode = Control.FOCUS_NONE
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var on: bool = (state as String).contains("pressed")
+		var b := StyleBoxFlat.new()
+		b.bg_color = SimTheme.INK if on else Color(SimTheme.INK, 0.04 if state == "normal" else 0.08)
+		b.set_border_width_all(1)
+		b.border_color = Color(SimTheme.INK, 0.9 if on else 0.16)
+		b.set_corner_radius_all(12)
+		b.set_content_margin_all(12)
+		b.anti_aliasing = true
+		c.add_theme_stylebox_override(state, b)
+	for col in ["font_color", "font_hover_color"]:
+		c.add_theme_color_override(col, SimTheme.INK)
+	for col in ["font_pressed_color", "font_hover_pressed_color"]:
+		c.add_theme_color_override(col, SimTheme.PAPER)
+	return c
+
+
+## The bar and the percentage of the fill in progress.
+func _show_progress(p: float) -> void:
+	_progress_bar.value = p
+	_progress_pct.text = "%d %%" % roundi(p * 100.0)
 
 
 # --- Actions ------------------------------------------------------------------
@@ -740,7 +784,7 @@ func _notification(what: int) -> void:
 func _guard_unsaved(action: Callable) -> void:
 	if _session.is_dirty:
 		_pending_action = action
-		_confirm_dialog.popup_centered()
+		_confirm_dialog.open()
 	else:
 		action.call()
 
@@ -748,8 +792,8 @@ func _guard_unsaved(action: Callable) -> void:
 func _open_new_dialog() -> void:
 	_new_name.text = "Nouveau monde"
 	_new_seed.text = ""
-	_new_template.select(0)
-	_new_dialog.popup_centered(Vector2i(380, 0))
+	_new_template_cards[0].button_pressed = true
+	_new_dialog.open()
 	_new_name.grab_focus()
 	_new_name.select_all()
 
@@ -757,23 +801,36 @@ func _open_new_dialog() -> void:
 func _create_world() -> void:
 	var n := _new_name.text.strip_edges()
 	_session.new_world(n if not n.is_empty() else "Nouveau monde", _new_seed.text,
-			_new_template.get_item_id(maxi(_new_template.selected, 0)) as WorldSession.Template)
+			WorldSession.Template.VIERGE if _new_template_cards[1].button_pressed else WorldSession.Template.EXEMPLE)
 
 
 func _open_load_dialog() -> void:
 	_load_list.clear()
-	for w in WorldSerializer.list_worlds(WorldSerializer.WORLDS_ROOT):
-		_load_list.add_item(w)
+	var root := _session.worlds_root()
+	var worlds := Array(WorldSerializer.list_worlds(root))
+	for w: String in worlds:
+		if not _world_dates.has(w):
+			_world_dates[w] = FileAccess.get_modified_time(root.path_join(w).path_join(WorldSerializer.WORLD_FILE))
+	worlds.sort_custom(func(a, b): return _world_dates[a] > _world_dates[b]) # the most recent first
+	for w: String in worlds:
+		var when := Time.get_datetime_string_from_unix_time(_world_dates[w] + _utc_offset_seconds(), true)
+		var i := _load_list.add_item("%s    ·    %s/%s/%s %s" % [w, when.substr(8, 2), when.substr(5, 2), when.substr(0, 4),
+				when.substr(11, 5)])
+		_load_list.set_item_metadata(i, w)
 	if _load_list.item_count > 0:
 		_load_list.select(0)
-	_load_dialog.popup_centered()
+	_load_dialog.open()
+
+
+static func _utc_offset_seconds() -> int:
+	return int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 
 
 func _load_selected() -> void:
 	var sel := _load_list.get_selected_items()
 	if sel.is_empty():
 		return
-	_report_load(_session.load_world_dir(_load_list.get_item_text(sel[0])))
+	_report_load(_session.load_world_dir(_load_list.get_item_metadata(sel[0])))
 
 
 ## One message for a load: an error, a warning with the list of warnings as details, or a success.
@@ -1101,7 +1158,7 @@ func _process(_delta: float) -> void:
 			_end_fill()
 		else:
 			_progress_panel.visible = now - _fill_started >= FILL_PROGRESS_DELAY
-			_progress_bar.value = _session.fill_progress()
+			_show_progress(_session.fill_progress())
 	var text := "x : %d   y : %d · bloc (%d, %d) · zoom %d %% · %d i/s" % [
 		int(mouse.x), int(mouse.y), c.x, c.y, roundi(_camera.zoom.x * 100.0), Engine.get_frames_per_second()]
 	if now < _status_message_until:

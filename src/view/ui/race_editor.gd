@@ -25,7 +25,7 @@ var _add_btn: Button
 var _duplicate_btn: Button
 var _delete_btn: Button
 var _surprise_btn: Button
-var _confirm: ConfirmationDialog
+var _confirm: PaperDialog
 var _preview: RacePreview
 var _name: LineEdit
 var _sliders := {} # key -> HSlider
@@ -71,7 +71,7 @@ func delete_button() -> Button:
 	return _delete_btn
 
 
-func confirm_dialog() -> ConfirmationDialog:
+func confirm_dialog() -> PaperDialog:
 	return _confirm
 
 
@@ -169,10 +169,9 @@ func _build_left() -> Control:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", SimTheme.FROST_3)
 	col.add_child(note)
-	_confirm = ConfirmationDialog.new()
-	_confirm.ok_button_text = "Supprimer"
-	_confirm.cancel_button_text = "Annuler"
-	_confirm.confirmed.connect(delete_selected)
+	_confirm = PaperDialog.new()
+	_confirm.add_button("Annuler", PaperDialog.ButtonKind.CANCEL, func(): pass)
+	_confirm.add_button("Supprimer", PaperDialog.ButtonKind.DANGER, delete_selected)
 	add_child(_confirm)
 	return panel
 
@@ -410,12 +409,12 @@ func _ask_delete() -> void:
 	var players := _session.race_player_count(r.id)
 	_confirm.title = "Supprimer la race « %s »" % r.name
 	if players == 1:
-		_confirm.dialog_text = "1 joueur joue cette race : il quittera le jeu."
+		_confirm.text = "1 joueur joue cette race : il quittera le jeu."
 	elif players > 1:
-		_confirm.dialog_text = "%d joueurs jouent cette race : ils quitteront le jeu." % players
+		_confirm.text = "%d joueurs jouent cette race : ils quitteront le jeu." % players
 	else:
-		_confirm.dialog_text = "Supprimer la race « %s » ? Ses mannequins disparaissent de la carte." % r.name
-	_confirm.popup_centered()
+		_confirm.text = "Supprimer la race « %s » ? Ses mannequins disparaissent de la carte." % r.name
+	_confirm.open()
 
 
 func _heading(text: String, accent := false) -> Label:

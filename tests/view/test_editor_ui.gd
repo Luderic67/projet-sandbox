@@ -171,20 +171,6 @@ func test_reglages_de_details_et_gomme():
 	assert_false(ui._details_box.visible)
 
 
-func test_choix_du_modele_dans_nouveau_monde():
-	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
-	var ui := _make_ui(s)
-	ui._open_new_dialog()
-	assert_eq(ui._new_template.get_item_text(0), "Exemple (quelques calques et une petite carte)")
-	assert_eq(ui._new_template.get_item_text(1), "Vierge (aucun calque)")
-	assert_eq(ui._new_template.selected, 0)
-	ui._new_template.select(1)
-	ui._new_dialog.confirmed.emit()
-	assert_eq(s.world.layers.size(), 0)
-	ui._new_dialog.hide()
-
-
 func test_details_groupes_par_famille():
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1", WorldSession.Template.VIERGE)

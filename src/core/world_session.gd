@@ -98,6 +98,11 @@ func new_world(world_name: String, seed_text: String, template := Template.EXEMP
 
 
 ## On failure, nothing changes (world, history, dirty state).
+## The folder holding the saved worlds.
+func worlds_root() -> String:
+	return _worlds_root
+
+
 func load_world_dir(dir: String) -> WorldLoadResult:
 	if is_busy():
 		return WorldLoadResult.failed(MSG_BUSY)

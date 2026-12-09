@@ -14,6 +14,7 @@ const OK := Color("#8cc49a")
 const ALERT := Color("#d88a6f")
 const RETURN := Color("#8fb3d9")
 const GOLD := Color("#d9b25c")
+const BRICK := Color("#b5614a") # filled red-brick buttons (deleting) on paper
 const LINE := Color(1, 1, 1, 0.08)
 const GLASS_TIP := Color(16 / 255.0, 21 / 255.0, 28 / 255.0, 0.94) # tooltips: over any ground, always readable
 const FROST_HOVER := Color(233 / 255.0, 238 / 255.0, 243 / 255.0, 0.08)
@@ -195,6 +196,10 @@ static func build() -> Theme:
 	t.set_color("font_selected_color", "Tree", FROST)
 	t.set_constant("button_margin", "Tree", 2)
 	t.set_constant("v_separation", "Tree", 6)
+
+	# Progress bars: a thin frost line on a faint track.
+	t.set_stylebox("background", "ProgressBar", _fill(Color(FROST, 0.14), 3))
+	t.set_stylebox("fill", "ProgressBar", _fill(FROST, 3))
 
 	# Scrollbars: thin, frost.
 	for kind in ["VScrollBar", "HScrollBar"]:
