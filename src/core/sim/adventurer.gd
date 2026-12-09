@@ -70,6 +70,10 @@ var half_warned := false
 var last_said := ""
 var last_place := "" ## the last place noted as discovered this session
 var activity_since := 0.0 ## game minute the current activity started (the sheet's « depuis »)
+var lane := 0.0 ## own lateral offset in [-1, 1] (ADR-0020 §6)
+var lane_phase := 0.0 ## phase of its slow drift
+var lane_hw := -1.0 ## cached half corridor of the current segment, -1 to compute
+var lane_key := -1 ## path size when lane_hw was computed
 
 
 func main_wish() -> String:

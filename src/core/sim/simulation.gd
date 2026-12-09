@@ -35,6 +35,8 @@ var names := {}
 var rng := RandomNumberGenerator.new()
 
 var _nav := NavGrid.new()
+const LANE_FADE := 40.0
+var _space: TraceSpace
 var _nav_rev := -1
 var _decor_cells := {} # decor id -> Vector2i place cell
 var _slots := {} # adventurer id -> {day: Vector2(start, end) or Vector2.INF}
@@ -48,6 +50,7 @@ var _recent: Array = [] # [game minute, position, phrase] said lately
 ## space: water, paths and bridges (ADR-0020), null on a world without them (tests of earlier paliers).
 func setup(p_world: WorldData, p_decor_registry: DecorTypeRegistry, p_race_parts: RacePartRegistry,
 		space: TraceSpace = null) -> void:
+	_space = space
 	world = p_world
 	state = world.sim
 	decor_registry = p_decor_registry
@@ -289,6 +292,11 @@ func _reset_session(a: Adventurer, now: float, end: float) -> void:
 	a.act_steps = 0
 	a.half_warned = false
 	a.last_place = ""
+	# Own lane (ADR-0020 §6), from the seed and the session: no draw from the shared generator.
+	var h := RaceRoller.fnv1a("%d|lane|%d" % [a.graine, int(now)])
+	a.lane = (h % 2001) / 1000.0 - 1.0
+	a.lane_phase = float((h / 2001) % 628) / 100.0
+	a.lane_hw = -1.0
 
 
 func _disconnect(a: Adventurer, now: float, text := "", judge := true) -> void:
@@ -939,15 +947,19 @@ func _move(real_delta: float) -> void:
 	if _nav.revision != _nav_rev:
 		_nav_rev = _nav.revision
 		_repair_paths()
+	var now := state.clock.minutes
+	var walkers: Array[Adventurer] = []
 	for a in state.adventurers:
 		if not a.online or a.path.is_empty():
 			a.moving = false
 			continue
 		var budget := (SimTuning.RUN_SPEED if a.run else SimTuning.WALK_SPEED) * real_delta
 		while budget > 0.0 and not a.path.is_empty():
-			var next := a.path[0]
+			# Walks to the waypoint shifted sideways by its lane; the last one is reached exactly.
+			var next := _lane_point(a, a.path[0], now)
 			var d := a.pos.distance_to(next)
 			var step_dir := next - a.pos
+			var from := a.pos
 			if d <= budget:
 				a.pos = next
 				a.path.remove_at(0)
@@ -955,11 +967,101 @@ func _move(real_delta: float) -> void:
 			else:
 				a.pos += step_dir / d * budget
 				budget = 0.0
+			_wear_step(from, a.pos, now)
 			if step_dir.length_squared() > 0.0001:
 				a.dir = _facing(step_dir)
 		a.moving = not a.path.is_empty()
-		if not a.moving:
+		if a.moving:
+			walkers.append(a)
+		else:
 			a.run = false
+	_separate(walkers, real_delta)
+
+
+## The waypoint shifted perpendicular to the walk by lane × half corridor; halved, then cancelled, when the shifted
+## point or the way to it is full (ADR-0020 §6).
+func _lane_point(a: Adventurer, p: Vector2, now: float) -> Vector2:
+	var d := p - a.pos
+	if d.length_squared() < 1.0:
+		return p
+	if a.lane_key != a.path.size() or a.lane_hw < 0.0:
+		a.lane_key = a.path.size()
+		var hw := world_half_path(p)
+		a.lane_hw = hw * SimTuning.LANE_ON_PATH if hw > 0.0 else SimTuning.LANE_FREE
+	var lane := clampf(a.lane + 0.25 * sin(now / 47.0 + a.lane_phase), -1.0, 1.0)
+	var side := d.normalized().orthogonal() * lane * a.lane_hw
+	if a.path.size() == 1:
+		# the lane fades over the last LANE_FADE units: the goal itself is reached exactly
+		side *= clampf((d.length() - LANE_FADE) / LANE_FADE, 0.0, 1.0)
+		if side == Vector2.ZERO:
+			return p
+	for k in 2:
+		var q := p + side
+		if _nav.is_free(q) and _nav.segment_clear(a.pos, q):
+			return q
+		side *= 0.5
+	return p
+
+
+## Half width of the path under p, 0 off the paths.
+func world_half_path(p: Vector2) -> float:
+	if _space == null or not _nav.is_path(p):
+		return 0.0
+	return _space.path_half_width_at(p)
+
+
+## Wear left by a step from a to b: spread every wear cell along it, none on water, a drawn path or a bridge.
+func _wear_step(a: Vector2, b: Vector2, now: float) -> void:
+	var length := a.distance_to(b)
+	if length <= 0.0:
+		return
+	var n := maxi(1, ceili(length / WearMap.CELL))
+	var amount := SimTuning.WEAR_PER_UNIT * length / n
+	for k in n:
+		var p := a.lerp(b, (k + 1.0) / n)
+		if _nav.is_path(p) or not _nav.is_free(p):
+			continue
+		state.wear.deposit(p, amount, now)
+		_nav.wear_stepped(p, now)
+
+
+## Walkers closer than SEPARATION push each other aside, perpendicular to their walk, at most half their step,
+## never into a full cell (ADR-0020 §6).
+func _separate(walkers: Array[Adventurer], real_delta: float) -> void:
+	if walkers.size() < 2:
+		return
+	var grid := {}
+	for a in walkers:
+		var c := Vector2i((a.pos / SimTuning.SEPARATION_CELL).floor())
+		if not grid.has(c):
+			grid[c] = []
+		grid[c].append(a)
+	for a in walkers:
+		var c := Vector2i((a.pos / SimTuning.SEPARATION_CELL).floor())
+		var ahead := a.path[0] - a.pos
+		if ahead.length_squared() < 0.0001:
+			continue
+		var perp := ahead.normalized().orthogonal()
+		var push := 0.0
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				for o in grid.get(c + Vector2i(dx, dy), []):
+					if o == a:
+						continue
+					var gap: Vector2 = a.pos - o.pos
+					var dist: float = gap.length()
+					if dist >= SimTuning.SEPARATION:
+						continue
+					var side := signf(gap.dot(perp))
+					if side == 0.0:
+						side = 1.0 if a.id > o.id else -1.0
+					push += side * (SimTuning.SEPARATION - dist) * 0.5
+		if push == 0.0:
+			continue
+		var cap := 0.5 * (SimTuning.RUN_SPEED if a.run else SimTuning.WALK_SPEED) * real_delta
+		var q := a.pos + perp * clampf(push, -cap, cap)
+		if _nav.is_free(q) and _nav.segment_clear(a.pos, q):
+			a.pos = q
 
 
 static func _facing(v: Vector2) -> int:

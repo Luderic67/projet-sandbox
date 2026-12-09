@@ -10,7 +10,12 @@ const MAX_THINKS_PER_STEP := 4
 ## Natural trails (ADR-0020 §6): game minutes for the wear to fall to 1/e, wear left per unit walked, and the
 ## value under which a cell is forgotten.
 const WEAR_TAU := 4320.0
-const WEAR_PER_UNIT := 0.0008
+const WEAR_PER_UNIT := 0.0088
+## Walking without single file (ADR-0020 §6).
+const LANE_FREE := 6.0 ## half corridor off the paths, in units
+const LANE_ON_PATH := 0.7 ## share of the half width of the path under the walker
+const SEPARATION := 14.0 ## two walkers closer than this push each other aside
+const SEPARATION_CELL := 32.0
 const WEAR_FORGET := 0.01
 
 const MOOD_START := 70.0

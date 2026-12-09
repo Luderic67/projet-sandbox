@@ -27,6 +27,7 @@ var _space: TraceSpace
 var _wear: WearMap
 var _water := {} # Vector2i cell -> true, cells filled by water
 var _weighted := {} # Vector2i cell -> true, cells whose weight is not 1
+var _trace_w := {} # Vector2i cell -> weight of the path or bridge on it (below 1)
 
 
 func bind(world: WorldData, registry: DecorTypeRegistry, space: TraceSpace = null, wear: WearMap = null) -> void:
@@ -55,6 +56,7 @@ func rebuild() -> void:
 	_footprints.clear()
 	_water.clear()
 	_weighted.clear()
+	_trace_w.clear()
 	_region = Rect2i()
 	var per := int(WorldData.CHUNK_SIZE / CELL)
 	for c in _world.unlocked_coords():
@@ -203,11 +205,28 @@ func weight_at(p: Vector2) -> float:
 	return _weight(c)
 
 
-## A step left wear at p: its cell gets cheaper at once.
-func wear_stepped(p: Vector2, _now: float) -> void:
+## True when the cell under p lies on a drawn path or a bridge.
+func is_path(p: Vector2) -> bool:
+	return _trace_w.has(cell_of(p))
+
+
+## A step left wear at p: its cell gets cheaper at once (only the wear is read again, not the traces).
+func wear_stepped(p: Vector2, now: float) -> void:
 	var c := cell_of(p)
-	if _region.has_point(c):
-		_refresh_cell(c)
+	if _wear == null or not _region.has_point(c) or _water.has(c) or _occupants.has(c):
+		return
+	var w := minf(float(_trace_w.get(c, 1.0)), _wear_weight(c, now))
+	if w < 1.0:
+		_weighted[c] = true
+	_astar.set_point_weight_scale(c, w / W_MIN)
+
+
+func _wear_weight(c: Vector2i, now: float) -> float:
+	var u := 0.0
+	var base := Vector2i(c.x * 2, c.y * 2)
+	for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		u = maxf(u, _wear.cell_value(base + d, now))
+	return 1.0 - 0.5 * smoothstep(0.1, 0.7, u)
 
 
 ## Recomputes the cells of the worn ground (the trails regrow); once per game hour.
@@ -313,12 +332,12 @@ func _refresh_cell(c: Vector2i, now := -1.0) -> void:
 			var path := _space.path_at(p, CELL * 0.5)
 			if path != null:
 				w = path.cout
-	if _wear != null and not wet and w == 1.0:
-		var u := 0.0
-		var base := Vector2i(c.x * 2, c.y * 2)
-		for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-			u = maxf(u, _wear.cell_value(base + d, now))
-		w = 1.0 - 0.5 * smoothstep(0.1, 0.7, u)
+	if w < 1.0:
+		_trace_w[c] = w
+	else:
+		_trace_w.erase(c)
+	if _wear != null and not wet:
+		w = minf(w, _wear_weight(c, now))
 	if wet:
 		_water[c] = true
 	else:
