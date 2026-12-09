@@ -534,7 +534,7 @@ func _demo_water() -> void:
 	for p in [Vector2(1300, 1000), Vector2(1150, 1700), Vector2(1400, 2600)]:
 		session.add_trace_point(road, g + p)
 	var path := session.new_trace("sentier", g + Vector2(2700, 700))
-	for p in [Vector2(2000, 1000), Vector2(1700, 1500), Vector2(1250, 1750)]:
+	for p in [Vector2(2000, 1000), Vector2(1700, 1500), Vector2(1165, 1760)]:
 		session.add_trace_point(path, g + p)
 	session.add_layer("Arbres")
 	var trees := DecorSettings.of(PackedStringArray(["chene", "bouleau", "sapin", "buisson"]))

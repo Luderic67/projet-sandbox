@@ -42,6 +42,8 @@ var _adventurer_groups: Array[CharacterGroup] = []
 var _traces_root: Node2D
 var _space: TraceSpace
 var water: WaterView
+var paths: PathsView
+var bridges: BridgesView
 
 
 ## decor: the decor catalogue (ADR-0015); without it no decor is shown. race_parts: the catalogue of the race parts
@@ -248,11 +250,19 @@ func _bind_traces() -> void:
 		_traces_root = Node2D.new()
 		_traces_root.name = "Traces"
 		add_child(_traces_root)
+		paths = PathsView.new()
+		paths.name = "Paths"
+		_traces_root.add_child(paths)
 		water = WaterView.new()
 		water.name = "Water"
 		_traces_root.add_child(water)
+		bridges = BridgesView.new()
+		bridges.name = "Bridges"
+		_traces_root.add_child(bridges)
 	_keep_traces_above_chunks()
+	paths.bind(_world, _space)
 	water.bind(_world, _space)
+	bridges.bind(_world, _space)
 
 
 ## The chunks are drawn first (same z_index, tree order), then the traces.
