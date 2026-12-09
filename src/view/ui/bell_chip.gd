@@ -18,10 +18,13 @@ func _init(notices: Notices) -> void:
 	box.content_margin_bottom = 6
 	add_theme_stylebox_override("panel", box)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	custom_minimum_size.y = ClockChip.HEIGHT
+	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tooltip_text = "Messages"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	var icon := SimIcon.make("bell", SimTheme.FROST, 16.0)

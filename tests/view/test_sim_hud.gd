@@ -119,3 +119,66 @@ func test_echap_ferme_la_fiche_et_deselectionne():
 	k.pressed = true
 	ui._unhandled_input(k)
 	assert_false(ui.sheet().visible)
+
+
+func _click() -> InputEventMouseButton:
+	var m := InputEventMouseButton.new()
+	m.button_index = MOUSE_BUTTON_LEFT
+	m.pressed = true
+	return m
+
+
+func test_clic_sur_l_horloge_met_en_pause():
+	var s := _session()
+	var chip := ClockChip.new()
+	_nodes.append(chip)
+	chip.bind(s)
+	chip.chip().gui_input.emit(_click())
+	assert_true(s.world.sim.clock.paused)
+
+
+func test_bouton_reglages_dans_la_pastille_ouvre_les_reglages():
+	var s := _session()
+	var chip := ClockChip.new()
+	_nodes.append(chip)
+	chip.bind(s)
+	var asked := []
+	chip.settings_requested.connect(func(): asked.append(true))
+	assert_true(chip.chip().is_ancestor_of(chip.settings_button()))
+	chip.settings_button().gui_input.emit(_click())
+	assert_eq(asked, [true])
+	assert_false(s.world.sim.clock.paused)
+
+
+func test_horloge_en_pause_blanc_casse_avec_pause():
+	var s := _session()
+	var chip := ClockChip.new()
+	_nodes.append(chip)
+	chip.bind(s)
+	s.world.sim.clock.paused = true
+	chip.refresh()
+	assert_eq((chip.chip().get_theme_stylebox("panel") as StyleBoxFlat).bg_color, SimTheme.PAPER)
+	assert_true(chip.pause_icon().visible)
+	assert_eq(chip.settings_icon().color, SimTheme.INK)
+
+
+func test_cloche_a_droite_de_l_horloge_meme_hauteur():
+	var ui := _make_ui(_session())
+	var row := ui._clock.get_parent() as Container
+	assert_eq(ui._bell.get_parent(), row)
+	assert_eq(ui._bell.get_index(), ui._clock.get_index() + 1)
+	row.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	ui._clock.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	assert_eq(ui._bell.size.y, ui._clock.chip().size.y)
+	assert_true(ui._bell.position.x >= ui._clock.position.x + ui._clock.size.x)
+
+
+func test_reglages_ouverts_cachent_la_pile():
+	var ui := _make_ui(_session())
+	ui.notices.push(Notices.Kind.SUCCESS, "Monde sauvegardé")
+	assert_true(ui._notice_box.visible)
+	ui._clock.settings_requested.emit()
+	assert_true(ui._sim_settings.visible)
+	assert_false(ui._notice_box.visible)
+	ui._clock.settings_requested.emit()
+	assert_true(ui._notice_box.visible)

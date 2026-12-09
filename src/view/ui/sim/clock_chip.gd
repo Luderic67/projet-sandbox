@@ -1,10 +1,13 @@
 class_name ClockChip
 extends HBoxContainer
 ## The game clock at the top of the map: a sun (6:00–20:00) or a moon, « Jour 2 · 21:40 ». A click pauses or resumes
-## (paused, the chip turns to paper with a pause sign); the small button on its right asks for the settings panel.
+## (paused, the chip turns to paper with a pause sign); the small Réglages button inside it, right of the time, asks
+## for the players' settings (spec « La barre du haut »). The bell sits beside it, in the same row (EditorUI).
 
 signal settings_requested
 
+## The height of the clock pill; the bell beside it takes the same.
+const HEIGHT := 36.0
 const DAY_FROM := 6
 const DAY_TO := 20
 
@@ -24,10 +27,11 @@ func _init() -> void:
 	add_theme_constant_override("separation", 6)
 	for b in [_glass, _paper]:
 		b.content_margin_left = 12
-		b.content_margin_right = 14
+		b.content_margin_right = 6
 		b.content_margin_top = 6
 		b.content_margin_bottom = 6
 	_chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	_chip.custom_minimum_size.y = HEIGHT
 	_chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_chip.tooltip_text = "Pause / reprise (Espace)"
 	_chip.gui_input.connect(_on_chip_input)
@@ -44,10 +48,14 @@ func _init() -> void:
 	row.add_child(_icon)
 	row.add_child(_label)
 	row.add_child(_pause)
-	var round_box := SimTheme.glass_box(16)
-	round_box.set_content_margin_all(8)
-	_gear.add_theme_stylebox_override("panel", round_box)
-	_gear.custom_minimum_size = Vector2(34, 34)
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color(SimTheme.FROST, 0.0)
+	hover.set_corner_radius_all(10)
+	hover.set_content_margin_all(4)
+	_gear.add_theme_stylebox_override("panel", hover)
+	_gear.mouse_entered.connect(func(): hover.bg_color.a = 0.14)
+	_gear.mouse_exited.connect(func(): hover.bg_color.a = 0.0)
+	_gear.mouse_filter = Control.MOUSE_FILTER_STOP
 	_gear.tooltip_text = "Réglages des joueurs"
 	_gear.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_gear.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -58,7 +66,7 @@ func _init() -> void:
 	_gear_icon = SimIcon.make("sliders-horizontal", SimTheme.FROST, 16.0)
 	_gear_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_gear.add_child(_gear_icon)
-	add_child(_gear)
+	row.add_child(_gear)
 
 
 func bind(session: WorldSession) -> void:
@@ -78,7 +86,24 @@ func refresh() -> void:
 	var ink := SimTheme.INK if c.paused else SimTheme.FROST
 	_label.add_theme_color_override("font_color", ink)
 	_icon.color = ink
+	_gear_icon.color = ink
 	_pause.visible = c.paused
+
+
+func chip() -> PanelContainer:
+	return _chip
+
+
+func settings_button() -> Control:
+	return _gear
+
+
+func settings_icon() -> SimIcon:
+	return _gear_icon
+
+
+func pause_icon() -> SimIcon:
+	return _pause
 
 
 func text() -> String:
