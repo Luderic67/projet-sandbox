@@ -12,13 +12,13 @@ signal closed
 const WIDTH := 400.0
 const REFRESH_EVERY := 0.25
 const RECENT := 5
-const TABS := [["apercu", "pin", "Aperçu", "social"], ["journal", "cal", "Journal", "quetes"],
-		["relations", "meet", "Relations", "metiers"]]
-const FUTURE_TABS := [["coin", "Sac", "les objets"], ["sword", "Équipement", "les objets"],
-		["sliders", "Statistiques", "les statistiques"], ["sprout", "Métiers", "la récolte"]]
+const TABS := [["apercu", "map-pin", "Aperçu", "social"], ["journal", "calendar", "Journal", "quetes"],
+		["relations", "messages", "Relations", "metiers"]]
+const FUTURE_TABS := [["coins", "Sac", "les objets"], ["swords", "Équipement", "les objets"],
+		["sliders-horizontal", "Statistiques", "les statistiques"], ["sprout", "Métiers", "la récolte"]]
 const FILTER_NAMES := [["", "Tout"], ["pensees", "Pensées"], ["paroles", "Paroles"], ["rencontres", "Rencontres"],
 		["connexions", "Connexions"], ["decouvertes", "Découvertes"]]
-const WISH_ICONS := {"metiers": "sprout", "exploration": "pin", "quetes": "star", "social": "meet", "combat": "sword"}
+const WISH_ICONS := {"metiers": "sprout", "exploration": "map-pin", "quetes": "star", "social": "messages", "combat": "swords"}
 const PROFILE_NAMES := {"matin": "le matin", "midi": "le midi", "apres_midi": "l'après-midi", "soir": "le soir",
 		"nuit": "la nuit"}
 const NBSP := " "
@@ -290,11 +290,11 @@ func _build_head(col: VBoxContainer) -> void:
 	tools.add_theme_constant_override("separation", 6)
 	tools.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(tools)
-	_locate = _round_button("camera", "Localiser et suivre avec la caméra")
+	_locate = _round_button("locate-fixed", "Localiser et suivre avec la caméra")
 	_locate_icon = _locate.get_child(0).get_child(0)
 	_locate.pressed.connect(func(): if _id >= 0: locate_pressed.emit(_id))
 	tools.add_child(_locate)
-	_close = _round_button("close", "Fermer (Échap)")
+	_close = _round_button("x", "Fermer (Échap)")
 	_close.pressed.connect(close)
 	tools.add_child(_close)
 
@@ -527,7 +527,7 @@ func _pane_overview(a: Adventurer, now: float) -> void:
 func want(a: Adventurer, now: float) -> Dictionary:
 	if a.status == Adventurer.Status.PARTI:
 		var why := str(a.depart.get("raison", ""))
-		return {"icon": "logout", "color": SimTheme.FROST_3, "meter": -1.0,
+		return {"icon": "log-out", "color": SimTheme.FROST_3, "meter": -1.0,
 				"title": "A quitté le jeu : %s" % Activities.COMPLAINT_TEXTS.get(why, why),
 				"sub": "Sa race n'existe plus : il ne reviendra pas." if why == "race" \
 						else "Il pourra revenir voir si le jeu a changé."}
@@ -543,12 +543,12 @@ func want(a: Adventurer, now: float) -> Dictionary:
 				"title": Activities.SEEK_TEXTS.get(w, "Cherche quelque chose"),
 				"sub": "depuis %s, sans succès" % since, "meter": clampf(a.patience_left / maxf(full, 1.0), 0.0, 1.0)}
 	if a.activity == "exploration":
-		return {"icon": "pin", "color": SimTheme.wish_color("exploration"), "title": "Explore la carte",
+		return {"icon": "map-pin", "color": SimTheme.wish_color("exploration"), "title": "Explore la carte",
 				"sub": "depuis %s" % since, "meter": -1.0}
 	if a.activity == "talk":
-		return {"icon": "meet", "color": SimTheme.wish_color("social"),
+		return {"icon": "messages", "color": SimTheme.wish_color("social"),
 				"title": "Discute avec %s" % _name_of(a.talk_with), "sub": "depuis %s" % since, "meter": -1.0}
-	return {"icon": "mood", "color": SimTheme.wish_color(a.main_wish()), "title": "Se pose un instant",
+	return {"icon": "face-smile", "color": SimTheme.wish_color(a.main_wish()), "title": "Se pose un instant",
 			"sub": "en ligne depuis %s" % JournalFormat.since(a.session_start, now), "meter": -1.0}
 
 
@@ -655,10 +655,10 @@ func _habits(a: Adventurer) -> Control:
 	var end := roundi((a.debut + a.duree) / 60.0) % 24
 	grid.add_child(_fact("clock", "Joue", "%s, %d h – %d h" % [PROFILE_NAMES.get(a.profil, a.profil),
 			(a.debut / 60) % 24, end]))
-	grid.add_child(_fact("cal", "Sessions", "environ %s" % _approx(a.duree)))
-	grid.add_child(_fact("pin", "Coin préféré", _favourite(a)))
+	grid.add_child(_fact("calendar", "Sessions", "environ %s" % _approx(a.duree)))
+	grid.add_child(_fact("map-pin", "Coin préféré", _favourite(a)))
 	var mood := roundi(a.humeur)
-	grid.add_child(_fact("mood", "Humeur", "%d %%, %s" % [mood, mood_word(mood)],
+	grid.add_child(_fact("face-smile", "Humeur", "%d %%, %s" % [mood, mood_word(mood)],
 			SimTheme.ALERT if mood < 35 else SimTheme.FROST))
 	return grid
 

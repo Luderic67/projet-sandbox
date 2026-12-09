@@ -8,10 +8,7 @@ const COL_EYE := 0
 const COL_LOCK := 1
 const COL_NAME := 2
 const BUTTONS := ["+ Calque", "+ Dossier", "Dupliquer", "Fusionner vers le bas", "Supprimer"]
-const ICON_EYE := preload("res://assets/icons/ui/eye.svg")
-const ICON_EYE_OFF := preload("res://assets/icons/ui/eye_off.svg")
-const ICON_LOCK := preload("res://assets/icons/ui/lock.svg")
-const ICON_LOCK_OPEN := preload("res://assets/icons/ui/lock_open.svg")
+const ICON_SIDE := 18.0 # Keyline icons (Icons): eye / eye-off, lock / unlock
 const ICON_COLUMN_WIDTH := 30
 
 var _session: WorldSession
@@ -257,10 +254,10 @@ func _folder_row(parent: TreeItem, f: LayerFolder) -> TreeItem:
 ## Eye and lock are buttons of the tree (hover and pressed states): open or closed eye, closed (gold) or
 ## open padlock. White SVG icons, tinted here.
 func _set_icons(it: TreeItem, is_visible: bool, is_locked: bool, what: String) -> void:
-	it.add_button(COL_EYE, ICON_EYE if is_visible else ICON_EYE_OFF, 0, false,
+	it.add_button(COL_EYE, Icons.texture("eye" if is_visible else "eye-off", ICON_SIDE), 0, false,
 			("Cacher " if is_visible else "Afficher ") + what)
 	it.set_button_color(COL_EYE, 0, EditorTheme.TEXT if is_visible else EditorTheme.MUTED)
-	it.add_button(COL_LOCK, ICON_LOCK if is_locked else ICON_LOCK_OPEN, 0, false,
+	it.add_button(COL_LOCK, Icons.texture("lock" if is_locked else "unlock", ICON_SIDE), 0, false,
 			("Déverrouiller " if is_locked else "Verrouiller ") + what)
 	it.set_button_color(COL_LOCK, 0, EditorTheme.ACCENT if is_locked else EditorTheme.MUTED.darkened(0.25))
 

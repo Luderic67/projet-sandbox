@@ -18,7 +18,7 @@ func _init() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	add_child(row)
-	for cell in [["online", "people", "En ligne"], ["mood", "mood", "Humeur"], ["complaint", "flag", "On se plaint"]]:
+	for cell in [["online", "users", "En ligne"], ["mood", "face-smile", "Humeur"], ["complaint", "flag", "On se plaint"]]:
 		if cell[0] != "online":
 			var sep := ColorRect.new()
 			sep.color = SimTheme.LINE

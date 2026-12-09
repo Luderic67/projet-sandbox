@@ -22,12 +22,12 @@ const STATUSES := [["all", "Tous", Color(0, 0, 0, 0)], ["on", "En ligne", SimThe
 const STATUS_KEYS := {Adventurer.Status.EN_LIGNE: "on", Adventurer.Status.HORS_LIGNE: "off",
 	Adventurer.Status.PARTI: "left", Adventurer.Status.REVENU: "back"}
 ## [key, icon, name]
-const SORTS := [["time", "clock", "Temps de jeu"], ["mood", "mood", "Humeur"], ["since", "cal", "Ancienneté"],
-	["friends", "meet", "Amis"]]
+const SORTS := [["time", "clock", "Temps de jeu"], ["mood", "face-smile", "Humeur"], ["since", "calendar", "Ancienneté"],
+	["friends", "messages", "Amis"]]
 ## [icon, name, what brings it]
-const FUTURE_SORTS := [["star", "Niveau", "la progression"], ["coin", "Argent", "l'économie"],
-	["sword", "Monstres tués", "les monstres"], ["sprout", "Récoltes", "les métiers"], ["flag", "Quêtes finies", "les quêtes"]]
-const WISH_ICONS := {"metiers": "sprout", "exploration": "pin", "quetes": "flag", "social": "meet", "combat": "sword"}
+const FUTURE_SORTS := [["star", "Niveau", "la progression"], ["coins", "Argent", "l'économie"],
+	["swords", "Monstres tués", "les monstres"], ["sprout", "Récoltes", "les métiers"], ["flag", "Quêtes finies", "les quêtes"]]
+const WISH_ICONS := {"metiers": "sprout", "exploration": "map-pin", "quetes": "flag", "social": "messages", "combat": "swords"}
 const MOODS := [["good", "Contents"], ["mid", "Mitigés"], ["bad", "Mécontents"]]
 ## [caption, width, right aligned]; the player's column takes the rest
 const COLUMNS := [["#", 36.0, true], ["Joueur", 0.0, false], ["Statut", 132.0, false], ["Envie principale", 132.0, false],
@@ -508,7 +508,7 @@ func _build_head(col: VBoxContainer) -> void:
 		else:
 			_back_today = val
 		row.add_child(v)
-	var close := _round_button("close", "Fermer (J)")
+	var close := _round_button("x", "Fermer (J)")
 	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	close.pressed.connect(toggle)
 	row.add_child(close)
@@ -592,7 +592,7 @@ func _build_tools(col: VBoxContainer) -> void:
 	spad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spad.add_child(srow2)
 	_sort_btn.add_child(spad)
-	_sort_icon = SimIcon.make("sliders", SimTheme.FROST_2, 15.0)
+	_sort_icon = SimIcon.make("sliders-horizontal", SimTheme.FROST_2, 15.0)
 	srow2.add_child(_sort_icon)
 	var words := HBoxContainer.new()
 	words.add_theme_constant_override("separation", 4)
@@ -619,7 +619,7 @@ func _build_tools(col: VBoxContainer) -> void:
 	_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_badge.add_child(_badge_label)
 	srow2.add_child(_badge)
-	_sort_chev = SimIcon.make("down", SimTheme.FROST_2, 12.0)
+	_sort_chev = SimIcon.make("chevron-down", SimTheme.FROST_2, 12.0)
 	srow2.add_child(_sort_chev)
 	_fit(_sort_btn, srow2, 24.0)
 	_sort_btn.pressed.connect(func():
@@ -688,7 +688,7 @@ func _rebuild_more() -> void:
 		keys.add_child(b)
 	_grid_row("Trier par", keys)
 	var order := _chips_row()
-	for o in [[-1, "down", "Du plus grand"], [1, "up", "Du plus petit"]]:
+	for o in [[-1, "chevron-down", "Du plus grand"], [1, "chevron-up", "Du plus petit"]]:
 		var d: int = o[0]
 		var b := _chip(o[2], o[1], d == _order)
 		b.pressed.connect(func(): set_order(d))

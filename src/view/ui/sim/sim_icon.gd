@@ -1,6 +1,6 @@
 class_name SimIcon
 extends Control
-## One LineIcons icon as a control, for rows of the adventurers' interface.
+## One Keyline icon (Icons) as a control, tinted with `color`, for rows and buttons of the interface.
 
 var id := "":
 	set(v):
@@ -10,12 +10,11 @@ var color := SimTheme.FROST:
 	set(v):
 		color = v
 		queue_redraw()
-var line_width := 1.6
 
 
-static func make(icon_id: String, col: Color, side := 16.0) -> SimIcon:
+static func make(icon_name: String, col: Color, side := 16.0) -> SimIcon:
 	var i := SimIcon.new()
-	i.id = icon_id
+	i.id = icon_name
 	i.color = col
 	i.custom_minimum_size = Vector2(side, side)
 	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -23,5 +22,16 @@ static func make(icon_id: String, col: Color, side := 16.0) -> SimIcon:
 	return i
 
 
+## True when `id` names a Keyline icon.
+func has_icon() -> bool:
+	return id in Icons.NAMES
+
+
 func _draw() -> void:
-	LineIcons.draw(self, id, Rect2(Vector2.ZERO, size), color, line_width)
+	var side := minf(size.x, size.y)
+	if side <= 0.0:
+		return
+	var scale := get_tree().root.content_scale_factor if is_inside_tree() else 1.0
+	var tex := Icons.texture(id, side, scale)
+	if tex != null:
+		draw_texture_rect(tex, Rect2((size - Vector2(side, side)) / 2.0, Vector2(side, side)), false, color)

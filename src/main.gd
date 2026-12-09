@@ -34,6 +34,7 @@ var _simulate := false
 
 func _exit_tree() -> void:
 	SimTheme.release() # the interface's static fonts, before the text server goes
+	Icons.release() # the cached icon textures, for the same reason
 
 
 func _ready() -> void:

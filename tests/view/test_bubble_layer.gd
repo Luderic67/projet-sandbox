@@ -97,10 +97,8 @@ func test_une_seconde_bulle_remplace_la_premiere():
 	assert_eq(b[0]["kind"], "pensee")
 
 
-func test_toutes_les_icones_existent():
-	for id in ["sprout", "pin", "flag", "meet", "sword", "clock", "mood", "cal", "star", "coin", "camera", "close",
-			"search", "sliders", "chev", "up", "down", "logout", "sun", "moon", "pause", "play", "people",
-			"content", "surpris", "perdu", "ennui", "fache", "reflechit"]:
+func test_toutes_les_emotes_existent():
+	for id in ["content", "surpris", "perdu", "ennui", "fache", "reflechit"]:
 		assert_true(LineIcons.has(id), id)
 	assert_false(LineIcons.has("inconnu"))
 

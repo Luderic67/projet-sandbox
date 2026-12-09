@@ -55,7 +55,7 @@ func _init() -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			settings_requested.emit()
 			_gear.accept_event())
-	_gear_icon = SimIcon.make("sliders", SimTheme.FROST, 16.0)
+	_gear_icon = SimIcon.make("sliders-horizontal", SimTheme.FROST, 16.0)
 	_gear_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_gear.add_child(_gear_icon)
 	add_child(_gear)
