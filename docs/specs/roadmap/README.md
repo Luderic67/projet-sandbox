@@ -35,7 +35,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Temps de développement et patchs | — | Plus tard |
 | | Crises (bots, inflation, déséquilibres) | — | Plus tard |
 | | Groupes et guildes | — | Plus tard |
-| **Interface** | Charte et refonte (rail d'outils, dock des menus, fenêtres, pile de messages) ⁵ | [L'interface](../interface/README.md) | **En conception** |
+| **Interface** | Charte et refonte (rail d'outils, dock des menus, fenêtres, pile de messages) ⁵ | [L'interface](../interface/README.md) | **En vérification** |
 | | Fondu de brume en bordure de carte | — | À spécifier |
 | | Versions des cartes (faire des versions, les revoir, les publier) ⁶ | — | Plus tard |
 | Hors phase | Relief sculptable (collines, falaises) | — | Repoussé |

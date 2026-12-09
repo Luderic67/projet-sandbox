@@ -272,3 +272,35 @@ Ce que la spec implique sans le dire, et que les tests doivent tenir :
 - [ ] **Étape 3 : captures** `--screenshot` : vue Carte (outil Poser un décor, calques ouverts), vue Races, vue Joueurs, une fenêtre, la pile de messages, en 1 600 × 900 puis 1 280 × 720 ; les comparer aux maquettes.
 - [ ] **Étape 4 : documents** : palier « En vérification » dans la feuille de route et l'index des specs, `AGENTS.md` à jour (état, ce qui vient ensuite), écarts au plan notés.
 - [ ] **Étape 5 : commit** `docs: interface en vérification, guide de reprise à jour`.
+
+## Écarts au plan (implémentation du 2026-12-08 au 2026-12-09)
+
+- Tâche 1 : Icons.texture prend un 3e paramètre scale (au lieu de lire content_scale_factor) — testable sans fenêtre — SimIcon lit le facteur de la racine.
+- Tâche 1 : bouton Localiser de la fiche passe de camera à locate-fixed — table des correspondances — aucun.
+- Tâche 2 : le thème est posé par EditorUI.setup (comme avant) et non par main.gd — c'est là qu'il l'était — aucun.
+- Tâche 2 : les constantes EditorTheme encore lues (TITLE, MUTED, TEXT, ACCENT) passent tout de suite sur SimTheme (FROST, FROST_3, FROST_2, FROST) — mécanique, évite un mélange de styles — la tâche 13 n'a plus qu'à supprimer le fichier.
+- Tâche 3 : pas de BackBufferCopy — la texture d'écran est copiée une fois par image avant le premier lecteur, les panneaux ne se recouvrent pas — si deux panneaux se chevauchaient, le second flouterait l'image sans le premier (invisible).
+- Tâche 4 : « monde chargé » sans avertissement donne aussi un succès, et les problèmes de contenu au démarrage deviennent deux messages (erreur / avertissement) avec la liste en détails — spec « Ce qui donne un message » — aucun.
+- Tâche 4 : l'horloge et la cloche sont rangées dans une ligne centrée (HBox) — la cloche suit la largeur de l'horloge sans calcul — aucun.
+- Tâche 4 : les notices de session (fusion refusée…) restent dans la barre d'état — la spec ne les liste pas parmi les messages — un message important pourrait passer inaperçu.
+- Tâche 5 : PaperDialog est top_level (couvre tout l'écran où qu'il soit dans l'arbre, y compris dans l'éditeur des races) — aucun.
+- Tâche 5 : la liste « Charger » lit la date de world.json (heure du fichier) et le nom du dossier ; WorldSession.worlds_root() ajouté (l'ancienne liste lisait toujours le dossier par défaut) — un monde copié à la main prend la date de copie.
+- Tâche 5 : options de debug --dialog=nouveau|charger et --notice=<texte> dans main.gd, pour les captures — aucun.
+- Tâche 6 : hauteur commune ClockChip.HEIGHT = 36 px pour la pastille et la cloche — « même hauteur » sans dépendre du tri des conteneurs — aucun.
+- Tâche 7 : un monde neuf compte comme modifié (comportement existant de la session) : point or et « Modifié … » dès sa création ; sans modification ni sauvegarde, la ligne dit « Aucune modification » — la spec ne donne que deux exemples — aucun.
+- Tâche 7 : nom coupé à 220 px pour que le bloc tienne dans 360 px — test du plan — aucun.
+- Tâche 7 : le bloc du monde reste dans la barre du haut jusqu'à la tâche 8 (qui retire la barre) — ordre du plan — aucun.
+- Tâche 8 : la barre du haut disparaît dès cette tâche : TOOL_PANEL_TOP passe de 56 à 12 et le bloc du monde est posé en haut à droite — sinon le monde n'avait plus de place — aucun.
+- Tâche 8 : Échap en vue Joueurs sans fiche ramène à la vue Carte (spec « La vue Joueurs ») fait ici plutôt qu'en tâche 12 — même code que la touche J — aucun.
+- Tâche 8 : open_sheet() passe en vue Joueurs (la démo --demo-adventurers montre donc la vue Joueurs avec la fiche du premier connecté) — la vue Carte n'a plus de fiche — la démo ne montre plus la carte seule.
+- Tâche 8 : la vue Races garde pour l'instant l'horloge et la barre des chiffres cachées ; la tâche 11 (test_haut_et_dock_restent_visibles) les remet — ordre du plan — aucun.
+- Tâche 9 : la barre des chiffres (HUD) passe au-dessus du rail, en haut à gauche ; la fiche et les calques commencent sous le bloc du monde et s'arrêtent au-dessus du dock — la spec place le rail sous les chiffres — coût si faux : un repositionnement.
+- Tâche 9 : TileChoice remplace OptionButton pour les sols (tuiles colorées, « Aucun sol » en tuile vide, cachée pour le Remplissage) — coût si faux : faible.
+- Tâche 10 : Dupliquer et Fusionner vers le bas en icônes seules (nom en bulle), Supprimer en toutes lettres rouge brique ; icônes plus, folder-plus, copy, layers-merge, bin (layers-plus n'existe pas dans le jeu choisi) — coût si faux : faible.
+- Tâche 11 : le bouton s'appelle « Aléatoire » mais la race créée garde le nom « Race surprise » (code du modèle et ses tests inchangés) — coût si faux : renommer une chaîne dans world_session.
+- Tâche 11 : « Montrer le repère » et la légende de la scène sont gardés dans la barre (la spec ne les cite pas mais ne les retire pas) ; fond nuit = fond NIGHT + vignette radiale sur la scène, comme la maquette — coût si faux : faible.
+- Tâche 11 : les pastilles de couleur (races, décors) reçoivent un style propre (SimTheme.style_swatch) : avec le thème unique, les marges des boutons les réduisaient à un trait — coût si faux : nul.
+- Tâche 12 : F9 suit dev_mode (mode dev) au lieu de OS.is_debug_build(), comme le bouton Debug — coût si faux : nul en build de debug.
+- Tâche 12 : Échap dans la vue Joueurs revient à la vue précédente (Races si on venait de Races), comme le plan ; la spec dit « ramène à la vue Carte », ce qui reste vrai depuis la Carte — coût si faux : une ligne.
+- Tâche 12 : la barre d'état n'existe que dans la vue Carte ; les messages passagers de la session s'y écrivent devant les coordonnées — coût si faux : un message passager hors Carte n'est pas vu.
+- Tâche 13 : le panneau de debug se place au-dessus du dock (il le chevauchait en 1 280 × 720).

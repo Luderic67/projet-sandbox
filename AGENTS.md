@@ -1,6 +1,6 @@
 # Guide de reprise du projet
 
-Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-06** (fin de journée : spec de l'interface).
+Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-09** (refonte de l'interface implémentée, en vérification).
 
 ## Le jeu
 
@@ -47,7 +47,7 @@ Options de debug (builds de debug seulement, décrites en tête de [`src/main.gd
 ## Tester
 
 ```
-./run_tests.sh                       # toute la suite (environ 1 min, 521 tests au 2026-12-07)
+./run_tests.sh                       # toute la suite (environ 2 min, 629 tests au 2026-12-09)
 TEST_FILTER=player_registry ./run_tests.sh   # seulement les fichiers dont le nom contient ce texte
 ```
 
@@ -94,7 +94,7 @@ Direction artistique :
 - **Interface** : épurée, moderne, simple. Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles aux couleurs sourdes, panneaux translucides), **WareTrack** (cartes blanc cassé, ombres douces, typo sans empattement nette, pastilles de statut), **Northgard** (bord de carte en fondu au noir et brume froide).
 - **Rejeté** comme « cheap » : parchemin, ornements fantasy, polices à empattement, bulles de BD classiques, texte flottant, lavis d'encre.
 
-## État actuel (2026-12-07)
+## État actuel (2026-12-09)
 
 Les branches sont **empilées** : chacune part de la précédente et contient tout ce qui la précède. **`main` ne contient que le palier 0** ; aucune branche de palier n'a encore été fusionnée, en attendant la validation de l'utilisateur.
 
@@ -108,12 +108,12 @@ Les branches sont **empilées** : chacune part de la précédente et contient to
 | `palier-races` | races · apparence | En vérification |
 | `palier-aventuriers` | aventuriers (phase B) | En vérification |
 | `palier-debug` | outils de debug (mode dev : bouton « Debug », connecter des aventuriers au hasard) | En vérification |
-| **`palier-interface`** | **interface · charte et refonte** : pour l'instant la spec et les maquettes seulement, **à partir duquel continuer** | En conception |
+| **`palier-interface`** | **interface · charte et refonte** (icônes Keyline, rail d'outils, dock des menus, fenêtres blanc cassé, messages sous l'horloge), **à partir duquel continuer** | En vérification |
 
 Toutes ces branches sont poussées sur `origin` (GitHub `Luderic67/projet-sandbox`). Une correction d'un palier se fait sur sa branche, puis les branches au-dessus sont rebasées dessus (avec l'accord de l'utilisateur pour pousser). L'ADR de la refonte de l'interface prend le numéro **0019** (0018 est pris par les outils de debug).
 
 ADR à faire évoluer :
-- **ADR-0014, 0016, 0017, 0018** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug).
+- **ADR-0014, 0016, 0017, 0018, 0019** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug, interface).
 
 ## Ce qui vient ensuite
 
@@ -122,12 +122,13 @@ ADR à faire évoluer :
 - Points mineurs connus du palier Aventuriers, non traités :
   - sous environ 1 350 px de large, le tableau du registre des joueurs déborde sous la colonne de la fiche ;
   - un aventurier suivi peut disparaître entièrement derrière la couronne d'un arbre (une silhouette visible à travers le décor aiderait) ;
-  - Échap ferme la fiche mais pas le registre.
+  - ~~Échap ferme la fiche mais pas le registre~~ : réglé par la refonte de l'interface (Échap quitte la vue Joueurs).
 - **Palier Interface · charte et refonte** (branche `palier-interface`) :
   - **Fait** : maquettes validées par l'utilisateur le 2026-12-06 ([toile](https://claude.ai/artifact/VVkRAkhC4n3gNL4aa9CPqM), sources dans `docs/maquettes/refonte-interface/`) et **spec** [`docs/specs/interface/README.md`](docs/specs/interface/README.md).
   - **Décisions de l'utilisateur** (ne pas les redemander) : disposition **B** (rail d'outils vertical à gauche, réglages de l'outil à côté, calques dans un panneau à droite, dock des menus Carte/Races/Joueurs en bas au centre) ; **pas de fiche d'aventurier dans la vue Carte** ; dans l'éditeur des races, « Race surprise » devient **« Aléatoire »** ; messages succès/erreur en **pile sous l'horloge** avec une **cloche** à droite de l'horloge (même hauteur, même verre, nombre de non-vus à côté de la cloche).
-  - **À faire, dans l'ordre** : faire **relire la spec** à l'utilisateur, en particulier sa section « Choix faits sans maquette (à relire) » ; puis l'**ADR** (prochain numéro : 0019) ; puis le **plan** dans `docs/plans/` ; l'utilisateur relit ; puis l'implémentation en TDD, en exécution native (pas de sous-agents pour implémenter).
-  - Le code concerné : [`src/view/ui/editor_ui.gd`](src/view/ui/editor_ui.gd) (barre du haut, panneau d'outils, dialogues, fenêtre « Information » à remplacer par les messages), `layers_panel.gd`, `decor_panel.gd`, `mannequin_panel.gd`, `race_editor.gd`, et la charte déjà codée dans [`src/view/ui/sim/sim_theme.gd`](src/view/ui/sim/sim_theme.gd) (couleurs, verre, police) avec ses icônes au trait (`line_icons.gd`, `sim_icon.gd`).
+  - **Implémenté** le 2026-12-09 en TDD (ADR-0019, plan `docs/plans/2026-12-07-palier-interface.md`). **À faire** : faire **valider** le palier par l'utilisateur (`--demo-adventurers`, `--tab=races`, `--dialog=nouveau|charger`, `--menu=monde`, `--notice=<texte>`), puis corriger ses retours.
+  - Où est le code : [`src/view/ui/editor_ui.gd`](src/view/ui/editor_ui.gd) assemble les vues (`set_view` : Carte, Races, Joueurs) ; rail `tool_rail.gd`, réglages `tool_settings.gd`, tuiles `tile_choice.gd`, segments `segments.gd`, dock `menu_dock.gd`, menu du monde `world_menu.gd`, fenêtres `paper_dialog.gd`, messages `notices.gd` / `notice_stack.gd` / `bell_chip.gd`, barre d'état `status_line.gd`, verre flouté `glass_panel.gd`, icônes `icons.gd` (Keyline, `assets/icons/keyline/`). Un seul thème : `SimTheme.build()`.
+  - Point mineur connu : sous environ 1 350 px de large, le registre des joueurs passe sous le panneau de debug quand les deux sont ouverts.
 - **Fondu de brume** en bordure de carte : petit palier à spécifier (les blocs verrouillés se fondent au noir avec une brume froide, au lieu de la grille ; maquette `docs/maquettes/bordure-brume.html`).
 - Puis la suite de la feuille de route (palier 2 · eau et chemins, etc.) et, un jour, les **versions des cartes** (idée de l'utilisateur : faire des versions d'une carte, les revoir, les publier).
 

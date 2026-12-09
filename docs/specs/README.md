@@ -13,4 +13,4 @@ Les specs décrivent **uniquement le fonctionnel** : ce que le joueur voit, fait
 | [Les races](races/README.md) | Aspect des personnages, éditeur de races, groupes, mannequins | En conception |
 | [Les aventuriers](aventuriers/README.md) | Phase B : population, personnalités, journée type, bulles, relations, fiche, journal, registre | En vérification |
 | [Les outils de debug](debug/README.md) | Mode dev seulement : panneau de debug, connecter des aventuriers | En vérification |
-| [L'interface](interface/README.md) | Charte, disposition de l'écran, rail d'outils, dock des menus, fenêtres, messages | En conception |
+| [L'interface](interface/README.md) | Charte, disposition de l'écran, rail d'outils, dock des menus, fenêtres, messages | En vérification |
