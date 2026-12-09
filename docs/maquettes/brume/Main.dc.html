@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bordure de carte : brume et grille</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes fogA{0%{transform:translate(0,0)}50%{transform:translate(70px,-18px)}100%{transform:translate(0,0)}}
+@keyframes fogB{0%{transform:translate(0,0) scale(1.04)}50%{transform:translate(-90px,22px) scale(1)}100%{transform:translate(0,0) scale(1.04)}}
+@keyframes fogC{0%{transform:translate(0,0)}50%{transform:translate(40px,30px)}100%{transform:translate(0,0)}}
+@keyframes breathe{0%,100%{opacity:.75}50%{opacity:1}}
+.fa{animation:fogA 26s ease-in-out infinite;will-change:transform}
+.fb{animation:fogB 34s ease-in-out infinite;will-change:transform}
+.fc{animation:fogC 19s ease-in-out infinite;will-change:transform}
+.br{animation:breathe 5s ease-in-out infinite}
+.blk{transition:left .18s cubic-bezier(.2,.8,.2,1),top .18s cubic-bezier(.2,.8,.2,1),opacity .2s}
+</style>
+</helmet>
+<div onMouseMove="{{ move }}" style="position: relative; width: 1280px; height: 720px; overflow: hidden; font-family: Inter, 'Segoe UI', system-ui, sans-serif; cursor: default; background: {{bg}}">
+
+<div class="br" style="position: absolute; inset: 0; background-image: {{gridBase}}; background-size: {{gridSize}}; background-position: {{gridPos}}"></div>
+<div class="br" style="position: absolute; inset: 0; background-image: {{blockBase}}; background-size: 160px 160px; background-position: 0px 80px"></div>
+
+<div style="position: absolute; inset: 0; -webkit-mask-image: radial-gradient(ellipse 600px 440px at 640px 320px, #000 42%, rgba(0,0,0,.35) 70%, transparent 96%); mask-image: radial-gradient(ellipse 600px 440px at 640px 320px, #000 42%, rgba(0,0,0,.35) 70%, transparent 96%)">
+<div class="fa" style="position: absolute; left: -200px; top: -150px; width: 1680px; height: 1020px">
+<svg width="1680" height="1020" aria-hidden="true"><defs><filter id="fogA-{{amb}}" x="0" y="0" width="1680" height="1020" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency="0.0035 0.006" numOctaves="4" seed="7"></feTurbulence><feColorMatrix type="matrix" values="{{fogMatrix}}"></feColorMatrix></filter></defs><rect width="1680" height="1020" filter="url(#fogA-{{amb}})"></rect></svg>
+</div>
+<div class="fb" style="position: absolute; left: -200px; top: -150px; width: 1680px; height: 1020px; opacity: .8">
+<svg width="1680" height="1020" aria-hidden="true"><defs><filter id="fogB-{{amb}}" x="0" y="0" width="1680" height="1020" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.009" numOctaves="4" seed="21"></feTurbulence><feColorMatrix type="matrix" values="{{fogMatrix}}"></feColorMatrix></filter></defs><rect width="1680" height="1020" filter="url(#fogB-{{amb}})"></rect></svg>
+</div>
+</div>
+
+<div style="position: absolute; inset: 0; background: {{glow}}"></div>
+<div style="position: absolute; inset: 0; background-image: {{gridBright}}; background-size: {{gridSize}}; background-position: {{gridPos}}; -webkit-mask-image: {{mask}}; mask-image: {{mask}}; filter: {{lineShadow}}"></div>
+
+<svg width="1280" height="720" viewBox="0 0 1280 720" style="position: absolute; left: 0; top: 0" role="img" aria-label="Terrain débloqué, au bord effiloché">
+<defs>
+<linearGradient id="grass-{{amb}}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#75834b"></stop><stop offset=".55" stop-color="#5a683c"></stop><stop offset="1" stop-color="#4a5631"></stop></linearGradient>
+<radialGradient id="tree-{{amb}}" cx=".38" cy=".32" r=".7"><stop offset="0" stop-color="#5d7a41"></stop><stop offset="1" stop-color="#33462a"></stop></radialGradient>
+<radialGradient id="rock-{{amb}}" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#a9a89c"></stop><stop offset="1" stop-color="#6f6e66"></stop></radialGradient>
+<radialGradient id="lite-{{amb}}"><stop offset="0" stop-color="#a0a05f" stop-opacity=".5"></stop><stop offset="1" stop-color="#a0a05f" stop-opacity="0"></stop></radialGradient>
+<radialGradient id="dark-{{amb}}"><stop offset="0" stop-color="#3c4628" stop-opacity=".6"></stop><stop offset="1" stop-color="#3c4628" stop-opacity="0"></stop></radialGradient>
+<radialGradient id="vig-{{amb}}" cx=".5" cy=".5" r=".62"><stop offset=".6" stop-color="{{edgeTint}}" stop-opacity="0"></stop><stop offset="1" stop-color="{{edgeTint}}" stop-opacity=".55"></stop></radialGradient>
+<filter id="rag-{{amb}}" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="3" seed="4" result="n"></feTurbulence><feGaussianBlur in="SourceGraphic" stdDeviation="16" result="b"></feGaussianBlur><feDisplacementMap in="b" in2="n" scale="70" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap></filter>
+<filter id="soft-{{amb}}"><feGaussianBlur stdDeviation="2"></feGaussianBlur></filter>
+<mask id="m-{{amb}}"><rect x="320" y="80" width="640" height="480" rx="30" fill="#fff" filter="url(#rag-{{amb}})"></rect></mask>
+</defs>
+<g mask="url(#m-{{amb}})">
+<rect x="250" y="20" width="780" height="600" fill="url(#grass-{{amb}})"></rect>
+<ellipse cx="460" cy="230" rx="190" ry="130" fill="url(#lite-{{amb}})"></ellipse>
+<ellipse cx="820" cy="460" rx="200" ry="140" fill="url(#dark-{{amb}})"></ellipse>
+<ellipse cx="760" cy="170" rx="150" ry="90" fill="url(#lite-{{amb}})"></ellipse>
+<path d="M260 420 C430 400 520 300 640 318 S820 392 1020 290" fill="none" stroke="#6f5d42" stroke-width="26" stroke-linecap="round" opacity=".8" filter="url(#soft-{{amb}})"></path>
+<path d="M260 420 C430 400 520 300 640 318 S820 392 1020 290" fill="none" stroke="#8f7b5a" stroke-width="10" stroke-linecap="round" opacity=".45" filter="url(#soft-{{amb}})"></path>
+<g fill="#000" opacity=".26"><ellipse cx="406" cy="182" rx="26" ry="20"></ellipse><ellipse cx="455" cy="210" rx="20" ry="15"></ellipse><ellipse cx="378" cy="250" rx="22" ry="17"></ellipse><ellipse cx="886" cy="162" rx="28" ry="21"></ellipse><ellipse cx="926" cy="210" rx="22" ry="17"></ellipse><ellipse cx="856" cy="482" rx="26" ry="20"></ellipse><ellipse cx="906" cy="532" rx="30" ry="23"></ellipse><ellipse cx="426" cy="512" rx="24" ry="18"></ellipse><ellipse cx="475" cy="540" rx="18" ry="14"></ellipse><ellipse cx="705" cy="140" rx="18" ry="14"></ellipse><ellipse cx="606" cy="530" rx="20" ry="15"></ellipse><ellipse cx="936" cy="360" rx="20" ry="15"></ellipse><ellipse cx="360" cy="390" rx="18" ry="14"></ellipse></g>
+<g fill="url(#tree-{{amb}})"><circle cx="400" cy="170" r="26"></circle><circle cx="450" cy="200" r="20"></circle><circle cx="372" cy="240" r="22"></circle><circle cx="880" cy="150" r="28"></circle><circle cx="920" cy="200" r="22"></circle><circle cx="850" cy="470" r="26"></circle><circle cx="900" cy="520" r="30"></circle><circle cx="420" cy="500" r="24"></circle><circle cx="470" cy="530" r="18"></circle><circle cx="700" cy="130" r="18"></circle><circle cx="600" cy="520" r="20"></circle><circle cx="930" cy="350" r="20"></circle><circle cx="355" cy="380" r="18"></circle></g>
+<g fill="url(#rock-{{amb}})"><ellipse cx="560" cy="250" rx="10" ry="7"></ellipse><ellipse cx="760" cy="420" rx="12" ry="8"></ellipse><ellipse cx="640" cy="390" rx="8" ry="6"></ellipse></g>
+<rect x="250" y="20" width="780" height="600" fill="url(#vig-{{amb}})"></rect>
+</g>
+</svg>
+
+<div style="position: absolute; inset: 0; pointer-events: none; opacity: .85; -webkit-mask-image: radial-gradient(ellipse 430px 330px at 640px 320px, transparent 60%, #000 80%, rgba(0,0,0,.55) 100%, transparent 128%); mask-image: radial-gradient(ellipse 430px 330px at 640px 320px, transparent 60%, #000 80%, rgba(0,0,0,.55) 100%, transparent 128%)">
+<div class="fc" style="position: absolute; left: -200px; top: -150px; width: 1680px; height: 1020px">
+<svg width="1680" height="1020" aria-hidden="true"><defs><filter id="fogC-{{amb}}" x="0" y="0" width="1680" height="1020" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="3" seed="42"></feTurbulence><feColorMatrix type="matrix" values="{{fogMatrix}}"></feColorMatrix></filter></defs><rect width="1680" height="1020" filter="url(#fogC-{{amb}})"></rect></svg>
+</div>
+</div>
+
+<sc-if value="{{showBlock}}" hint-placeholder-val="{{ false }}">
+<div class="blk" style="position: absolute; left: {{bx}}px; top: {{by}}px; width: 160px; height: 160px; box-sizing: border-box; border-radius: 14px; border: 1.5px solid {{blockLine}}; box-shadow: 0 0 18px {{blockGlow}}, inset 0 0 22px {{blockGlow}}; pointer-events: none">
+<div style="position: absolute; left: 50%; top: -38px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(18,21,25,.78); backdrop-filter: blur(10px); color: #f2f1ec; font-size: 12px; font-weight: 500; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.25)">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.5-2"></path></svg>
+Débloquer ce bloc
+</div>
+</div>
+</sc-if>
+
+<div style="position: absolute; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 3px; padding: 11px 16px; border-radius: 14px; background: rgba(18,21,25,.74); backdrop-filter: blur(12px); color: #f2f1ec; box-shadow: 0 6px 20px rgba(0,0,0,.22); pointer-events: none">
+<div style="font-size: 14px; font-weight: 600">{{legende}}</div>
+<div style="font-size: 12px; color: #c9c7c0">Survolez le vide autour du terrain</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ambiance":{"editor":"enum","options":["sombre","claire"],"default":"sombre"},"grille":{"editor":"enum","options":["carree","losanges","points"],"default":"carree"},"rayon":{"editor":"range","min":120,"max":380,"step":10,"unit":"px","default":230},"densite":{"editor":"range","min":0.3,"max":1.6,"step":0.1,"default":1},"deblocage":{"editor":"boolean","default":true},"legende":{"editor":"text","default":"A · Brume sombre, grille carrée"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props, s = this.state || {};
+    const amb = p.ambiance ?? 'sombre', g = p.grille ?? 'carree';
+    const R = p.rayon ?? 230, d = p.densite ?? 1;
+    const x = s.x ?? 236, y = s.y ?? 330;
+    const dark = amb !== 'claire';
+    const base = dark ? 'rgba(205,203,196,.07)' : 'rgba(255,255,255,.17)';
+    const bright = dark ? 'rgba(236,240,244,.92)' : 'rgba(255,255,255,.97)';
+    const lines = (c) => {
+      if (g === 'losanges') return 'repeating-linear-gradient(45deg, ' + c + ' 0 1.3px, transparent 1.3px 40px), repeating-linear-gradient(-45deg, ' + c + ' 0 1.3px, transparent 1.3px 40px)';
+      if (g === 'points') return 'radial-gradient(circle, ' + c + ' 0 1.6px, transparent 2.2px)';
+      return 'linear-gradient(to right, ' + c + ' 0 1px, transparent 1px), linear-gradient(to bottom, ' + c + ' 0 1px, transparent 1px)';
+    };
+    const fc = dark ? [0.60, 0.67, 0.76] : [0.91, 0.92, 0.93];
+    const A = (1.8 * d).toFixed(2), O = (-0.74 * d).toFixed(2);
+    const fogMatrix = '0 0 0 0 ' + fc[0] + ' 0 0 0 0 ' + fc[1] + ' 0 0 0 0 ' + fc[2] + ' ' + A + ' 0 0 0 ' + O;
+    const bxi = Math.floor(x / 160), byi = Math.floor((y - 80) / 160);
+    const inside = bxi >= 2 && bxi <= 5 && byi >= 0 && byi <= 2;
+    const dx = bxi < 2 ? 2 - bxi : (bxi > 5 ? bxi - 5 : 0);
+    const dy = byi < 0 ? -byi : (byi > 2 ? byi - 2 : 0);
+    const mk = 'radial-gradient(circle ' + R + 'px at ' + x + 'px ' + y + 'px, #000 0%, rgba(0,0,0,.55) 38%, rgba(0,0,0,.15) 70%, transparent 100%)';
+    return {
+      amb, legende: p.legende ?? 'A · Brume sombre, grille carrée',
+      bg: dark ? 'radial-gradient(ellipse 900px 620px at 50% 45%, #1b1f23 0%, #0c0e11 55%, #040506 100%)' : 'radial-gradient(ellipse 900px 640px at 62% 38%, #dcdddd 0%, #cbcdce 50%, #b7babc 100%)',
+      gridBase: lines(base), gridBright: lines(bright),
+      gridSize: g === 'losanges' ? 'auto' : '40px 40px',
+      gridPos: g === 'points' ? '20px 60px' : (g === 'losanges' ? '0px 0px' : '0px 80px'),
+      blockBase: g === 'carree' ? 'linear-gradient(to right, ' + base + ' 0 1px, transparent 1px), linear-gradient(to bottom, ' + base + ' 0 1px, transparent 1px)' : 'none',
+      mask: mk,
+      glow: 'radial-gradient(circle ' + Math.round(R * 1.3) + 'px at ' + x + 'px ' + y + 'px, ' + (dark ? 'rgba(170,200,230,.10)' : 'rgba(255,255,255,.38)') + ', transparent 70%)',
+      lineShadow: dark ? 'drop-shadow(0 0 3px rgba(190,215,240,.45))' : 'drop-shadow(0 0 1px rgba(60,66,74,.35))',
+      fogMatrix, edgeTint: dark ? '#05070a' : '#c4c7c9',
+      showBlock: (p.deblocage ?? true) && !inside && dx + dy === 1,
+      bx: bxi * 160, by: 80 + byi * 160,
+      blockLine: dark ? 'rgba(236,240,244,.85)' : 'rgba(255,255,255,.95)',
+      blockGlow: dark ? 'rgba(170,200,230,.22)' : 'rgba(255,255,255,.45)',
+      move: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        this.setState({ x: Math.round((e.clientX - r.left) * 1280 / r.width), y: Math.round((e.clientY - r.top) * 720 / r.height) });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
