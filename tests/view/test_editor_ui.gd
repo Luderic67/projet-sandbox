@@ -115,8 +115,9 @@ func test_avertissements_des_types_de_sol_affiches():
 	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	s.registry.warnings = PackedStringArray(["Type de sol « a » : motif inconnu « spirales », affiché en aplat."])
 	var ui := _make_ui(s)
-	assert_true(ui._message_dialog.visible)
-	assert_true(ui._message_dialog.dialog_text.contains("spirales"))
+	var it: Dictionary = ui.notices.items()[0]
+	assert_eq(it.kind, Notices.Kind.WARNING)
+	assert_true(it.details[0].contains("spirales"))
 
 
 func test_uniformes_de_details_chargees():

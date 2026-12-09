@@ -6,7 +6,6 @@ enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, DECOR_PLACE,
 ## The two tabs of the top bar (ADR-0016 §4): the map, or the race editor in full screen.
 enum Tab { CARTE, RACES }
 
-const SAVED_MESSAGE_SECONDS := 3.0
 const NOTICE_SECONDS := 4.0
 const FILL_PROGRESS_DELAY := 0.3
 const TOOL_PANEL_TOP := 56.0
@@ -40,7 +39,6 @@ var _new_template: OptionButton # item index = WorldSession.Template
 var _load_dialog: ConfirmationDialog
 var _load_list: ItemList
 var _confirm_dialog: ConfirmationDialog
-var _message_dialog: AcceptDialog
 var _pending_action: Callable
 var _status_message := ""
 var _status_message_until := 0.0
@@ -95,6 +93,11 @@ var _drag_shift := false
 var _bubbles: BubbleLayer
 var _hud: HudBar
 var _clock: ClockChip
+## The messages of the interface (ADR-0019 §4), shown by the bell and the stack under the clock.
+var notices := Notices.new()
+var _bell: BellChip
+var _notice_stack: NoticeStack
+var _notice_box: CenterContainer
 var _sim_settings: SimSettingsPanel
 var _sheet: AdventurerSheet
 var _registry: PlayerRegistry
@@ -141,13 +144,10 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_session.selection_changed.connect(_on_selection_changed)
 	_on_selection_changed()
 	_refresh()
-	var problems := PackedStringArray()
 	if not _session.registry_errors.is_empty():
-		problems.append("Définitions des types de sol invalides :\n" + "\n".join(_session.registry_errors))
+		notices.push(Notices.Kind.ERROR, "Définitions des types de sol invalides", _session.registry_errors)
 	if not _session.registry.warnings.is_empty():
-		problems.append("Avertissements sur les types de sol :\n" + "\n".join(_session.registry.warnings))
-	if not problems.is_empty():
-		_show_message("\n\n".join(problems))
+		notices.push(Notices.Kind.WARNING, "Avertissements sur les types de sol", _session.registry.warnings)
 
 
 # --- Building -----------------------------------------------------------------
@@ -450,12 +450,30 @@ func _build_sim_hud() -> void:
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	add_child(_hud)
 	_hud.bind(_session)
+	var clock_row := HBoxContainer.new()
+	clock_row.add_theme_constant_override("separation", 6)
+	clock_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	clock_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	clock_row.position.y = TOOL_PANEL_TOP
+	clock_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(clock_row)
 	_clock = ClockChip.new()
-	_clock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_clock.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_clock.position.y = TOOL_PANEL_TOP
-	add_child(_clock)
+	clock_row.add_child(_clock)
 	_clock.bind(_session)
+	_bell = BellChip.new(notices)
+	clock_row.add_child(_bell)
+	_notice_box = CenterContainer.new()
+	_notice_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_notice_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_notice_box.position.y = TOOL_PANEL_TOP + 48.0
+	_notice_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_notice_box)
+	_notice_stack = NoticeStack.new(notices)
+	_notice_box.add_child(_notice_stack)
+	_bell.pressed.connect(func():
+		_sim_settings.visible = false
+		_notice_box.visible = true
+		_notice_stack.expanded = not _notice_stack.expanded)
 	_sim_settings = SimSettingsPanel.new()
 	_sim_settings.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_sim_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -465,7 +483,9 @@ func _build_sim_hud() -> void:
 	_sim_settings.bind(_session)
 	_clock.settings_requested.connect(func():
 		_sim_settings.refresh()
-		_sim_settings.visible = not _sim_settings.visible)
+		_sim_settings.visible = not _sim_settings.visible
+		_notice_stack.expanded = false
+		_notice_box.visible = not _sim_settings.visible) # the stack hides behind the settings
 	_session.world_replaced.connect(func(_w): _sim_settings.refresh(); _hud.refresh())
 	_place_sim_hud()
 
@@ -684,9 +704,6 @@ func _build_dialogs() -> void:
 	_confirm_dialog.confirmed.connect(func(): _pending_action.call())
 	add_child(_confirm_dialog)
 
-	_message_dialog = AcceptDialog.new()
-	_message_dialog.title = "Information"
-	add_child(_message_dialog)
 
 	_progress_panel = PanelContainer.new()
 	_progress_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -756,11 +773,18 @@ func _load_selected() -> void:
 	var sel := _load_list.get_selected_items()
 	if sel.is_empty():
 		return
-	var r := _session.load_world_dir(_load_list.get_item_text(sel[0]))
+	_report_load(_session.load_world_dir(_load_list.get_item_text(sel[0])))
+
+
+## One message for a load: an error, a warning with the list of warnings as details, or a success.
+func _report_load(r: WorldLoadResult) -> void:
 	if not r.error.is_empty():
-		_show_message(r.error)
+		notices.push(Notices.Kind.ERROR, r.error)
 	elif not r.warnings.is_empty():
-		_show_message("Monde chargé avec des avertissements :\n" + "\n".join(r.warnings))
+		notices.push(Notices.Kind.WARNING, "Monde chargé avec %d avertissement%s" % [r.warnings.size(),
+				"s" if r.warnings.size() > 1 else ""], r.warnings)
+	else:
+		notices.push(Notices.Kind.SUCCESS, "Monde chargé")
 
 
 func _save() -> void:
@@ -768,10 +792,9 @@ func _save() -> void:
 		return
 	var err := _session.save()
 	if err == OK:
-		_status_message = "Monde sauvegardé"
-		_status_message_until = Time.get_ticks_msec() / 1000.0 + SAVED_MESSAGE_SECONDS
+		notices.push(Notices.Kind.SUCCESS, "Monde sauvegardé")
 	else:
-		_show_message("Échec de la sauvegarde (%s)." % error_string(err))
+		notices.push(Notices.Kind.ERROR, "Échec de la sauvegarde (%s)" % error_string(err))
 
 
 func _set_tool(t: int) -> void:
@@ -946,10 +969,6 @@ func _end_fill() -> void:
 	_progress_panel.visible = false
 	_refresh()
 
-
-func _show_message(text: String) -> void:
-	_message_dialog.dialog_text = text
-	_message_dialog.popup_centered()
 
 
 # --- Input & refresh ----------------------------------------------------------
