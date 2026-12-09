@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Skill(godot-prompter:godot-testing)",
+      "Skill(godot-prompter:godot-grill)",
+      "Skill(godot-prompter:godot-brainstorming)",
+      "Skill(godot-prompter:csharp-godot)",
+      "Skill(godot-prompter:csharp-signals)"
+    ]
+  }
+}

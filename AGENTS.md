@@ -94,6 +94,13 @@ Direction artistique :
 - **Interface** : épurée, moderne, simple. Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles aux couleurs sourdes, panneaux translucides), **WareTrack** (cartes blanc cassé, ombres douces, typo sans empattement nette, pastilles de statut), **Northgard** (bord de carte en fondu au noir et brume froide).
 - **Rejeté** comme « cheap » : parchemin, ornements fantasy, polices à empattement, bulles de BD classiques, texte flottant, lavis d'encre.
 
+## GodotPrompter
+
+- Le plugin GodotPrompter (skills `godot-prompter:*`, Godot 4.x) est installé sur le PC de développement. Avant de construire un **nouveau** système Godot (navigation, génération procédurale, shaders, optimisation, multithreading, interface…), consulter le skill correspondant. Pour modifier ou étendre un système existant, suivre le code du projet.
+- Les conventions du projet passent avant les skills : séparation `src/core` / `src/view` (ADR-0002), GDScript uniquement, lanceur de tests maison (ADR-0009, pas de GUT ni de gdUnit4), toute décision technique dans un ADR, tout en français, ne pas redemander les choix déjà écrits dans les specs.
+- Désactivés dans `.claude/settings.json` car contraires à ces conventions : `godot-testing`, `godot-grill`, `godot-brainstorming`, `csharp-godot`, `csharp-signals`.
+- Le plugin n'existe que dans Claude Code sur ce PC ; les sessions dans le cloud ne l'ont pas.
+
 ## État actuel (2026-12-09)
 
 Les branches sont **empilées** : chacune part de la précédente et contient tout ce qui la précède. **`main` ne contient que le palier 0** ; aucune branche de palier n'a encore été fusionnée, en attendant la validation de l'utilisateur.
