@@ -19,6 +19,8 @@ extends Node
 ## `-- --debug-panel` (debug builds) opens the debug panel.
 ## `-- --demo-adventurers` (debug builds) plants a forest around the arrival point, signs up 12 adventurers at 18:00
 ## and follows the first one who connects.
+## `-- --bench-interface` (debug builds) measures the frame time with the glass panels, with and without blur (ADR-0019
+## §1, task 3), then quits.
 ## `-- --bench-adventurers` (debug builds) measures 12 then 300 adventurers online in a dense forest (ADR-0017 §7),
 ## then quits.
 ## `-- --advance-sim=<minutes>` (debug builds) runs the adventurers ahead by that many real seconds × 2 steps of 0.5 s;
@@ -180,6 +182,11 @@ func _handle_screenshot_arg() -> void:
 	if OS.is_debug_build() and "--bench-races" in args:
 		await get_tree().create_timer(1.0).timeout
 		await _bench_races()
+		get_tree().quit()
+		return
+	if OS.is_debug_build() and "--bench-interface" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_interface()
 		get_tree().quit()
 		return
 	if OS.is_debug_build() and "--bench-adventurers" in args:
@@ -588,6 +595,52 @@ func _bench_adventurers() -> void:
 			print("bench-adventurers %d inscrits, %d en ligne, %d décors, à %d %% : %.0f i/s (pire %.1f ms) ; simulation %.2f ms/img ; vue %.2f ms (dont occultants %.2f ms, %d tronçons)" % [
 				total, state.online().size(), decor, roundi(zoom * 100.0), fps, worst, sim_us / 1000.0 / maxf(frames, 1),
 				view_ms, plan_ms, view._segments.size()])
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+
+
+
+## Frame time (CPU and GPU) of the map with 12 adventurers, alone, then under five glass panels (rail, settings,
+## layers, dock, clock) without and with blur (ADR-0019 §1: the blur stays only if it costs at most +1 ms).
+func _bench_interface() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	_ui.visible = false
+	var state := session.world.sim
+	state.settings.debug_override_count = 12
+	session.step_simulation(0.016)
+	session.simulation.debug_connect_all()
+	var screen := get_viewport().get_visible_rect().size
+	var rects := [Rect2(12, 80, 56, 520), Rect2(76, 80, 260, 420), Rect2(screen.x - 292, 80, 280, 460),
+			Rect2(screen.x / 2 - 150, screen.y - 76, 300, 56), Rect2(screen.x / 2 - 110, 12, 220, 40)]
+	for mode in ["carte seule", "verre sans flou", "verre avec flou"]:
+		var layer := CanvasLayer.new()
+		add_child(layer)
+		if mode != "carte seule":
+			GlassPanel.blur_enabled = mode == "verre avec flou"
+			for r: Rect2 in rects:
+				var p := GlassPanel.new()
+				p.position = r.position
+				p.size = r.size
+				layer.add_child(p)
+		await _bench_idle()
+		for i in 30:
+			await RenderingServer.frame_post_draw
+		var t0 := Time.get_ticks_usec()
+		var frames := 0
+		var gpu := 0.0
+		var cpu := 0.0
+		while Time.get_ticks_usec() - t0 < 4e6:
+			await RenderingServer.frame_post_draw
+			session.step_simulation(0.016)
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+			frames += 1
+		var wall := (Time.get_ticks_usec() - t0) / 1000.0 / frames
+		print("bench-interface %s : %.2f ms/img (rendu CPU %.2f ms, GPU %.2f ms) sur %d images" % [
+				mode, wall, cpu / frames, gpu / frames, frames])
+		layer.free()
+	GlassPanel.blur_enabled = true
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 
 

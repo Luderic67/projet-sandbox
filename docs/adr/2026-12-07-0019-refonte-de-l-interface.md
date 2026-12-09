@@ -69,3 +69,5 @@ Chaque nouveau nœud a ses tests dans `tests/view/` (données, pas pixels) : out
 - Une icône manquante se voit au test, pas à l'écran.
 - À surveiller : le coût du flou (§ 1), la netteté des icônes sur un écran à échelle 125 % ou 150 %, et la taille du cache d'icônes (une entrée par nom et par taille, quelques dizaines au total).
 - Le fondu de brume en bordure de carte reste un palier à part et ne dépend pas de celui-ci.
+
+*Mise à jour (2026-12-09, tâche 3)* : mesure du flou (`--bench-interface`, 12 aventuriers, cinq panneaux de verre : rail, réglages, calques, dock, horloge ; 1920 × 1080, deux passages). Temps de rendu GPU par image : carte seule 1,35 ms ; verre sans flou 1,38 à 1,39 ms ; verre avec flou 1,44 à 1,45 ms. Le flou coûte donc environ **+0,07 ms** par rapport au verre sans flou (+0,1 ms par rapport à la carte seule), bien sous le seuil de +1 ms : **le flou est gardé** (`GlassPanel.blur_enabled = true`, verre à 0,80 d'opacité). Pas de `BackBufferCopy` : la texture d'écran est copiée automatiquement une fois par image avant le premier panneau qui la lit, et les panneaux ne se recouvrent pas, une copie suffit.
