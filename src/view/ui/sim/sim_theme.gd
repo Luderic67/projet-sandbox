@@ -15,7 +15,11 @@ const ALERT := Color("#d88a6f")
 const RETURN := Color("#8fb3d9")
 const GOLD := Color("#d9b25c")
 const BRICK := Color("#b5614a") # filled red-brick buttons (deleting) on paper
-const LINE := Color(1, 1, 1, 0.08)
+const LINE := Color(226 / 255.0, 234 / 255.0, 242 / 255.0, 0.10) # the hairline of glass panels
+const EDGE := Color(226 / 255.0, 234 / 255.0, 242 / 255.0, 0.14) # outlines of chips, separators
+const LABEL := Color("#8d98a3") # small section labels
+const DANGER := Color("#d88a6f") # tinted deleting buttons on glass
+const DANGER_TEXT := Color("#e7a58c")
 const GLASS_TIP := Color(16 / 255.0, 21 / 255.0, 28 / 255.0, 0.94) # tooltips: over any ground, always readable
 const FROST_HOVER := Color(233 / 255.0, 238 / 255.0, 243 / 255.0, 0.08)
 
@@ -53,6 +57,8 @@ static func release() -> void:
 	_font = null
 	_font_bold = null
 	_font_italic = null
+	TileChoice.release()
+	DecorPanel.release()
 
 
 ## A night glass panel: translucent, softly rounded, a hairline of light.
@@ -118,22 +124,85 @@ static func build() -> Theme:
 		t.set_color("icon_hover_pressed_color", kind, NIGHT)
 		t.set_color("icon_disabled_color", kind, faded)
 
-	# Chips: several choices, off-white when ticked.
-	var chip_off := _fill(Color(FROST, 0.06), 14, Color(1, 1, 1, 0.12))
-	t.set_stylebox("normal", "CheckBox", chip_off)
-	t.set_stylebox("hover", "CheckBox", _fill(Color(FROST, 0.12), 14, Color(1, 1, 1, 0.18)))
-	t.set_stylebox("pressed", "CheckBox", _fill(PAPER, 14))
-	t.set_stylebox("hover_pressed", "CheckBox", _fill(PAPER, 14))
-	t.set_stylebox("disabled", "CheckBox", chip_off)
-	t.set_stylebox("focus", "CheckBox", StyleBoxEmpty.new())
-	t.set_color("font_color", "CheckBox", FROST_2)
-	t.set_color("font_hover_color", "CheckBox", FROST)
-	t.set_color("font_pressed_color", "CheckBox", INK)
-	t.set_color("font_hover_pressed_color", "CheckBox", INK)
-	t.set_color("font_disabled_color", "CheckBox", faded)
+	# Chips: several choices, off-white when ticked, a plain outline otherwise (no room kept for a tick box).
+	var chip_off := _chip(Color(0, 0, 0, 0), EDGE)
+	# « Chip »: the same look for toggle buttons (the races' parts, the mannequin's races).
+	t.set_type_variation("Chip", "Button")
+	for kind in ["CheckBox", "Chip"]:
+		t.set_stylebox("normal", kind, chip_off)
+		t.set_stylebox("hover", kind, _chip(FROST_HOVER, Color(EDGE, 0.24)))
+		t.set_stylebox("pressed", kind, _chip(PAPER, PAPER))
+		t.set_stylebox("hover_pressed", kind, _chip(PAPER, PAPER))
+		t.set_stylebox("disabled", kind, chip_off)
+		t.set_stylebox("focus", kind, StyleBoxEmpty.new())
+		t.set_font_size("font_size", kind, 12)
+		t.set_constant("h_separation", kind, 0)
+		t.set_color("font_color", kind, FROST_2)
+		t.set_color("font_hover_color", kind, FROST)
+		t.set_color("font_pressed_color", kind, INK)
+		t.set_color("font_hover_pressed_color", kind, INK)
+		t.set_color("font_disabled_color", kind, faded)
 	var none := ImageTexture.new()
-	for ic in ["checked", "unchecked", "checked_disabled", "unchecked_disabled", "radio_checked", "radio_unchecked"]:
+	for ic in ["checked", "unchecked", "checked_disabled", "unchecked_disabled", "radio_checked", "radio_unchecked",
+			"radio_checked_disabled", "radio_unchecked_disabled"]:
 		t.set_icon(ic, "CheckBox", none)
+
+	# Outlined buttons (« Tout retirer », « Couleur naturelle ») and tinted red ones (deleting, on glass).
+	t.set_type_variation("OutlineButton", "Button")
+	t.set_type_variation("DangerButton", "Button")
+	for kind in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var hover: bool = kind.begins_with("hover")
+		t.set_stylebox(kind, "OutlineButton", _fill(FROST_HOVER if hover else Color(0, 0, 0, 0), 10, Color(EDGE, 0.16)))
+		t.set_stylebox(kind, "DangerButton", _fill(Color(DANGER, 0.16 if hover else 0.10), 10, Color(DANGER, 0.35)))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
+			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+		t.set_color(c, "OutlineButton", FROST)
+		t.set_color(c, "DangerButton", DANGER_TEXT)
+	t.set_font_size("font_size", "OutlineButton", 12)
+	t.set_font_size("font_size", "DangerButton", 13)
+	t.set_font("font", "DangerButton", font(true))
+
+	# Soft buttons: faint glass with a hairline (the races' actions).
+	t.set_type_variation("SoftButton", "Button")
+	for kind in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb := _fill(Color(FROST, 0.10 if kind.begins_with("hover") else 0.05), 11, Color(EDGE, 0.12))
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		t.set_stylebox(kind, "SoftButton", sb)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
+			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+		t.set_color(c, "SoftButton", FROST)
+	t.set_font_size("font_size", "SoftButton", 13)
+	t.set_constant("h_separation", "SoftButton", 7)
+
+	# Action tiles: an icon over a short label, in a grid (the selection, the layers' foot).
+	t.set_type_variation("ActionTile", "Button")
+	for kind in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var a := _fill(Color(FROST, 0.10 if kind.begins_with("hover") else 0.05), 12, Color(EDGE, 0.12))
+		a.content_margin_left = 2
+		a.content_margin_right = 2
+		t.set_stylebox(kind, "ActionTile", a)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
+			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+		t.set_color(c, "ActionTile", FROST)
+	t.set_font_size("font_size", "ActionTile", 11)
+
+	# Segments: the choices in a faint rail, the chosen one frosted.
+	t.set_type_variation("SegmentsPanel", "PanelContainer")
+	var rail := _fill(Color(FROST, 0.06), 11, LINE)
+	rail.set_content_margin_all(3)
+	t.set_stylebox("panel", "SegmentsPanel", rail)
+	t.set_type_variation("SegmentButton", "Button")
+	for kind in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var bg := FROST if kind.contains("pressed") else (FROST_HOVER if kind == "hover" else Color(0, 0, 0, 0))
+		var sg := _fill(bg, 8)
+		sg.content_margin_left = 12
+		sg.content_margin_right = 12
+		sg.content_margin_top = 4
+		sg.content_margin_bottom = 4
+		t.set_stylebox(kind, "SegmentButton", sg)
+	t.set_font_size("font_size", "SegmentButton", 12)
+	t.set_font("font", "SegmentButton", font())
 
 	# Switches: on / off, green when on.
 	for kind in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
@@ -189,8 +258,12 @@ static func build() -> Theme:
 		t.set_stylebox(s, "Tree", _fill(FROST_HOVER, 10))
 	for s in ["cursor", "cursor_unfocused"]:
 		t.set_stylebox(s, "Tree", StyleBoxEmpty.new())
-	t.set_stylebox("button_hover", "Tree", _fill(FROST_HOVER, 8))
-	t.set_stylebox("button_pressed", "Tree", _fill(Color(FROST, 0.16), 8))
+	var tree_hover := _fill(FROST_HOVER, 8)
+	tree_hover.set_content_margin_all(6)
+	var tree_pressed := _fill(Color(FROST, 0.16), 8)
+	tree_pressed.set_content_margin_all(6)
+	t.set_stylebox("button_hover", "Tree", tree_hover)
+	t.set_stylebox("button_pressed", "Tree", tree_pressed)
 	t.set_color("font_color", "Tree", FROST_2)
 	t.set_color("font_hovered_color", "Tree", FROST)
 	t.set_color("font_selected_color", "Tree", FROST)
@@ -241,6 +314,13 @@ static func _fill(bg: Color, radius: int, border := Color(0, 0, 0, 0)) -> StyleB
 	return b
 
 
+static func _chip(bg: Color, border: Color) -> StyleBoxFlat:
+	var b := _fill(bg, 14, border)
+	b.content_margin_top = 4
+	b.content_margin_bottom = 4
+	return b
+
+
 static func _line() -> StyleBoxLine:
 	var l := StyleBoxLine.new()
 	l.color = Color(FROST, 0.14)
@@ -260,10 +340,10 @@ static func _knob() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## A switch, 34 × 20: a pill (green when on) with a white round thumb.
+## A switch, 40 × 22: a pill (green when on) with a white round thumb.
 static func _switch(on: bool) -> ImageTexture:
-	const W := 34
-	const H := 20
+	const W := 40
+	const H := 22
 	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	var track := OK if on else Color(FROST, 0.22)
 	var thumb := Vector2(W - H / 2.0, H / 2.0) if on else Vector2(H / 2.0, H / 2.0)
@@ -291,3 +371,22 @@ static func style_swatch(b: ColorPickerButton) -> void:
 		elif state == "focus":
 			s.draw_center = false
 		b.add_theme_stylebox_override(state, s)
+
+
+## A round colour swatch, 28 px, ringed in frost (the maquette's colour of a decor, « Recolorer »).
+static func style_round_swatch(b: ColorPickerButton, ring := FROST, ring_width := 2) -> void:
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var s := StyleBoxFlat.new()
+		s.draw_center = false
+		s.set_corner_radius_all(16)
+		s.set_border_width_all(ring_width)
+		s.border_color = ring if state != "focus" else Color(0, 0, 0, 0)
+		s.set_content_margin_all(14) # leaves no room for the button's own square of colour
+		s.anti_aliasing = true
+		b.add_theme_stylebox_override(state, s)
+	b.draw.connect(func():
+		var inner := StyleBoxFlat.new()
+		inner.bg_color = b.color
+		inner.set_corner_radius_all(16)
+		inner.anti_aliasing = true
+		inner.draw(b.get_canvas_item(), Rect2(Vector2.ZERO, b.size).grow(-ring_width - 1 if ring_width > 1 else -1)))

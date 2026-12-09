@@ -98,3 +98,45 @@ func test_plus_aucun_ancien_style():
 		var text := FileAccess.get_file_as_string(path)
 		for old in ["EditorTheme", "AcceptDialog", "ConfirmationDialog"]:
 			assert_false(text.contains(old), "%s nomme %s" % [path, old])
+
+
+# Tour contre la maquette (2026-12-09).
+
+func _chip_size(text: String) -> Vector2:
+	var root := Control.new()
+	root.theme = _t
+	var c := CheckBox.new()
+	c.text = text
+	root.add_child(c)
+	(Engine.get_main_loop() as SceneTree).root.add_child(root)
+	var s := c.get_combined_minimum_size()
+	root.free()
+	return s
+
+
+func test_puce_compacte_comme_la_maquette():
+	var s := _chip_size("Sol")
+	assert_true(s.x <= 46.0, "pas de place réservée à une case : %s" % s)
+	assert_true(s.y <= 28.0, "puce de 12 px avec 5 px de marge : %s" % s)
+	assert_eq(_flat("normal", "CheckBox").bg_color.a, 0.0, "puce éteinte : un simple contour")
+	assert_true(_flat("normal", "CheckBox").border_width_left == 1)
+
+
+func test_interrupteur_40_sur_22():
+	assert_eq(_t.get_icon("checked", "CheckButton").get_size(), Vector2(40, 22))
+
+
+func test_bouton_contour_et_bouton_rouge_teinte():
+	assert_eq(_t.get_type_variation_base("OutlineButton"), &"Button")
+	assert_eq(_flat("normal", "OutlineButton").border_width_left, 1)
+	assert_eq(_t.get_type_variation_base("DangerButton"), &"Button")
+	var d := _flat("normal", "DangerButton")
+	assert_true(d.bg_color.a < 0.2, "rouge teinté, pas plein")
+	assert_eq(_t.get_color("font_color", "DangerButton"), SimTheme.DANGER_TEXT)
+
+
+func test_segments_dans_un_rail():
+	assert_eq(_t.get_type_variation_base("SegmentsPanel"), &"PanelContainer")
+	assert_eq(_flat("panel", "SegmentsPanel").corner_radius_top_left, 11)
+	assert_eq(_t.get_type_variation_base("SegmentButton"), &"Button")
+	assert_eq(_flat("pressed", "SegmentButton").corner_radius_top_left, 8)
