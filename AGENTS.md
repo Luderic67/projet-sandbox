@@ -1,6 +1,6 @@
 # Guide de reprise du projet
 
-Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-09** (refonte de l'interface implémentée, en vérification).
+Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-09** (palier 2 · eau et chemins implémenté, en vérification).
 
 ## Le jeu
 
@@ -39,15 +39,18 @@ Options de debug (builds de debug seulement, décrites en tête de [`src/main.gd
 | `--focus=x,y,zoom` | place la caméra (unités du monde, facteur de zoom) |
 | `--demo-adventurers` | forêt autour du point d'arrivée, 12 aventuriers à 18:00, la caméra suit le premier |
 | `--bench-adventurers` | mesures de l'ADR-0017 §7 (12 puis 300 aventuriers), puis quitte |
+| `--demo-water` | une rivière, un lac, une route et un sentier avec leurs ponts, des arbres ; avec `--tool=11` la rivière est choisie et ses poignées visibles |
+| `--demo-trails` | prairie, quatre lieux, 12 aventuriers : avec `--advance-sim=<n>` pour voir l'usure ; `--wear-heat` la montre en couleurs |
+| `--bench-traces` | mesures de l'ADR-0020 (glisser un point parmi 50 tracés, A*, 300 aventuriers), puis quitte |
 | `--demo-*`, `--bench-*` | démos et mesures des paliers précédents (sols, calques, détails, décor, races) |
-| `--tab=races`, `--tool=<n>` | ouvre sur l'éditeur de races, ou sur un outil |
+| `--tab=races`, `--tool=<n>` | ouvre sur l'éditeur de races, ou sur un outil (numéro dans `EditorUI.Tool` : 11 Rivière, 12 Lac, 13 Chemin) |
 | `--unlock-all` | débloque tous les blocs (comme F9) |
 | `--debug-panel` | ouvre le panneau de debug (bouton « Debug », mode dev seulement ; spec `docs/specs/debug/`) |
 
 ## Tester
 
 ```
-./run_tests.sh                       # toute la suite (environ 2 min, 629 tests au 2026-12-09)
+./run_tests.sh                       # toute la suite (environ 3 min, 766 tests au 2026-12-09)
 TEST_FILTER=player_registry ./run_tests.sh   # seulement les fichiers dont le nom contient ce texte
 ```
 
@@ -115,12 +118,13 @@ Les branches sont **empilées** : chacune part de la précédente et contient to
 | `palier-races` | races · apparence | En vérification |
 | `palier-aventuriers` | aventuriers (phase B) | En vérification |
 | `palier-debug` | outils de debug (mode dev : bouton « Debug », connecter des aventuriers au hasard) | En vérification |
-| **`palier-interface`** | **interface · charte et refonte** (icônes Keyline, rail d'outils, dock des menus, fenêtres blanc cassé, messages sous l'horloge), **à partir duquel continuer** | En vérification |
+| `palier-interface` | interface · charte et refonte (icônes Keyline, rail d'outils, dock des menus, fenêtres blanc cassé, messages sous l'horloge) | En vérification |
+| **`palier-2-eau-chemins`** | **2 · eau et chemins** (rivières, lacs, routes, sentiers, ponts, sentiers naturels nés du passage), **à partir duquel continuer** | En vérification |
 
-Toutes ces branches sont poussées sur `origin` (GitHub `Luderic67/projet-sandbox`). Une correction d'un palier se fait sur sa branche, puis les branches au-dessus sont rebasées dessus (avec l'accord de l'utilisateur pour pousser). L'ADR de la refonte de l'interface prend le numéro **0019** (0018 est pris par les outils de debug).
+Toutes ces branches sont poussées sur `origin` (GitHub `Luderic67/projet-sandbox`) ; `palier-2-eau-chemins` ne l'est qu'en partie (les derniers commits attendent l'accord de l'utilisateur). Une correction d'un palier se fait sur sa branche, puis les branches au-dessus sont rebasées dessus (avec l'accord de l'utilisateur pour pousser). L'ADR de la refonte de l'interface prend le numéro **0019** (0018 est pris par les outils de debug).
 
 ADR à faire évoluer :
-- **ADR-0014, 0016, 0017, 0018, 0019** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug, interface).
+- **ADR-0014, 0016, 0017, 0018, 0019, 0020** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug, interface, eau et chemins).
 
 ## Ce qui vient ensuite
 
@@ -137,7 +141,13 @@ ADR à faire évoluer :
   - Où est le code : [`src/view/ui/editor_ui.gd`](src/view/ui/editor_ui.gd) assemble les vues (`set_view` : Carte, Races, Joueurs) ; rail `tool_rail.gd`, réglages `tool_settings.gd`, tuiles `tile_choice.gd`, segments `segments.gd`, dock `menu_dock.gd`, menu du monde `world_menu.gd`, fenêtres `paper_dialog.gd`, messages `notices.gd` / `notice_stack.gd` / `bell_chip.gd`, barre d'état `status_line.gd`, verre flouté `glass_panel.gd`, icônes `icons.gd` (Keyline, `assets/icons/keyline/`). Un seul thème : `SimTheme.build()`.
   - Point mineur connu : sous environ 1 350 px de large, le registre des joueurs passe sous le panneau de debug quand les deux sont ouverts.
 - **Fondu de brume** en bordure de carte : petit palier à spécifier (les blocs verrouillés se fondent au noir avec une brume froide, au lieu de la grille ; maquette `docs/maquettes/bordure-brume.html`).
-- Puis la suite de la feuille de route (palier 2 · eau et chemins, etc.) et, un jour, les **versions des cartes** (idée de l'utilisateur : faire des versions d'une carte, les revoir, les publier).
+- **Palier 2 · eau et chemins** (branche `palier-2-eau-chemins`, partant de `palier-interface`) :
+  - **Fait** : maquettes validées le 2026-12-09 ([toile](https://claude.ai/artifact/DZrvwmPgPpuqA7hsScSH2P), sources dans `docs/maquettes/eau-chemins/`), spec dans [`docs/specs/world/README.md`](docs/specs/world/README.md#eau-et-chemins-palier-2), ADR-0020, plan `docs/plans/2026-12-09-palier-2-eau-chemins.md`, implémentation en TDD.
+  - **Décisions de l'utilisateur** (ne pas les redemander) : l'eau arrête les aventuriers, qui passent par les ponts ; les sentiers naturels font partie de ce palier ; ils attirent les marcheurs, mais **sans file indienne** et sans que tout le monde marche au milieu (chacun garde un écart, les marcheurs s'écartent les uns des autres).
+  - **À faire** : faire **valider** le palier (`--demo-water --tool=11`, `--tool=12`, `--tool=13`, `--demo-trails --advance-sim=600 --wear-heat`), puis corriger les retours.
+  - Où est le code : données dans `src/core/traces/` (`Trace`, `TraceSet`, `TraceSpace`, `WaterChunk`, `WaterBrush`, `WearMap`), navigation `src/core/sim/nav_grid.gd`, marche `simulation.gd` ; affichage dans `src/view/traces/` et les shaders `water`, `path`, `wear` ; outils `src/view/ui/trace_panel.gd` et `trace_handles.gd`.
+  - Suites connues : la rastérisation de l'eau pendant un glissement reste lente (environ 80 ms quand une longue rivière traverse quatre blocs, ADR-0020, mesures) ; les sentiers naturels se voient peu tant que les aventuriers n'ont pas de lieux où revenir (buts d'exploration au hasard).
+- Puis la suite de la feuille de route et, un jour, les **versions des cartes** (idée de l'utilisateur : faire des versions d'une carte, les revoir, les publier).
 
 ## Fichiers locaux non versionnés
 

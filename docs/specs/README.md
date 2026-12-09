@@ -9,7 +9,7 @@ Les specs décrivent **uniquement le fonctionnel** : ce que le joueur voit, fait
 |---|---|---|
 | [Vision](vision/README.md) | Intention, piliers, direction artistique, questions ouvertes | Validé dans le brainstorming |
 | [Feuille de route](roadmap/README.md) | Phases et paliers | Phase A en cours de conception |
-| [Le monde](world/README.md) | Phase A : blocs, caméra, sauvegarde, terrain, calques et détails, eau et chemins, décor | Palier 0 fait |
+| [Le monde](world/README.md) | Phase A : blocs, caméra, sauvegarde, terrain, calques et détails, eau et chemins, décor | Palier 0 fait ; eau et chemins (palier 2) en vérification |
 | [Les races](races/README.md) | Aspect des personnages, éditeur de races, groupes, mannequins | En conception |
 | [Les aventuriers](aventuriers/README.md) | Phase B : population, personnalités, journée type, bulles, relations, fiche, journal, registre | En vérification |
 | [Les outils de debug](debug/README.md) | Mode dev seulement : panneau de debug, connecter des aventuriers | En vérification |

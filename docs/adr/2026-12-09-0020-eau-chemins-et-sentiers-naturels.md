@@ -109,3 +109,33 @@ Les constantes (`τ`, `USURE_PAR_UNITE`, seuils) vont dans `SimTuning`. Valeurs 
 - La décroissance paresseuse impose de toujours lire l'usure par `WearMap.value_at(now)`, jamais `v` seul.
 - La rastérisation des rivières en GDScript est le point chaud des glissements : si le banc la trouve trop lente, la passer sur le GPU (un `SubViewport` par bloc) fera l'objet d'une mise à jour de cet ADR.
 - Le décor perd des emplacements : les décors générés (ADR-0015 §3) évitent aussi l'eau et les chemins.
+
+## Mise à jour (2026-12-09, implémentation, tâches 2 à 16)
+
+Écarts au texte ci-dessus, décidés pendant l'implémentation :
+
+- **§2, poignée d'entrée** : un `TracePoint` a deux poignées, `handle` (sortie) et `handle_in` (entrée), opposées sauf après l'insertion d'un point : le découpage de De Casteljau garde la courbe exacte seulement avec des longueurs différentes de chaque côté. Sauvegarde : 5 nombres `[x, y, hx, hy, largeur]` quand les poignées sont opposées, 7 sinon (`… , hix, hiy`).
+- **§7, lacs** : chaque calque sauve une liste `"water": [[x, y], …]` des blocs qui ont de l'eau, plutôt qu'un drapeau dans l'entrée du bloc : un calque peut avoir de l'eau sur un bloc sans sol. Les points sont comparés à une tolérance près (le JSON perd la précision des flottants).
+- **§5, heuristique** : avec l'heuristique à l'échelle 1, A* ignorait les routes. Les poids sont rangés divisés par `W_MIN` = 0,45 (le coût d'une route) : l'herbe vaut 2,22 pour `AStarGrid2D`, l'heuristique octile ne surestime plus et les chemins trouvés sont les moins chers. Les détours restent petits par les coûts eux-mêmes (un détour `d` ne vaut la route que si `d` < 0,275 × la longueur du trajet). Coût : plus de cases explorées (mesures ci-dessous).
+- **§5, tirer au cordeau** : la règle « aucune case plus chère que la plus chère du chemin sauté » ne se déclenchait jamais (les cases d'approche sont de l'herbe). On compare le coût pondéré du raccourci à celui du chemin brut qu'il saute.
+- **§5, chemins étroits** : une case compte comme chemin si son centre est à moins de la demi-largeur **plus une demi-case** : un sentier de 8 à 24 unités manquerait sinon le centre des cases de 16.
+- **§5, mise à jour** : une modification de tracé ne demande plus l'eau et le chemin case par case ; la grille **tamponne** les tracés de la boîte, segment par segment, puis les ponts. Les croisements chemin-rivière sont gardés par paire de tracés : déplacer un tracé ne recalcule que les siens. Pendant un glissement, l'ancienne et la nouvelle boîte, quand elles se touchent, ne font qu'un seul rafraîchissement.
+- **§6, écart** : le `lane` est tiré d'un hachage (graine de l'aventurier, début de session), pas du générateur partagé, pour ne pas décaler les tirages existants. Il s'efface sur les 40 dernières unités avant le but (le but est atteint exactement ; sans cela, un trajet en ligne droite ne montrait aucun écart). « Sur un chemin / sur l'eau » se lit dans les cases de la grille de navigation, pas dans `TraceSpace`, pour le coût par image de 300 marcheurs.
+- **§6, usure** : `USURE_PAR_UNITE` = 0,0088 (la valeur de départ 0,0008 donnait dix fois trop peu). Avec ce réglage, le test d'un aller-retour quotidien marque un sentier net entre le 3ᵉ et le 5ᵉ jour. **Constat** : avec les comportements actuels (buts d'exploration tirés au hasard), les aventuriers repassent rarement au même endroit ; en dix jours de `--demo-trails`, l'usure reste faible et diffuse. Les sentiers naturels apparaîtront avec des lieux où l'on revient (quêtes, villes, points d'intérêt).
+- **§4, eau** : chaque sprite ne dessine que son bloc (sa région sans la bordure de 12 texels) : les bordures superposées faisaient des coutures sombres. Les rivières sont rastérisées sur un échantillon sur quatre (cordes à une fraction de texel de la courbe), ce qui divise le temps par 2,6.
+- **§4, chemins et ponts** : les bandes s'estompent aux deux bouts (alpha de sommet sur ~0,8 largeur) ; un pont n'est dessiné que pour un chemin d'un calque visible (la navigation compte tous les calques).
+- **§3, outils** : Rivière, Lac et Chemin sont ajoutés en fin de `EditorUI.Tool` (11, 12, 13). Un clic ne choisit qu'un tracé du calque actif et de la famille de l'outil. Le pinceau du lac va de 32 à 480 unités (160 par défaut). Les icônes, absentes de Keyline, sont dessinées au même trait (`assets/icons/traces/`).
+
+### Mesures (`--bench-traces`, 2026-12-09, RTX 3060 portable, Compatibility)
+
+50 tracés (25 rivières, 25 chemins) sur 4 × 4 blocs :
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Glisser un point, part de la session (tracés, ponts, grille de navigation) | 1 755 ms/pas | 39 ms/pas |
+| Glisser un point, eau re-rastérisée (4 blocs) | 215 ms/pas | 83 ms/pas |
+| Glisser un point, chemins redessinés | — | 0,15 ms/pas |
+| A* entre deux lieux au hasard (à travers 4 × 4 blocs) | — | 30 ms par chemin |
+| 300 aventuriers en ligne parmi les tracés | — | 43 i/s, simulation 2,1 ms/image |
+
+**Suite** : la rastérisation de l'eau en GDScript reste au-dessus du budget d'une image pendant un glissement (environ 12 images par seconde quand une rivière longue traverse quatre blocs). La passer sur le GPU (un `SubViewport` par bloc, ou la bande de la rivière dessinée directement pendant le glissement) fera l'objet d'une prochaine mise à jour. Le coût d'A* vient surtout des longs trajets à travers toute la carte ouverte ; il est payé une fois par trajet, pas par image.
