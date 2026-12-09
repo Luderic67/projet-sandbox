@@ -9,7 +9,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | 1b · Calques et détails (petites herbes, fleurs, cailloux) | [Le monde](../world/README.md#calques-et-détails-palier-1b) | **En vérification** |
 | | 1c · Sols et détails enrichis (11 sols, 22 détails, traces qui s'adaptent au sol) | [Le monde](../world/README.md#sols-et-détails-enrichis-palier-1c) | **En vérification** |
 | | 3 · Décor (20 types, pose au clic et au pinceau, couleur, sélection) ² | [Le monde](../world/README.md#décor-palier-3) | **En vérification** |
-| | 2 · Eau et chemins | [Le monde](../world/README.md) | **À construire** |
+| | 2 · Eau et chemins (rivières, lacs, routes, sentiers, ponts, sentiers naturels nés du passage) ⁷ | [Le monde](../world/README.md#eau-et-chemins-palier-2) | **En conception** |
 | | Bâtiments | — | Reporté |
 | | Zones (régions, villes, points d'apparition) | — | Reporté |
 | **B. La vie** | Aventuriers (apparition, déplacements, journée type, bulles, fiche, registre) | [Les aventuriers](../aventuriers/README.md) | **En vérification** |
@@ -51,3 +51,5 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 ⁵ Maquettes validées le 2026-12-06 : disposition « B » (outils à gauche, calques à droite) et messages en pile sous l'horloge. Ce palier suit le palier Aventuriers.
 
 ⁶ Idée de l'utilisateur (2026-12-06), à concevoir comme un palier à part.
+
+⁷ Le palier vient après la phase B : l'eau arrête les aventuriers, qui passent par les ponts. Les sentiers naturels (idée de l'utilisateur, 2026-12-09) font partie du même palier, à sa demande.

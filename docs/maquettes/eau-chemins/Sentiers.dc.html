@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Les sentiers naturels</title>
+<script src="./support.js"></script>
+<script src="/_blob/061fe95f415a2853b66ea6a11f03539e"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #e9eef3;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1600px; height: 700px; position: relative; background: #0b0f14; color: #e9eef3; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif">
+  <div style="position: absolute; left: 40px; top: 40px; width: 1060px; height: 620px; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.5)">
+    <canvas ref="{{setCanvas}}" width="1060" height="620" role="img" aria-label="Des aventuriers marchent entre quatre lieux et creusent des sentiers" style="display: block; width: 1060px; height: 620px"></canvas>
+    <sc-for list="{{pois}}" as="p" hint-placeholder-count="4">
+      <span style="{{p.style}}">{{p.n}}</span>
+    </sc-for>
+    <div style="position: absolute; left: 14px; top: 14px; height: 32px; display: flex; align-items: center; padding: 0 12px; border-radius: 11px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); font-size: 12.5px; font-variant-numeric: tabular-nums">{{clock}}</div>
+  </div>
+
+  <section style="position: absolute; left: 1140px; top: 40px; width: 420px; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em">Les sentiers naturels</h2>
+      <p style="margin: 0; font-size: 13.5px; line-height: 1.55; color: #c4ccd4">Chaque pas use un peu le sol. Là où les aventuriers passent souvent, l'herbe s'efface et un sentier se dessine. Un sentier marqué attire les suivants, qui le creusent encore.</p>
+      <p style="margin: 0; font-size: 13.5px; line-height: 1.55; color: #c4ccd4">Personne ne marche pile au milieu : chacun garde son propre écart, s'éloigne de ses voisins et coupe parfois à travers l'herbe. Un sentier qu'on n'emprunte plus repousse lentement.</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">Vitesse</span>
+      <div style="display: flex; padding: 3px; border-radius: 11px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10)">
+        <sc-for list="{{speeds}}" as="o" hint-placeholder-count="4">
+          <button aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px">Montrer l'usure</span><span style="font-size: 11.5px; color: #a9b4bf">Vue de debug : la mémoire du sol</span></span>
+      <button role="switch" aria-checked="{{heat.on}}" aria-label="Montrer l'usure" onClick="{{heat.flip}}" style="{{heat.track}}"><span style="{{heat.knob}}"></span></button>
+    </div>
+
+    <div style="display: flex; gap: 8px">
+      <button onClick="{{reset}}" style="flex: 1; height: 34px; border-radius: 10px; border: 1px solid rgba(226,234,242,.16); font-size: 12.5px">Repartir d'une prairie vierge</button>
+      <button onClick="{{abandon}}" style="flex: 1; height: 34px; border-radius: 10px; border: 1px solid rgba(226,234,242,.16); font-size: 12.5px">Tout le monde déconnecte</button>
+    </div>
+
+    <p style="margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(233,238,243,.05); border: 1px solid rgba(226,234,242,.08); font-size: 12.5px; line-height: 1.5; color: #a9b4bf">Prototype de comportement, pas le rendu final : les aventuriers sont des pions, et le temps est fortement accéléré. Dans le jeu, un sentier mettra plusieurs jours à se marquer.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":700}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { speed: 10, heat: false };
+    this.setCanvas = el => { this.cv = el; };
+    this.W = 1060; this.H = 620; this.C = 4;
+    this.POI = [{ n: 'Campement', x: 120, y: 330 }, { n: 'Lac', x: 930, y: 120 }, { n: 'Clairière', x: 880, y: 520 }, { n: 'Rochers', x: 470, y: 560 }];
+  }
+  componentDidMount() { this.boot(); }
+  componentWillUnmount() { this.dead = true; if (this.raf) cancelAnimationFrame(this.raf); }
+  boot() {
+    if (this.dead) return;
+    if (!window.Eau || !this.cv) { setTimeout(() => this.boot(), 60); return; }
+    const { W, H } = this;
+    this.ground = Eau.terrain(W, H, 52);
+    this.lake = [[{ x: 1000, y: 60, r: 70 }, { x: 960, y: 20, r: 60 }, { x: 1050, y: 130, r: 50 }]];
+    this.decor = Eau.forest(77, [0, 0, W, H], 120, 36).filter(t => this.POI.every(p => Math.hypot(p.x - t.x, p.y - t.y) > 70) && Math.hypot(t.x - 1000, t.y - 60) > 110);
+    this.back = document.createElement('canvas'); this.back.width = W; this.back.height = H;
+    Eau.scene(this.back.getContext('2d'), this.ground, { rivers: [], roads: [], lakes: this.lake, decor: [], clear: false });
+    this.wcv = document.createElement('canvas'); this.wcv.width = W / this.C; this.wcv.height = H / this.C;
+    const NR = Eau.rng(31); this.noise = Float32Array.from({ length: (W / this.C) * (H / this.C) }, () => NR());
+    this.reset();
+    for (let k = 0; k < 2600; k++) this.step();
+    this.loop();
+  }
+  reset() {
+    const R = Eau.rng(9), n = (this.W / this.C) * (this.H / this.C);
+    this.wear = new Float32Array(n);
+    this.t = 0; this.R = R;
+    const hair = ['#3a2a1c', '#8a6a3a', '#c8b48a', '#5a3a2a', '#2a2a2e', '#a0522d'], cloth = ['#5a6e8a', '#7a5a3a', '#6a7a4a', '#8a4a3a', '#5a5a6a', '#7a6a8a'];
+    this.walkers = Array.from({ length: 16 }, (_, i) => {
+      const p = this.POI[i % 4];
+      return { x: p.x + (R() - .5) * 40, y: p.y + (R() - .5) * 40, h: R() * 6.28, goal: (i + 1 + (R() * 3 | 0)) % 4, wait: R() * 200, sp: .75 + R() * .35, ph: R() * 100, lane: (R() - .5) * 2, hair: hair[i % 6], cloth: cloth[(i * 5) % 6], online: true };
+    });
+  }
+  wearAt(x, y) {
+    const gx = x / this.C | 0, gy = y / this.C | 0, gw = this.W / this.C;
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= this.H / this.C) return 0;
+    return this.wear[gy * gw + gx];
+  }
+  step() {
+    const R = this.R, gw = this.W / this.C, gh = this.H / this.C, wear = this.wear;
+    this.t++;
+    for (let i = 0; i < wear.length; i++) wear[i] *= .99985;
+    this.walkers.forEach(w => {
+      if (!w.online) return;
+      if (w.wait > 0) { w.wait--; return; }
+      const g = this.POI[w.goal], dx = g.x - w.x, dy = g.y - w.y, dist = Math.hypot(dx, dy);
+      if (dist < 26) { w.wait = 60 + R() * 260; let n; do { n = R() * 4 | 0; } while (n === w.goal); w.goal = n; return; }
+      const toGoal = Math.atan2(dy, dx);
+      let best = toGoal, bestScore = -1e9;
+      for (let k = -3; k <= 3; k++) {
+        const a = w.h + k * .22, ahead = 22;
+        const sx = w.x + Math.cos(a) * ahead, sy = w.y + Math.sin(a) * ahead;
+        const ox = -Math.sin(a) * w.lane * 4, oy = Math.cos(a) * w.lane * 4;
+        let s = Math.cos(a - toGoal) * 1.0 + this.wearAt(sx + ox, sy + oy) * .9;
+        this.decor.forEach(t => { const d = Math.hypot(t.x - sx, t.y - sy); if (d < t.s + 8) s -= (t.s + 8 - d) * .12; });
+        if (s > bestScore) { bestScore = s; best = a; }
+      }
+      let turn = best - w.h; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      w.h += Math.max(-.08, Math.min(.08, turn)) + Math.sin((this.t + w.ph * 40) * .013) * .012;
+      let vx = Math.cos(w.h) * w.sp, vy = Math.sin(w.h) * w.sp;
+      this.walkers.forEach(o => { if (o === w || !o.online) return; const ex = w.x - o.x, ey = w.y - o.y, d = Math.hypot(ex, ey); if (d > 0 && d < 16) { vx += ex / d * (16 - d) * .05; vy += ey / d * (16 - d) * .05; } });
+      w.x = Math.max(4, Math.min(this.W - 4, w.x + vx)); w.y = Math.max(4, Math.min(this.H - 4, w.y + vy));
+      const cx = w.x / this.C | 0, cy = w.y / this.C | 0;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const x = cx + ox, y = cy + oy; if (x < 0 || y < 0 || x >= gw || y >= gh) continue;
+        const i = y * gw + x; wear[i] = Math.min(1, wear[i] + (ox || oy ? .006 : .014));
+      }
+    });
+  }
+  loop() {
+    if (this.dead) return;
+    for (let k = 0; k < this.state.speed; k++) this.step();
+    this.paint();
+    if (this.state.speed) this.forceUpdate();
+    this.raf = requestAnimationFrame(() => this.loop());
+  }
+  paint() {
+    const ctx = this.cv.getContext('2d'), gw = this.W / this.C, gh = this.H / this.C, wc = this.wcv.getContext('2d');
+    ctx.drawImage(this.back, 0, 0);
+    const img = wc.createImageData(gw, gh), d = img.data, heat = this.state.heat;
+    for (let i = 0; i < this.wear.length; i++) {
+      const v = this.wear[i], o = i * 4;
+      if (heat) { d[o] = 255; d[o + 1] = 140 - v * 100; d[o + 2] = 40; d[o + 3] = Math.min(220, v * 600); continue; }
+      const t = Math.max(0, Math.min(1, (v - .14 + (this.noise[i] - .5) * .22) / .55)), s = t * t * (3 - 2 * t);
+      d[o] = 126 + s * 14 - this.noise[i] * 10; d[o + 1] = 110 + s * 8 - this.noise[i] * 8; d[o + 2] = 80 - this.noise[i] * 6; d[o + 3] = s * 225;
+    }
+    wc.putImageData(img, 0, 0);
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.filter = 'blur(2px)'; ctx.drawImage(this.wcv, 0, 0, this.W, this.H); ctx.restore();
+    const items = this.decor.slice();
+    items.forEach(t => { ctx.fillStyle = 'rgba(10,14,8,.36)'; ctx.beginPath(); ctx.ellipse(t.x + 8, t.y + 9, t.s * 1.05, t.s * .85, 0, 0, 7); ctx.fill(); });
+    this.walkers.forEach(w => {
+      if (!w.online) return;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(w.x + 1.5, w.y + 5, 6, 3, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#15130f'; ctx.beginPath(); ctx.roundRect(w.x - 6, w.y - 3, 12, 10, 4); ctx.fill();
+      ctx.fillStyle = w.cloth; ctx.beginPath(); ctx.roundRect(w.x - 4.8, w.y - 1.8, 9.6, 7.6, 3); ctx.fill();
+      ctx.fillStyle = '#15130f'; ctx.beginPath(); ctx.arc(w.x, w.y - 6, 5.6, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d2a986'; ctx.beginPath(); ctx.arc(w.x, w.y - 6, 4.3, 0, 7); ctx.fill();
+      ctx.fillStyle = w.hair; ctx.beginPath(); ctx.arc(w.x, w.y - 7, 4.3, Math.PI, Math.PI * 2); ctx.fill();
+    });
+    this.treesOnly(ctx, items);
+  }
+  treesOnly(ctx, items) {
+    items.forEach(t => {
+      const R = Eau.rng(Math.floor(t.v * 1e6));
+      if (t.kind === 'rock') {
+        ctx.fillStyle = '#77736a'; ctx.strokeStyle = '#1e1c18'; ctx.lineWidth = 1.4; ctx.beginPath();
+        for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, rr = t.s * .55 * (.75 + R() * .35); k ? ctx.lineTo(t.x + Math.cos(a) * rr, t.y + Math.sin(a) * rr * .8) : ctx.moveTo(t.x + rr, t.y); }
+        ctx.closePath(); ctx.fill(); ctx.stroke(); return;
+      }
+      const s = t.kind === 'bush' ? t.s * .55 : t.s, n = t.kind === 'bush' ? 3 : 5, blobs = [];
+      for (let k = 0; k < n; k++) { const a = R() * 6.283, dd = R() * s * .45; blobs.push([t.x + Math.cos(a) * dd, t.y + Math.sin(a) * dd, s * (.5 + R() * .3)]); }
+      ctx.fillStyle = '#161d11'; blobs.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r + 1.6, 0, 7); ctx.fill(); });
+      const pal = t.kind === 'bush' ? ['#4a5a30', '#53653a', '#44552c'] : ['#34472a', '#3d5230', '#2f4026'];
+      blobs.forEach(([x, y, r], k) => { ctx.fillStyle = pal[k % 3]; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); });
+      blobs.forEach(([x, y, r]) => { ctx.fillStyle = 'rgba(128,146,84,.22)'; ctx.beginPath(); ctx.arc(x - r * .3, y - r * .35, r * .45, 0, 7); ctx.fill(); });
+    });
+  }
+  renderVals() {
+    const { speed, heat } = this.state;
+    const seg = on => 'flex: 1; height: 30px; border-radius: 8px; font-size: 12.5px; transition: background .2s; ' + (on ? 'background: #e9eef3; color: #0b0f14; font-weight: 600' : 'color: #a9b4bf');
+    const day = Math.floor((this.t || 0) / 1800) + 1, hour = Math.floor(((this.t || 0) % 1800) / 75);
+    const online = this.walkers ? this.walkers.filter(w => w.online).length : 16;
+    return {
+      setCanvas: this.setCanvas,
+      pois: this.POI.map(p => ({ n: p.n, style: 'position: absolute; left: ' + p.x + 'px; top: ' + (p.y + 18) + 'px; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px; background: rgba(16,21,28,.78); border: 1px solid rgba(226,234,242,.14); font-size: 11.5px; font-weight: 600; white-space: nowrap; pointer-events: none' })),
+      clock: 'Jour ' + day + ' · ' + String(hour).padStart(2, '0') + ':00 · ' + online + ' en ligne',
+      speeds: [[0, 'Pause'], [1, '× 1'], [10, '× 10'], [40, '× 40']].map(([v, label]) => ({ label, on: speed === v, style: seg(speed === v), pick: () => this.setState({ speed: v }) })),
+      heat: { on: heat, flip: () => this.setState({ heat: !heat }, () => this.paint()),
+        track: 'flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px; transition: background .2s; ' + (heat ? 'background: #e9eef3' : 'background: rgba(233,238,243,.16)'),
+        knob: 'position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; transition: left .2s; ' + (heat ? 'left: 19px; background: #0b0f14' : 'left: 3px; background: #e9eef3') },
+      reset: () => { this.reset(); this.walkers.forEach(w => { w.online = true; }); this.paint(); this.forceUpdate(); },
+      abandon: () => { if (this.walkers) this.walkers.forEach(w => { w.online = false; }); this.setState({ speed: 40 }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

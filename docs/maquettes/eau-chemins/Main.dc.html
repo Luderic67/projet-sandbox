@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tracer l'eau et les chemins</title>
+<script src="./support.js"></script>
+<script src="/_blob/061fe95f415a2853b66ea6a11f03539e"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #e9eef3;outline-offset:2px}
+nav button[aria-pressed=false]:hover{background:rgba(233,238,243,.08)!important;color:#fff!important}
+</style>
+</helmet>
+<div ref="{{setRoot}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerLeave="{{up}}" style="width: 1600px; height: 900px; position: relative; overflow: hidden; background: #0b0f14; color: #e9eef3; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif; user-select: none; touch-action: none">
+  <canvas ref="{{setCanvas}}" width="1600" height="900" onPointerDown="{{down}}" aria-label="Carte du monde" style="{{mapStyle}}"></canvas>
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 66% 70% at 56% 50%, transparent 58%, rgba(11,15,20,.45) 82%, rgba(11,15,20,.85) 100%)"></div>
+
+  <svg aria-hidden="true" width="1600" height="900" style="position: absolute; inset: 0; pointer-events: none">
+    <polyline points="{{centre}}" fill="none" stroke="rgba(244,241,234,.55)" stroke-width="1.3" stroke-dasharray="5 6"></polyline>
+    <sc-for list="{{links}}" as="l" hint-placeholder-count="2">
+      <line x1="{{l.x1}}" y1="{{l.y1}}" x2="{{l.x2}}" y2="{{l.y2}}" stroke="rgba(244,241,234,.75)" stroke-width="1.5"></line>
+    </sc-for>
+    <sc-if value="{{brush.show}}" hint-placeholder-val="{{ false }}">
+      <circle cx="{{brush.x}}" cy="{{brush.y}}" r="{{brush.r}}" fill="rgba(244,241,234,.06)" stroke="rgba(244,241,234,.8)" stroke-width="1.5"></circle>
+    </sc-if>
+  </svg>
+
+  <sc-for list="{{handles}}" as="h" hint-placeholder-count="4">
+    <button aria-label="{{h.label}}" title="{{h.label}}" onPointerDown="{{h.grab}}" style="{{h.style}}"></button>
+  </sc-for>
+
+  <div style="position: absolute; left: 20px; top: 20px; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 14px; border-radius: 16px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 10px 30px rgba(0,0,0,.35)">
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#a9b4bf" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17.5s5.5-4.6 5.5-9a5.5 5.5 0 0 0-11 0c0 4.4 5.5 9 5.5 9zM10 10.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"></path></svg>
+    <span style="font-size: 14px; font-weight: 650">Val-de-Brume</span>
+    <span style="font-size: 12px; color: #a9b4bf">Modifié il y a 2 min</span>
+  </div>
+
+  <nav aria-label="Outils de la carte" style="position: absolute; left: 20px; top: 86px; display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 18px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 10px 30px rgba(0,0,0,.35)">
+    <sc-for list="{{tools}}" as="t" hint-placeholder-count="15">
+      <sc-if value="{{t.sep}}" hint-placeholder-val="{{ false }}">
+        <span style="height: 11px; width: 28px; display: flex; align-items: center"><span style="height: 1px; width: 100%; background: rgba(226,234,242,.14)"></span></span>
+      </sc-if>
+      <span style="height: 44px; display: flex; align-items: center">
+        <button title="{{t.label}}" aria-label="{{t.label}}" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.style}}">
+          <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+        </button>
+      </span>
+    </sc-for>
+  </nav>
+
+  <section aria-label="Réglages de l'outil" style="position: absolute; left: 92px; top: 86px; width: 300px; box-sizing: border-box; padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 18px; border-radius: 20px; background: rgba(16,21,28,.84); backdrop-filter: blur(18px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 18px 50px rgba(0,0,0,.45)">
+    <div>
+      <h3 style="margin: 0; font-size: 15px; font-weight: 650; color: #fff">{{title}}</h3>
+      <p style="margin: 3px 0 0; font-size: 12px; line-height: 1.45; color: #a9b4bf">{{hint}}</p>
+    </div>
+
+    <sc-if value="{{isPath}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">Sorte de chemin</span>
+        <div style="display: flex; padding: 3px; border-radius: 11px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10)">
+          <sc-for list="{{kinds}}" as="o" hint-placeholder-count="2">
+            <button aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+          </sc-for>
+        </div>
+        <span style="font-size: 12px; line-height: 1.45; color: #a9b4bf">{{kindHint}}</span>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isLake}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; padding: 3px; border-radius: 11px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10)">
+          <sc-for list="{{lakeModes}}" as="o" hint-placeholder-count="2">
+            <button aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 5px">
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>Taille</span><span style="color: #a9b4bf; font-variant-numeric: tabular-nums">{{size.val}}</span></div>
+          <button aria-label="Taille du pinceau" onClick="{{size.set}}" style="position: relative; display: block; width: 100%; height: 18px">
+            <span style="position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: rgba(233,238,243,.14)"></span>
+            <span style="{{size.fill}}"></span><span style="{{size.knob}}"></span>
+          </button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isTrace}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: rgba(233,238,243,.05); border: 1px solid rgba(226,234,242,.08)">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="font-size: 13px; font-weight: 600">{{pointTitle}}</span>
+          <span style="font-size: 12px; color: #a9b4bf">{{traceName}}</span>
+        </div>
+        <sc-if value="{{hasPoint}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 5px">
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>Largeur ici</span><span style="color: #a9b4bf; font-variant-numeric: tabular-nums">{{width.val}}</span></div>
+            <button aria-label="Largeur au point choisi" onClick="{{width.set}}" style="position: relative; display: block; width: 100%; height: 18px">
+              <span style="position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: rgba(233,238,243,.14)"></span>
+              <span style="{{width.fill}}"></span><span style="{{width.knob}}"></span>
+            </button>
+          </div>
+          <button onClick="{{removePoint}}" style="height: 32px; border-radius: 10px; border: 1px solid rgba(226,234,242,.16); color: #e9eef3; font-size: 12.5px">Retirer ce point</button>
+        </sc-if>
+        <sc-if value="{{noPoint}}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 12px; line-height: 1.45; color: #a9b4bf">{{noPointHint}}</span>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isWaterTool}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+        <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px">Dégager le décor</span><span style="font-size: 11.5px; color: #a9b4bf">Retire arbres et rochers dessous</span></span>
+        <button role="switch" aria-checked="{{clear.on}}" aria-label="Dégager le décor" onClick="{{clear.flip}}" style="{{clear.track}}"><span style="{{clear.knob}}"></span></button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isTrace}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; gap: 8px">
+        <button onClick="{{newTrace}}" style="flex: 1; height: 34px; border-radius: 10px; background: #e9eef3; color: #0b0f14; font-size: 12.5px; font-weight: 600">{{newLabel}}</button>
+        <sc-if value="{{hasTrace}}" hint-placeholder-val="{{ true }}">
+          <button onClick="{{removeTrace}}" title="{{removeLabel}}" aria-label="{{removeLabel}}" style="width: 40px; height: 34px; border-radius: 10px; border: 1px solid rgba(216,138,111,.35); background: rgba(216,138,111,.10); color: #e7a58c; display: grid; place-items: center">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6"></path></svg>
+          </button>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isOther}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #a9b4bf">Cet outil garde les réglages de la refonte de l'interface. Les trois nouveaux outils sont Rivière, Lac et Chemin.</p>
+    </sc-if>
+  </section>
+
+  <section aria-label="Calques" style="position: absolute; right: 20px; top: 86px; width: 250px; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 6px; border-radius: 20px; background: rgba(16,21,28,.84); backdrop-filter: blur(18px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 18px 50px rgba(0,0,0,.45)">
+    <span style="font-size: 13px; font-weight: 650; padding: 0 4px 4px">Calques</span>
+    <sc-for list="{{layers}}" as="ly" hint-placeholder-count="4">
+      <div style="{{ly.style}}">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; opacity: .8"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10zM10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"></path></svg>
+        <span style="flex: 1; font-size: 13px">{{ly.n}}</span>
+        <span style="font-size: 11.5px; color: #8d98a3">{{ly.c}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="position: absolute; left: 50%; top: 24px; transform: translateX(-50%); height: 38px; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 13px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); font-size: 12px; color: #a9b4bf">
+    <sc-for list="{{keys}}" as="k" hint-placeholder-count="3">
+      <span style="display: flex; align-items: center; gap: 6px"><span style="padding: 2px 7px; border-radius: 6px; background: rgba(233,238,243,.10); color: #e9eef3; font-size: 11.5px; font-weight: 600">{{k.k}}</span>{{k.t}}</span>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 16px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 10px 30px rgba(0,0,0,.35)">
+    <button aria-pressed="true" style="height: 36px; padding: 0 16px; border-radius: 11px; background: #e9eef3; color: #0b0f14; font-size: 13px; font-weight: 600">Carte</button>
+    <button aria-pressed="false" style="height: 36px; padding: 0 16px; border-radius: 11px; color: #a9b4bf; font-size: 13px">Races</button>
+    <button aria-pressed="false" style="height: 36px; padding: 0 16px; border-radius: 11px; color: #a9b4bf; font-size: 13px">Joueurs</button>
+  </div>
+
+  <div style="position: absolute; right: 20px; bottom: 20px; height: 38px; display: flex; align-items: center; padding: 0 14px; border-radius: 13px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); font-size: 12px; color: #a9b4bf; font-variant-numeric: tabular-nums">{{status}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const P = (x, y, w, tx, ty) => ({ x, y, w, tx, ty });
+    const lake = [[1250, 700, 90], [1340, 740, 100], [1300, 820, 80], [1180, 780, 70], [1410, 820, 70], [1220, 640, 46]].map(([x, y, r]) => ({ x, y, r }));
+    this.m = {
+      rivers: [{ points: [P(1010, -30, 34, -30, 90), P(940, 230, 42, 10, 90), P(1060, 470, 52, 60, 80), P(1190, 650, 62, 50, 50)] }],
+      lakes: [lake],
+      roads: [
+        { kind: 'route', points: [P(360, 470, 28, 140, -10), P(820, 430, 28, 160, -10), P(1280, 380, 28, 150, -20), P(1640, 330, 28, 120, -10)] },
+        { kind: 'sentier', points: [P(700, 440, 11, 60, -80), P(900, 190, 11, 90, -40), P(1210, 120, 11, 120, 0), P(1650, 170, 11, 100, 20)] },
+        { kind: 'route', points: [P(1500, -30, 24, -20, 120), P(1470, 380, 24, 0, 110), P(1590, 930, 24, 40, 120)] }
+      ],
+      decor: []
+    };
+    this.state = { tool: 'river', sel: { kind: 'river', i: 0, pt: 2 }, clear: true, lakeMode: 'paint', lakeSize: 46, pathKind: 'route', mouse: null };
+    this.drag = null;
+    this.setRoot = el => { this.root = el; };
+    this.setCanvas = el => { this.cv = el; };
+  }
+  componentDidMount() { this.boot(); }
+  componentWillUnmount() { this.dead = true; }
+  boot() {
+    if (this.dead) return;
+    if (!window.Eau || !this.cv) { setTimeout(() => this.boot(), 60); return; }
+    this.ground = Eau.terrain(1600, 900, 21);
+    this.m.decor = Eau.forest(4, [420, 0, 1180, 900], 170, 34);
+    this.draw(false);
+  }
+  draw(fast) {
+    if (!this.ground || !this.cv) return;
+    Eau.scene(this.cv.getContext('2d'), this.ground, { rivers: this.m.rivers, roads: this.m.roads, lakes: this.m.lakes, decor: this.m.decor, clear: this.state.clear, fast });
+  }
+  queue(fast) {
+    this.fast = fast;
+    if (this.raf) return;
+    this.raf = requestAnimationFrame(() => { this.raf = null; this.draw(this.fast); });
+  }
+  world(e) {
+    const r = this.root.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * 1600 / r.width, y: (e.clientY - r.top) * 900 / r.height };
+  }
+  list(kind) { return kind === 'river' ? this.m.rivers : this.m.roads; }
+  trace() { const s = this.state.sel; return s ? this.list(s.kind)[s.i] : null; }
+  limits(t) { return !t || this.state.sel.kind === 'river' ? [14, 120] : t.kind === 'route' ? [16, 44] : [6, 18]; }
+  hit(kind, p) {
+    const L = this.list(kind);
+    for (let i = 0; i < L.length; i++) if (Eau.sample(L[i].points, 6).some(q => Math.hypot(q.x - p.x, q.y - p.y) < q.w / 2 + 8)) return i;
+    return -1;
+  }
+  paint(p) {
+    const lake = this.m.lakes[0], r = this.state.lakeSize;
+    if (this.state.lakeMode === 'paint') {
+      if (!lake.some(c => Math.hypot(c.x - p.x, c.y - p.y) < r * .35)) lake.push({ x: p.x, y: p.y, r });
+    } else {
+      this.m.lakes[0] = lake.filter(c => Math.hypot(c.x - p.x, c.y - p.y) > r);
+    }
+  }
+  renderVals() {
+    const { tool, sel, clear, lakeMode, lakeSize, pathKind, mouse } = this.state;
+    const ICON = {
+      nav: 'M10 2.5v15M2.5 10h15M7.5 5 10 2.5 12.5 5M7.5 15 10 17.5 12.5 15M5 7.5 2.5 10 5 12.5M15 7.5 17.5 10 15 12.5',
+      unlock: 'M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13M10 7v6M7 10h6',
+      gen: 'M10 3l1.4 4.1 4.1 1.4-4.1 1.4L10 14l-1.4-4.1-4.1-1.4 4.1-1.4zM15.5 13.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z',
+      paint: 'M16 3.5 9.5 10M9.5 10c-2.2-.6-4.4.6-4.8 3.2-.2 1.6-.9 2.6-2.2 3.3 3.2.6 6.4-.3 7.3-2.9.4-1.2.2-2.5-.3-3.6z',
+      erase: 'M8 16.5h8.5M4.2 12.3 11.5 5a1.6 1.6 0 0 1 2.3 0l2.2 2.2a1.6 1.6 0 0 1 0 2.3L9 16.5H6.6l-2.4-2.4a1.3 1.3 0 0 1 0-1.8zM8 8.5l4.5 4.5',
+      fill: 'M4 9.5 9.5 4l6 6-5.5 5.5a1.4 1.4 0 0 1-2 0L4 11.5a1.4 1.4 0 0 1 0-2zM4 10h11.5M17 13c.8 1.2 1.2 2 1.2 2.6a1.2 1.2 0 0 1-2.4 0c0-.6.4-1.4 1.2-2.6z',
+      smooth: 'M3 8c2-2 3.5-2 5 0s3 2 5 0 3-2 4 0M3 13c2-2 3.5-2 5 0s3 2 5 0 3-2 4 0',
+      river: 'M4.5 2.5c2.5 2.5 0 5 2 8s5.5 3 6 7M10.5 2.5c2.5 2.5 0 5 2 8s3 3.5 3.5 7',
+      lake: 'M4 10.5c-.3-3.6 2.6-6 6.3-5.6 3.5.3 6 2.6 5.7 5.7-.3 3.3-3 5-6.4 4.9C6.3 15.4 4.3 13.6 4 10.5zM7.5 10.8c1.3-.8 2.7-.8 4 0',
+      path: 'M3 17.5c1.5-4 5-4 5.5-7.5S11.5 4.5 13 2.5M8 17.5c1.5-4 5-4 5.5-7.5S16 5 17.5 3.5',
+      place: 'M10 17v-4M10 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM6.5 17h7',
+      dbrush: 'M6 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM14 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM10 16.5a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z',
+      select: 'M3.5 3.5h2M8 3.5h2M12.5 3.5H14V5M3.5 6v2M3.5 10.5v2h2M11 11l6 2.2-2.6 1.1L13.3 17z',
+      mann: 'M10 10.5a4 3.6 0 1 0 0-7.2 4 3.6 0 0 0 0 7.2zM6.5 17c.4-3 1.8-4.6 3.5-4.6s3.1 1.6 3.5 4.6z',
+      layers: 'M10 3l7 4-7 4-7-4zM3 10.5l7 4 7-4M3 14l7 4 7-4'
+    };
+    const T = [['nav', 'Navigation', 0], ['unlock', 'Débloquer un bloc', 1], ['gen', 'Générer un bloc', 0], ['paint', 'Pinceau', 1], ['erase', 'Gomme', 0], ['fill', 'Remplissage', 0], ['smooth', 'Adoucir', 0],
+      ['river', 'Rivière', 1], ['lake', 'Lac', 0], ['path', 'Chemin', 0], ['place', 'Poser un décor', 1], ['dbrush', 'Pinceau de décor', 0], ['select', 'Sélection', 0], ['mann', 'Mannequin', 1], ['layers', 'Calques', 1]];
+    const tools = T.map(([k, label, s]) => {
+      const on = k === 'layers' || k === tool;
+      return {
+        sep: !!s, label, d: ICON[k], pressed: on,
+        style: 'width: 44px; height: 40px; border-radius: 12px; display: grid; place-items: center; transition: background .2s, color .2s; ' + (on ? 'background: #e9eef3; color: #0b0f14' : 'color: #a9b4bf'),
+        pick: () => {
+          if (k === 'layers') return;
+          let s = null;
+          if (k === 'river' && this.m.rivers.length) s = { kind: 'river', i: 0, pt: null };
+          if (k === 'path' && this.m.roads.length) s = { kind: 'path', i: 0, pt: null };
+          this.setState({ tool: k, sel: s });
+        }
+      };
+    });
+    const seg = on => 'flex: 1; height: 30px; border-radius: 8px; font-size: 12.5px; transition: background .2s; ' + (on ? 'background: #e9eef3; color: #0b0f14; font-weight: 600' : 'color: #a9b4bf');
+    const slider = (v, lo, hi, unit, set) => {
+      const f = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+      return {
+        val: Math.round(v) + unit, fill: 'position: absolute; left: 0; top: 7px; height: 4px; border-radius: 2px; background: #e9eef3; width: ' + (f * 100) + '%',
+        knob: 'position: absolute; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); left: calc(' + (f * 100) + '% - 7px)',
+        set: e => { const r = e.currentTarget.getBoundingClientRect(); set(lo + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (hi - lo)); }
+      };
+    };
+    const isTrace = tool === 'river' || tool === 'path', isLake = tool === 'lake', isPath = tool === 'path';
+    const t = this.trace(), pt = t && sel.pt != null ? t.points[sel.pt] : null, lim = this.limits(t);
+
+    const handles = [], links = [];
+    let centre = '';
+    if (isTrace && t) {
+      centre = Eau.sample(t.points, 8).map(q => Math.round(q.x) + ',' + Math.round(q.y)).join(' ');
+      const kindName = sel.kind === 'river' ? 'de la rivière' : 'du chemin';
+      const disc = (x, y, size, css) => 'position: absolute; left: ' + (x - size / 2) + 'px; top: ' + (y - size / 2) + 'px; width: ' + size + 'px; height: ' + size + 'px; border-radius: 50%; cursor: grab; box-shadow: 0 2px 7px rgba(0,0,0,.5); ' + css;
+      const grab = (type, i) => e => { e.stopPropagation(); this.drag = { type, i }; this.setState({ sel: { ...sel, pt: i } }); };
+      if (pt) {
+        const l = Math.hypot(pt.tx, pt.ty) || 1, nx = -pt.ty / l, ny = pt.tx / l, a = Math.atan2(ny, nx) * 180 / Math.PI;
+        [[pt.x + pt.tx, pt.y + pt.ty, 'tout'], [pt.x - pt.tx, pt.y - pt.ty, 'tin']].forEach(([x, y, k]) => {
+          links.push({ x1: pt.x, y1: pt.y, x2: x, y2: y });
+          handles.push({ label: 'Poignée de courbure', grab: grab(k, sel.pt), style: disc(x, y, 12, 'background: rgba(244,241,234,.92); border: 2px solid rgba(11,15,20,.6)') });
+        });
+        [1, -1].forEach(sd => {
+          const d = pt.w / 2 + 9, x = pt.x + nx * d * sd, y = pt.y + ny * d * sd;
+          handles.push({ label: 'Largeur ' + kindName, grab: grab('w', sel.pt), style: 'position: absolute; left: ' + (x - 9) + 'px; top: ' + (y - 4) + 'px; width: 18px; height: 8px; border-radius: 4px; cursor: ew-resize; transform: rotate(' + a + 'deg); background: #f4f1ea; border: 2px solid rgba(11,15,20,.6); box-shadow: 0 2px 6px rgba(0,0,0,.5)' });
+        });
+      }
+      t.points.forEach((p, i) => {
+        const on = i === sel.pt;
+        handles.push({ label: 'Point ' + (i + 1) + ' ' + kindName, grab: grab('pt', i), style: disc(p.x, p.y, on ? 22 : 16, on ? 'background: #0b0f14; border: 4px solid #f4f1ea' : 'background: #f4f1ea; border: 2px solid rgba(11,15,20,.55)') });
+      });
+    }
+
+    const lakeCount = this.m.lakes[0].length ? 1 : 0;
+    return {
+      setRoot: this.setRoot, setCanvas: this.setCanvas,
+      mapStyle: 'position: absolute; inset: 0; width: 1600px; height: 900px; cursor: ' + (isTrace || isLake ? 'crosshair' : 'default'),
+      tools, handles, links, centre,
+      brush: { show: isLake && !!mouse, x: mouse ? mouse.x : 0, y: mouse ? mouse.y : 0, r: lakeSize },
+      title: { river: 'Rivière', lake: 'Lac', path: 'Chemin' }[tool] || T.find(x => x[0] === tool)[1],
+      hint: { river: 'Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours.', lake: "Peignez l'eau au pinceau. Le lac se creuse loin de ses rives et se raccorde aux rivières.", path: 'Cliquez pour poser des points, comme pour une rivière. Un pont apparaît là où le chemin croise une rivière.' }[tool] || 'Outil existant.',
+      isTrace, isLake, isPath, isWaterTool: isTrace || isLake, isOther: !isTrace && !isLake,
+      kinds: [['route', 'Route'], ['sentier', 'Sentier']].map(([k, label]) => ({ label, on: (t ? t.kind : pathKind) === k, style: seg((t ? t.kind : pathKind) === k), pick: () => {
+        if (t) { t.kind = k; const [lo, hi] = this.limits(t); t.points.forEach(p => { p.w = Math.max(lo, Math.min(hi, k === 'route' ? Math.max(p.w, 26) : Math.min(p.w, 11))); }); this.queue(false); }
+        this.setState({ pathKind: k });
+      } })),
+      kindHint: (t ? t.kind : pathKind) === 'route' ? 'Large, en terre, avec deux ornières. Pont de pierre sur les rivières.' : 'Étroit et tassé, sans ornières. Passerelle de bois sur les rivières.',
+      lakeModes: [['paint', 'Peindre'], ['erase', 'Retirer']].map(([k, label]) => ({ label, on: lakeMode === k, style: seg(lakeMode === k), pick: () => this.setState({ lakeMode: k }) })),
+      size: slider(lakeSize, 20, 120, ' px', v => this.setState({ lakeSize: v })),
+      pointTitle: pt ? 'Point ' + (sel.pt + 1) + ' sur ' + t.points.length : 'Aucun point choisi',
+      traceName: t ? (sel.kind === 'river' ? 'Rivière' : t.kind === 'route' ? 'Route' : 'Sentier') : 'Nouveau tracé',
+      hasPoint: !!pt, noPoint: !pt,
+      noPointHint: t ? 'Cliquez sur un point du tracé pour régler sa largeur, ou sur la carte pour en ajouter un au bout.' : 'Le prochain clic sur la carte commence un nouveau tracé.',
+      width: slider(pt ? pt.w : 20, lim[0], lim[1], ' px', v => { if (pt) { pt.w = v; this.queue(false); this.forceUpdate(); } }),
+      removePoint: () => { if (!t || t.points.length < 3) return; t.points.splice(sel.pt, 1); this.setState({ sel: { ...sel, pt: null } }); this.queue(false); },
+      clear: { on: clear, flip: () => { this.setState({ clear: !clear }, () => this.draw(false)); },
+        track: 'flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px; transition: background .2s; ' + (clear ? 'background: #e9eef3' : 'background: rgba(233,238,243,.16)'),
+        knob: 'position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; transition: left .2s; ' + (clear ? 'left: 19px; background: #0b0f14' : 'left: 3px; background: #e9eef3') },
+      newLabel: tool === 'river' ? 'Nouvelle rivière' : 'Nouveau chemin',
+      newTrace: () => this.setState({ sel: null }),
+      hasTrace: !!t, removeLabel: tool === 'river' ? 'Supprimer la rivière' : 'Supprimer le chemin',
+      removeTrace: () => { if (!t) return; this.list(sel.kind).splice(sel.i, 1); this.setState({ sel: null }); this.queue(false); },
+      layers: [['Eau et chemins', this.m.rivers.length + this.m.roads.length + lakeCount + ' tracés', 1], ['Décor', '170 éléments', 0], ['Fleurs', 'détails', 0], ['Terrain', 'sols', 0]].map(([n, c, on]) => ({ n, c,
+        style: 'display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 11px; ' + (on ? 'background: rgba(233,238,243,.12); border: 1px solid rgba(226,234,242,.22)' : 'border: 1px solid transparent; color: #c4ccd4') })),
+      keys: isTrace ? [{ k: 'Clic', t: 'ajouter un point' }, { k: 'Glisser', t: 'déplacer' }, { k: 'Suppr', t: 'retirer le point' }, { k: 'Ctrl+Z', t: 'annuler, décor compris' }]
+        : isLake ? [{ k: 'Glisser', t: 'peindre' }, { k: 'Alt', t: 'retirer' }, { k: 'Ctrl+Z', t: 'annuler, décor compris' }] : [{ k: 'Molette', t: 'zoomer' }],
+      status: mouse ? 'x ' + Math.round(mouse.x) + ' · y ' + Math.round(mouse.y) + ' · zoom 100 %' : 'zoom 100 %',
+      down: e => {
+        const p = this.world(e);
+        if (isLake) { this.painting = true; this.paint(p); this.queue(true); this.forceUpdate(); return; }
+        if (!isTrace) return;
+        const kind = tool === 'river' ? 'river' : 'path', h = this.hit(kind, p);
+        if (h >= 0 && !(sel && sel.kind === kind && sel.i === h)) { this.setState({ sel: { kind, i: h, pt: null } }); return; }
+        const L = this.list(kind);
+        let cur = sel && sel.kind === kind ? L[sel.i] : null;
+        if (!cur) {
+          cur = kind === 'river' ? { points: [] } : { kind: pathKind, points: [] };
+          L.push(cur);
+        }
+        const last = cur.points[cur.points.length - 1];
+        const w = last ? last.w : kind === 'river' ? 36 : pathKind === 'route' ? 28 : 11;
+        const np = { x: p.x, y: p.y, w, tx: 0, ty: 0 };
+        if (last) {
+          const dx = p.x - last.x, dy = p.y - last.y;
+          np.tx = dx * .3; np.ty = dy * .3;
+          if (!last.tx && !last.ty) { last.tx = dx * .3; last.ty = dy * .3; }
+        }
+        cur.points.push(np);
+        this.setState({ sel: { kind, i: L.indexOf(cur), pt: cur.points.length - 1 } });
+        this.queue(false);
+      },
+      move: e => {
+        const p = this.world(e);
+        if (this.painting) { this.paint(p); this.queue(true); }
+        const d = this.drag, tr = this.trace();
+        if (d && tr) {
+          const q = tr.points[d.i];
+          if (d.type === 'pt') { q.x = p.x; q.y = p.y; }
+          if (d.type === 'tout') { q.tx = p.x - q.x; q.ty = p.y - q.y; }
+          if (d.type === 'tin') { q.tx = q.x - p.x; q.ty = q.y - p.y; }
+          if (d.type === 'w') { const [lo, hi] = this.limits(tr); q.w = Math.max(lo, Math.min(hi, 2 * (Math.hypot(p.x - q.x, p.y - q.y) - 9))); }
+          this.queue(true);
+        }
+        this.setState({ mouse: p });
+      },
+      up: () => {
+        if (this.drag || this.painting) { this.drag = null; this.painting = false; this.queue(false); }
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

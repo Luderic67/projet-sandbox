@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Les raccords</title>
+<script src="./support.js"></script>
+<script src="/_blob/061fe95f415a2853b66ea6a11f03539e"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1600px; height: 500px; box-sizing: border-box; padding: 44px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; background: #0b0f14; color: #e9eef3; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif">
+  <sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+    <figure style="margin: 0; display: flex; flex-direction: column; gap: 12px">
+      <canvas ref="{{t.ref}}" width="360" height="300" role="img" aria-label="{{t.title}}" style="width: 360px; height: 300px; border-radius: 16px; box-shadow: 0 14px 36px rgba(0,0,0,.45); background: #4f5b35"></canvas>
+      <figcaption style="display: flex; flex-direction: column; gap: 3px">
+        <span style="font-size: 14px; font-weight: 650">{{t.title}}</span>
+        <span style="font-size: 12.5px; line-height: 1.45; color: #a9b4bf">{{t.text}}</span>
+      </figcaption>
+    </figure>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":500}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.cvs = [];
+    this.refs4 = [0, 1, 2, 3].map(i => el => { this.cvs[i] = el; });
+  }
+  componentDidMount() { this.boot(); }
+  componentWillUnmount() { this.dead = true; }
+  boot() {
+    if (this.dead) return;
+    if (!window.Eau || this.cvs.filter(Boolean).length < 4) { setTimeout(() => this.boot(), 60); return; }
+    const P = (x, y, w, tx, ty) => ({ x, y, w, tx, ty });
+    const C = (x, y, r) => ({ x, y, r });
+    const scenes = [
+      { rivers: [{ points: [P(170, -20, 44, 10, 90), P(195, 320, 48, 10, 90)] }], lakes: [], roads: [{ kind: 'route', points: [P(-20, 156, 28, 130, 0), P(380, 140, 28, 130, 0)] }] },
+      { rivers: [{ points: [P(205, -20, 38, -15, 100), P(150, 320, 42, -15, 100)] }], lakes: [], roads: [{ kind: 'sentier', points: [P(-20, 200, 11, 110, -30), P(380, 110, 11, 110, -20)] }] },
+      { rivers: [], lakes: [], roads: [
+        { kind: 'route', points: [P(-20, 120, 28, 130, 10), P(380, 180, 28, 130, 10)] },
+        { kind: 'route', points: [P(140, -20, 24, 10, 110), P(215, 320, 24, 10, 110)] },
+        { kind: 'sentier', points: [P(390, 300, 11, -80, -40), P(250, 168, 11, -50, -40)] }] },
+      { rivers: [{ points: [P(40, -20, 30, 30, 80), P(150, 165, 40, 40, 45)] }], lakes: [[C(240, 230, 78), C(305, 255, 70), C(195, 290, 60), C(330, 190, 40)]], roads: [] }
+    ];
+    scenes.forEach((s, i) => {
+      const ground = Eau.terrain(360, 300, 30 + i);
+      s.decor = Eau.forest(40 + i, [0, 0, 360, 300], 34, 34);
+      s.clear = true;
+      Eau.scene(this.cvs[i].getContext('2d'), ground, s);
+    });
+  }
+  renderVals() {
+    const T = [
+      ['Route sur une rivière', 'Un pont de pierre, à la largeur de la route, posé dans le sens de la route. Il s’allonge si la rivière est plus large.'],
+      ['Sentier sur une rivière', 'Une passerelle de planches, étroite, avec ses garde-corps. Les aventuriers y passent comme sur un pont.'],
+      ['Deux chemins qui se croisent', 'Les bords et les ornières se fondent en un seul carrefour, sans couture. Un sentier rejoint la route de la même façon.'],
+      ['Une rivière se jette dans un lac', 'Le cours s’élargit et rejoint la rive : même berge boueuse, l’eau se creuse loin des bords.']
+    ];
+    return { tiles: T.map(([title, text], i) => ({ title, text, ref: this.refs4[i] })) };
+  }
+}
+</script>
+</body>
+</html>

@@ -115,9 +115,12 @@ Un rail vertical sur le bord gauche, sous la barre des chiffres. Les outils sont
 | Débloquer un bloc | Cliquez un bloc verrouillé au bord du monde pour l'ouvrir. | segments « Un bloc débloqué s'ouvre » : **Vierge** / **Généré** |
 | Générer un bloc | Cliquez un bloc débloqué pour y générer un terrain. Cet outil n'a pas de réglage. | aucun |
 | Pinceau | Peint le sol et ses détails. | **Sol** : tuiles de couleur des sols, « Aucun sol » compris, avec le nom du sol choisi ; **Détails** : puces, avec le nombre de détails choisis ; **Répartition** : Naturelle / Uniforme ; curseurs **Taille**, **Dureté**, **Force** |
-| Gomme | Retire ce qui est choisi sous le pinceau. | puces **Sol**, **Détails**, **Décors** ; curseurs **Taille**, **Dureté**, **Force** |
+| Gomme | Retire ce qui est choisi sous le pinceau. | puces **Sol**, **Détails**, **Décors**, **Sentiers naturels** (palier 2) ; curseurs **Taille**, **Dureté**, **Force** |
 | Remplissage | Remplit une étendue de même sol. | **Sol** (sans « Aucun sol »), **Détails**, **Répartition** ; curseurs **Force**, **Seuil** |
 | Adoucir | Fond les bords entre deux sols. | curseurs **Taille**, **Dureté**, **Force** |
+| Rivière | Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours. | carte du **point choisi** (« Point 2 sur 4 ») : curseur **Largeur ici**, **Retirer ce point** ; interrupteur **Dégager le décor** ; **Nouvelle rivière**, **Supprimer la rivière** (rouge brique) |
+| Lac | Peignez l'eau au pinceau. Le lac se creuse loin de ses rives et se raccorde aux rivières. | segments **Peindre** / **Retirer** ; curseur **Taille** ; interrupteur **Dégager le décor** |
+| Chemin | Cliquez pour poser des points, comme pour une rivière. Un pont apparaît là où le chemin croise une rivière. | segments **Sorte de chemin** : **Route** / **Sentier**, avec une phrase sur la sorte ; puis comme Rivière (**Nouveau chemin**, **Supprimer le chemin**) |
 | Poser un décor | Cliquez pour poser un décor. | **Décors** : une tuile par type, avec le nom du type choisi ; **Couleur** : pastille de couleur et **Couleur naturelle** ; curseurs **Taille**, **Variation** |
 | Pinceau de décor | Peint une étendue de décors. | comme Poser un décor, plus les curseurs **Taille du pinceau**, **Densité**, **Espacement** |
 | Sélection | Glissez pour choisir des décors, Maj pour en ajouter. | le nombre de décors sélectionnés ; **Tourner** (−15°, +15°), **Réduire**, **Agrandir** ; **Recolorer**, **Couleur naturelle** ; **Supprimer la sélection** (rouge brique) |

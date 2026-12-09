@@ -158,6 +158,9 @@ Ainsi, la plainte « rien à récolter » devient **le signal** que le joueur do
 - **Ils restent sur les blocs débloqués.** Ils peuvent longer la bordure, jamais y entrer.
 - **Ils passent derrière le décor** : un aventurier derrière un arbre est caché par lui, comme un arbre derrière un autre.
 - **Le monde peut changer sous leurs pieds** : si le joueur pose un arbre sur leur chemin, ils le contournent ; s'il en pose un sur un aventurier, celui-ci est **poussé juste à côté**. Les chemins s'adaptent sans qu'on attende.
+- **L'eau les arrête** (palier 2) : ils ne traversent ni rivière ni lac. Ils passent par les **ponts** et font le tour des lacs.
+- **Ils préfèrent les chemins** (palier 2) : une route, un sentier tracé ou un sentier naturel bien marqué les attire, s'il ne les détourne pas trop. Plus un sentier naturel est marqué, plus il attire. En marchant, ils **usent le sol** et creusent eux-mêmes ces sentiers (voir [Les sentiers naturels](../world/README.md#les-sentiers-naturels)).
+- **Jamais en file indienne** (palier 2) : sur un chemin comme dans l'herbe, chacun garde **son propre écart** au milieu, qui varie doucement en marchant ; deux aventuriers qui se croisent ou se suivent **s'écartent** l'un de l'autre. Personne ne marche pile au milieu, personne ne marche dans les pas d'un autre.
 - **Chacun seul** : les aventuriers ne forment pas de groupes à ce palier. Deux amis peuvent marcher l'un vers l'autre et discuter, puis chacun repart.
 
 ## Parler, penser, réagir

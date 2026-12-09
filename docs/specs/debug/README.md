@@ -30,6 +30,10 @@ Résultats affichés :
 
 Ces actions ne font **pas venir de nouveaux joueurs** : elles connectent ceux qui sont déjà inscrits.
 
+### Montrer l'usure (palier 2)
+
+Un interrupteur du panneau de debug colore la carte selon l'**usure du sol** (la mémoire des pas qui fait naître les sentiers naturels), comme sur la planche des sentiers naturels. Il sert à régler la vitesse à laquelle les sentiers se forment et repoussent.
+
 ## Ajouter une action plus tard
 
 Le panneau est fait pour grandir : chaque nouvelle action de debug y prend une ligne, avec son nom, sa phrase d'aide et son bouton (et un nombre à choisir si elle en a besoin).

@@ -255,27 +255,88 @@ Le comportement des autres sols se règle de la même façon. Un sol ajouté plu
 
 ## Eau et chemins (palier 2)
 
-- **Rivières** :
-  - on les trace en posant des points, puis on les ajuste en déplaçant ces points et leurs poignées de courbure ;
-  - leur **largeur varie** le long du cours ;
-  - leur aspect : eau sombre au centre, plus claire vers les rives, une **berge boueuse** et de légers reflets.
-- **Lacs** : ils se peignent au pinceau, avec le même aspect que les rivières (eau plus profonde loin des rives, berge).
-- **Routes et chemins** :
-  - ils se tracent comme les rivières, avec une largeur variable ;
-  - deux variantes au minimum : la **route**, large et en terre avec des **ornières**, et le **sentier**, étroit ;
-  - leurs bords se fondent dans le sol autour.
-- **Raccords** :
-  - une route qui croise une rivière affiche un **pont** ;
-  - deux routes qui se croisent se fondent l'une dans l'autre ;
-  - une rivière qui se jette dans un lac se raccorde à sa rive.
-- **Dégager le décor** : tracer une rivière ou une route, ou peindre un lac, sur du décor existant **supprime le décor en dessous**. Cette option est activée par défaut et se désactive. Un seul « annuler » restaure à la fois le tracé et le décor.
-- Toute modification d'un tracé se voit **en direct**. Les rivières et les routes traversent les blocs sans couture.
+*Maquettes validées le 2026-12-09 : [toile « Palier 2 · eau et chemins »](https://claude.ai/artifact/DZrvwmPgPpuqA7hsScSH2P), sources dans `docs/maquettes/eau-chemins/`. Elles font référence pour l'aspect de l'eau, des chemins, des ponts, des poignées et des sentiers naturels.*
 
-**Le palier est atteint quand :** on peut reproduire la rivière, le pont et la route de la maquette v2.
+Le joueur trace des **rivières** et des **chemins**, et peint des **lacs**. Les aventuriers ne traversent pas l'eau : ils passent par les ponts. En marchant, ils usent le sol, et des **sentiers naturels** naissent là où ils passent souvent.
+
+### Ce qui ferait échouer le palier
+
+- **Des aventuriers qui marchent en file indienne**, l'un derrière l'autre, ou tous pile au milieu du chemin.
+- **Un tracé qui se voit comme une suite de segments** ou de carreaux, ou qui se coupe à la frontière d'un bloc.
+- **Une eau de dessin animé** : bleu vif, vagues dessinées, contour noir épais.
+- **Des sentiers naturels qui couvrent toute la carte**, ou qui apparaissent dès les premières minutes.
+
+### Les trois outils
+
+Ils se rangent dans le rail entre les outils des sols et ceux du décor : **Rivière**, **Lac**, **Chemin**. Comme les autres outils, ils travaillent sur le **calque actif** ; un calque caché ou verrouillé refuse avec le même message qu'ailleurs. Comme le décor, l'eau et les chemins d'un calque caché **comptent toujours** pour les aventuriers : cacher un calque est un confort d'édition, pas un changement du monde.
+
+### Tracer une rivière ou un chemin
+
+- **Poser des points :** un clic sur la carte ajoute un point au bout du tracé choisi. Sans tracé choisi, le clic en commence un nouveau. Le tracé suit une courbe douce d'un point à l'autre.
+- **Choisir :** un clic sur une rivière (avec l'outil Rivière) ou sur un chemin (avec l'outil Chemin) le choisit et montre ses points. **Échap** ne choisit plus rien : le prochain clic commence un nouveau tracé. Les boutons **« Nouvelle rivière »** et **« Nouveau chemin »** font de même.
+- **Les poignées**, au style de la maquette :
+  - les **points**, ronds et blancs. Le point choisi est plus gros, cerclé de blanc ;
+  - au point choisi, deux **poignées de courbure** (petits ronds reliés au point par un trait) règlent la courbe ;
+  - au point choisi, deux **poignées de largeur** (petites barres de part et d'autre du tracé) règlent la largeur à cet endroit. La largeur varie en douceur d'un point à l'autre.
+  - On les fait glisser ; le tracé, ses ponts et le décor dégagé suivent **en direct**.
+- **Insérer un point :** un clic sur le tracé choisi, entre deux points, y ajoute un point.
+- **Retirer :** **Suppr** (ou « Retirer ce point ») retire le point choisi. Un tracé garde au moins deux points ; pour l'enlever en entier, on utilise « Supprimer la rivière » ou « Supprimer le chemin ».
+- **Réglages de l'outil :** le point choisi et sa **largeur**, l'interrupteur **Dégager le décor**, les boutons Nouveau et Supprimer. L'outil Chemin a en plus la **sorte** du chemin : **Route** ou **Sentier**. Changer la sorte change le tracé choisi, ou le prochain tracé quand rien n'est choisi.
+- Les tracés **traversent les blocs** sans couture. La partie d'un tracé qui passe sur un bloc verrouillé ne se dessine pas et n'existe pas pour les aventuriers ; elle apparaît quand le bloc est débloqué.
+- Une barre en haut de l'écran rappelle les gestes de l'outil (clic, glisser, Suppr, Ctrl+Z).
+
+### Peindre un lac
+
+- Le **pinceau du lac** peint l'eau ; **« Retirer »** la retire. Un seul réglage : la **taille** du pinceau.
+- L'eau d'un lac est plus **profonde loin de ses rives**. Deux coups de pinceau qui se touchent forment un seul lac.
+
+### L'aspect
+
+- **L'eau** (rivières et lacs, comme sur la maquette) : sombre au centre, plus claire vers les bords, une **berge boueuse** en fondu, de légers reflets du ciel. Couleurs sourdes, bleu-vert grisé.
+- **La route** : large, en terre battue, avec **deux ornières** et du gravier ; ses bords se fondent dans l'herbe.
+- **Le sentier** : étroit, terre tassée plus claire, sans ornières, aux bords très fondus.
+- **L'ordre :** l'eau et les chemins se dessinent **par-dessus tous les sols**, sous le décor et les aventuriers. Les chemins passent sous l'eau ; les ponts passent sur l'eau.
+
+### Les raccords
+
+- **Un chemin qui croise une rivière** reçoit un **pont**, tout seul, posé dans le sens du chemin et assez long pour enjamber la rivière à cet endroit :
+  - sur une **route**, un **pont de pierre** à parapets ;
+  - sur un **sentier**, une **passerelle de planches** étroite.
+- **Pas de pont sur un lac** : un chemin qui entre dans un lac s'interrompt sous l'eau, et on fait le tour.
+- **Deux chemins qui se croisent** se fondent en un seul carrefour (bords, terre et ornières mêlés), qu'ils soient routes ou sentiers.
+- **Une rivière qui se jette dans un lac** rejoint sa rive : même eau, même berge, sans joint.
+
+### Le décor
+
+- **Pas de décor sur l'eau, sur un chemin ou sur un pont.** Le pinceau de décor saute ces endroits ; la pose au clic y est refusée : « Pas de décor sur l'eau ni sur un chemin. »
+- **Dégager le décor :** tracer ou modifier une rivière ou un chemin, ou peindre un lac, **retire le décor** qui se trouve dessous, sur tous les calques. L'interrupteur est activé par défaut. Désactivé, le décor reste en place (le joueur l'assume). Un seul **Ctrl+Z** remet à la fois le tracé et le décor.
+- Pendant qu'on fait glisser une poignée, le décor dégagé suit le tracé ; il ne disparaît pour de bon qu'au lâcher.
+
+### Les sentiers naturels
+
+- **Chaque pas use le sol.** Là où les aventuriers passent souvent, l'herbe s'efface peu à peu et laisse une terre tassée : un **sentier naturel** se dessine. Le sentier s'élargit un peu là où le passage est fort.
+- **Il faut du temps :** un sentier net demande **plusieurs jours de jeu** de passages réguliers. Quelques allers et retours ne laissent presque rien.
+- **Il repousse :** un sentier qu'on n'emprunte plus pâlit, puis disparaît en **une à deux semaines de jeu**.
+- **L'aspect** est celui de la planche des sentiers naturels : bords irréguliers, terre plus ou moins marquée selon l'usure, aucun contour.
+- Le sol des **routes et sentiers tracés** et de l'eau ne s'use pas.
+- **La gomme** a une puce de plus, **« Sentiers naturels »**, qui efface l'usure sous le pinceau. C'est la seule façon pour le joueur d'y toucher : il ne les dessine pas.
+- Les sentiers naturels apparaissent aussi sur les blocs générés, dès que des aventuriers y passent.
+
+### Sauvegarde
+
+Un monde rechargé garde ses rivières, ses lacs, ses chemins, leurs ponts et l'usure du sol, à l'identique. Un monde des paliers précédents s'ouvre sans eau ni chemin tracé, et sans usure.
+
+**Le palier est atteint quand :**
+
+- on peut reproduire la rivière, le pont et la route de la maquette v2 ;
+- tracer, courber, élargir, insérer et retirer des points se fait au geste, en direct, et s'annule d'un seul Ctrl+Z ;
+- les aventuriers ne traversent jamais l'eau, passent par les ponts, préfèrent les chemins sans y marcher en file ;
+- après quelques jours de jeu accéléré, des sentiers naturels relient les lieux fréquentés, et ils repoussent quand plus personne n'y passe ;
+- l'affichage reste aussi fluide qu'avant, avec des dizaines de tracés et des aventuriers en marche.
 
 ## Décor (palier 3)
 
-*Le décor passe avant l'eau et les chemins (palier 2). Les règles qui en dépendent (pas de décor sur l'eau ni sur les routes, décor dégagé par un tracé) arriveront avec le palier 2 ; d'ici là, les chemins peints au pinceau sont un sol comme un autre et reçoivent du décor.*
+*Le décor passe avant l'eau et les chemins (palier 2). Les règles qui en dépendent (pas de décor sur l'eau ni sur les chemins tracés, décor dégagé par un tracé) sont décrites au [palier 2](#le-décor). Les chemins peints au pinceau restent un sol comme un autre et reçoivent du décor.*
 
 Le décor, ce sont les éléments posés **un par un** sur le terrain : arbres, buissons, rochers, souches. Contrairement aux détails, chacun existe à part : on le pose, on le sélectionne, on le déplace, on change sa couleur.
 
