@@ -114,7 +114,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	_session = session
 	_world_view = world_view
 	_camera = camera
-	theme = EditorTheme.build()
+	theme = SimTheme.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubbles = BubbleLayer.new() # first child: under every panel
@@ -201,7 +201,7 @@ func _build_top_bar() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	_title = Label.new()
-	_title.add_theme_color_override("font_color", EditorTheme.TITLE)
+	_title.add_theme_color_override("font_color", SimTheme.FROST)
 	row.add_child(_title)
 
 
@@ -225,7 +225,7 @@ func _build_tool_panel() -> void:
 		get_viewport().size_changed.connect(_fit_tool_panel)
 	var title := Label.new()
 	title.text = "Outils"
-	title.add_theme_color_override("font_color", EditorTheme.TITLE)
+	title.add_theme_color_override("font_color", SimTheme.FROST)
 	col.add_child(title)
 	var group := ButtonGroup.new()
 	for entry in TOOL_LABELS:
@@ -380,7 +380,7 @@ func _slider_row(parent: Control, text: String, min_v: float, max_v: float, valu
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_label)
 	var value_label := _label("")
-	value_label.add_theme_color_override("font_color", EditorTheme.MUTED)
+	value_label.add_theme_color_override("font_color", SimTheme.FROST_3)
 	head.add_child(value_label)
 	parent.add_child(head)
 	var slider := HSlider.new()
@@ -1128,7 +1128,7 @@ func _detail_list(checks: Array[CheckBox], pressed: bool) -> ScrollContainer:
 		if defs.is_empty():
 			continue
 		var title := _label(DetailTypeDef.FAMILY_TITLES[f])
-		title.add_theme_color_override("font_color", EditorTheme.TITLE)
+		title.add_theme_color_override("font_color", SimTheme.FROST)
 		list.add_child(title)
 		for d in defs:
 			var cb := CheckBox.new()
@@ -1155,7 +1155,7 @@ func _decor_type_list() -> ScrollContainer:
 		if defs.is_empty():
 			continue
 		var title := _label(DecorTypeDef.FAMILY_TITLES[f])
-		title.add_theme_color_override("font_color", EditorTheme.TITLE)
+		title.add_theme_color_override("font_color", SimTheme.FROST)
 		list.add_child(title)
 		for d in defs:
 			var cb := CheckBox.new()

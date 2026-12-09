@@ -94,7 +94,7 @@ func setup(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 	bottom.add_child(anchor)
 	_anchor_box = anchor
 	_legend = Label.new()
-	_legend.add_theme_color_override("font_color", EditorTheme.MUTED)
+	_legend.add_theme_color_override("font_color", SimTheme.FROST_3)
 	_legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_legend.clip_text = true
 	bottom.add_child(_legend)
@@ -301,7 +301,7 @@ func _bar() -> HBoxContainer:
 func _title(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", EditorTheme.TITLE)
+	l.add_theme_color_override("font_color", SimTheme.FROST)
 	return l
 
 

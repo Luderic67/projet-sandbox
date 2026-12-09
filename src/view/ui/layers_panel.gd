@@ -29,7 +29,7 @@ var _pending_clicks: Array = [] # [row metadata, column]: clicks handled after t
 func setup(session: WorldSession) -> void:
 	_session = session
 	if theme == null:
-		theme = EditorTheme.build()
+		theme = SimTheme.build()
 	custom_minimum_size = Vector2(260, 0)
 	_build()
 	_session.world_replaced.connect(func(_w): _bind_world())
@@ -171,7 +171,7 @@ func _build() -> void:
 	add_child(col)
 	var title := Label.new()
 	title.text = "Calques"
-	title.add_theme_color_override("font_color", EditorTheme.TITLE)
+	title.add_theme_color_override("font_color", SimTheme.FROST)
 	col.add_child(title)
 	_tree = Tree.new()
 	_tree.columns = 3
@@ -197,7 +197,7 @@ func _build() -> void:
 	ol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(ol)
 	_opacity_label = Label.new()
-	_opacity_label.add_theme_color_override("font_color", EditorTheme.MUTED)
+	_opacity_label.add_theme_color_override("font_color", SimTheme.FROST_3)
 	head.add_child(_opacity_label)
 	col.add_child(head)
 	_opacity = HSlider.new()
@@ -246,7 +246,7 @@ func _folder_row(parent: TreeItem, f: LayerFolder) -> TreeItem:
 	it.set_metadata(COL_NAME, {"folder": f.id})
 	_set_icons(it, f.visible, f.locked, "le dossier")
 	it.set_text(COL_NAME, "▸ " + f.name if f.collapsed else f.name)
-	it.set_custom_color(COL_NAME, EditorTheme.TITLE)
+	it.set_custom_color(COL_NAME, SimTheme.FROST)
 	it.collapsed = f.collapsed
 	return it
 
@@ -256,10 +256,10 @@ func _folder_row(parent: TreeItem, f: LayerFolder) -> TreeItem:
 func _set_icons(it: TreeItem, is_visible: bool, is_locked: bool, what: String) -> void:
 	it.add_button(COL_EYE, Icons.texture("eye" if is_visible else "eye-off", ICON_SIDE), 0, false,
 			("Cacher " if is_visible else "Afficher ") + what)
-	it.set_button_color(COL_EYE, 0, EditorTheme.TEXT if is_visible else EditorTheme.MUTED)
+	it.set_button_color(COL_EYE, 0, SimTheme.FROST_2 if is_visible else SimTheme.FROST_3)
 	it.add_button(COL_LOCK, Icons.texture("lock" if is_locked else "unlock", ICON_SIDE), 0, false,
 			("Déverrouiller " if is_locked else "Verrouiller ") + what)
-	it.set_button_color(COL_LOCK, 0, EditorTheme.ACCENT if is_locked else EditorTheme.MUTED.darkened(0.25))
+	it.set_button_color(COL_LOCK, 0, SimTheme.FROST if is_locked else SimTheme.FROST_3)
 
 
 # --- Events -------------------------------------------------------------------

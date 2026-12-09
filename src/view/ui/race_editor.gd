@@ -167,7 +167,7 @@ func _build_left() -> Control:
 	var note := Label.new()
 	note.text = "Un nouveau monde part de quatre races d'exemple, qu'on garde, modifie ou supprime."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_color_override("font_color", EditorTheme.MUTED)
+	note.add_theme_color_override("font_color", SimTheme.FROST_3)
 	col.add_child(note)
 	_confirm = ConfirmationDialog.new()
 	_confirm.ok_button_text = "Supprimer"
@@ -243,7 +243,7 @@ func _build_right() -> Control:
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		head.add_child(title)
 		var count := Label.new()
-		count.add_theme_color_override("font_color", EditorTheme.MUTED)
+		count.add_theme_color_override("font_color", SimTheme.FROST_3)
 		head.add_child(count)
 		_counts[part] = count
 		var flow := HFlowContainer.new()
@@ -421,7 +421,7 @@ func _ask_delete() -> void:
 func _heading(text: String, accent := false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", EditorTheme.ACCENT if accent else EditorTheme.TITLE)
+	l.add_theme_color_override("font_color", SimTheme.FROST if accent else SimTheme.FROST)
 	return l
 
 

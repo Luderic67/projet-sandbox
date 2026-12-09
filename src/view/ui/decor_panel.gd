@@ -40,7 +40,7 @@ func setup(registry: DecorTypeRegistry, slider_row: Callable) -> void:
 			continue
 		var fam := Label.new()
 		fam.text = DecorTypeDef.FAMILY_TITLES[f]
-		fam.add_theme_color_override("font_color", EditorTheme.TITLE)
+		fam.add_theme_color_override("font_color", SimTheme.FROST)
 		list.add_child(fam)
 		for d in defs:
 			_add_row(list, d)
