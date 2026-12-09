@@ -10,6 +10,9 @@ const SIZE := N + 2 * BORDER
 
 
 ## World rectangle covered by the coverage image of chunk c.
+const RASTER_STRIDE := 4
+
+
 static func rect_of(c: Vector2i) -> Rect2:
 	var t := float(WorldData.TEXEL_SIZE)
 	return Rect2(Vector2(c) * WorldData.CHUNK_SIZE - Vector2.ONE * BORDER * t, Vector2.ONE * SIZE * t)
@@ -79,10 +82,19 @@ static func _lake_into(img: Image, src: Image, d: Vector2i, keep_max: bool) -> v
 ## Each texel near a segment of the river gets the coverage of the swept disc, with one texel of antialiasing.
 static func _river_into(data: PackedByteArray, origin: Vector2, s: TraceSamples) -> void:
 	var t := float(WorldData.TEXEL_SIZE)
-	for i in s.pos.size() - 1:
+	# Every RASTER_STRIDE-th sample: the chords stay within a fraction of a texel of the curve, and each texel is
+	# visited by far fewer overlapping segments (ADR-0020 §7).
+	var keep := PackedInt32Array()
+	for i in range(0, s.pos.size(), RASTER_STRIDE):
+		keep.append(i)
+	if keep[keep.size() - 1] != s.pos.size() - 1:
+		keep.append(s.pos.size() - 1)
+	for n in keep.size() - 1:
+		var i := keep[n]
+		var j := keep[n + 1]
 		var a := s.pos[i]
-		var b := s.pos[i + 1]
-		var hw := maxf(s.width[i], s.width[i + 1]) * 0.5
+		var b := s.pos[j]
+		var hw := maxf(s.width[i], s.width[j]) * 0.5
 		var lo := ((Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * (hw + t)) - origin) / t
 		var hi := ((Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * (hw + t)) - origin) / t
 		var x0 := maxi(0, floori(lo.x))
@@ -97,7 +109,7 @@ static func _river_into(data: PackedByteArray, origin: Vector2, s: TraceSamples)
 			for x in range(x0, x1 + 1):
 				var p := origin + (Vector2(x, y) + Vector2(0.5, 0.5)) * t
 				var u := 0.0 if len2 == 0.0 else clampf((p - a).dot(ab) / len2, 0.0, 1.0)
-				var w := lerpf(s.width[i], s.width[i + 1], u) * 0.5
+				var w := lerpf(s.width[i], s.width[j], u) * 0.5
 				var cov := clampf((w - p.distance_to(a + ab * u)) / t + 0.5, 0.0, 1.0)
 				if cov <= 0.0:
 					continue

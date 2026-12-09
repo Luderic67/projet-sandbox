@@ -161,3 +161,33 @@ func test_supprimer_le_calque_libere_l_eau():
 	assert_false(n.is_free(Vector2(7000, 7000)))
 	s.delete_layer(s.active_layer_id)
 	assert_true(n.is_free(Vector2(7000, 7000)))
+
+
+# Moving a long curvy river among 30 traces refreshes the grid fast enough to follow a drag (ADR-0020 §7).
+func test_glisser_une_riviere_parmi_30_traces_reste_rapide():
+	var s := _session() # its simulation keeps its own grid up to date: that is what is timed
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var ids: Array[int] = []
+	for i in 30:
+		var type := "riviere" if i % 2 == 0 else "route"
+		var p := Vector2(rng.randf_range(6300, 9900), rng.randf_range(6300, 9900))
+		var id := s.new_trace(type, p)
+		for k in 4:
+			p = (p + Vector2.from_angle(rng.randf() * TAU) * 400.0).clamp(Vector2(6200, 6200), Vector2(10000, 10000))
+			s.add_trace_point(id, p)
+		ids.append(id)
+	var start: Vector2 = s.active_layer().traces.get_trace(ids[0]).points[2].pos
+	s.begin_trace_drag(ids[0], 2, TraceDrag.POINT)
+	var t0 := Time.get_ticks_usec()
+	for i in 5:
+		s.trace_drag_to(start + Vector2(cos(i * 0.4), sin(i * 0.4)) * 160.0)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / 5.0
+	s.end_trace_drag()
+	assert_true(ms < 60.0, "un pas de glisser en %.0f ms" % ms)
+	# Still right: the river's water is solid where it now runs.
+	var n := _nav(s)
+	var t := s.active_layer().traces.get_trace(ids[0])
+	var mid := TraceGeometry.sample(t)
+	var p := mid.pos[mid.pos.size() / 2]
+	assert_false(n.is_free(p))

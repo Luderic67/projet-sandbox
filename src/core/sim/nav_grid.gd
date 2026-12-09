@@ -307,14 +307,76 @@ func _refresh_rect(r: Rect2) -> void:
 	var hi := cell_of(r.end + Vector2.ONE * AGENT_RADIUS)
 	lo = Vector2i(maxi(lo.x, _region.position.x), maxi(lo.y, _region.position.y))
 	hi = Vector2i(mini(hi.x, _region.end.x - 1), mini(hi.y, _region.end.y - 1))
+	if hi.x < lo.x or hi.y < lo.y:
+		return
 	var now := _world.sim.clock.minutes if _world.sim != null else 0.0
+	var marks := _stamp_traces(Rect2i(lo, hi - lo + Vector2i.ONE))
 	for cy in range(lo.y, hi.y + 1):
 		for cx in range(lo.x, hi.x + 1):
-			_refresh_cell(Vector2i(cx, cy), now)
+			_refresh_cell(Vector2i(cx, cy), now, marks)
 
 
-## Water and weight of one cell, from the traces, the lakes and the wear.
-func _refresh_cell(c: Vector2i, now := -1.0) -> void:
+## What the traces put on the cells of the box (ADR-0020 §5), stamped trace by trace rather than asked cell by cell:
+## {"wet": cell -> true (a river within AGENT_RADIUS), "path": cell -> cheapest path cost (within half a cell),
+## "bridge": cell -> bridge cost}. A cell's centre counts, as in water_at() and path_at().
+func _stamp_traces(box: Rect2i) -> Dictionary:
+	var wet := {}
+	var path := {}
+	var bridge := {}
+	var marks := {"wet": wet, "path": path, "bridge": bridge}
+	if _space == null:
+		return marks
+	var area := Rect2(Vector2(box.position) * CELL, Vector2(box.size) * CELL)
+	for entry in _space.traces_in(area):
+		var def: TraceTypeDef = entry[0]
+		var s: TraceSamples = entry[1]
+		var water := def.is_water()
+		var margin := AGENT_RADIUS if water else CELL * 0.5
+		var m := s.pos.size()
+		for i in maxi(m - 1, 1):
+			var a := s.pos[i]
+			var b := s.pos[mini(i + 1, m - 1)]
+			var wa := s.width[i]
+			var wb := s.width[mini(i + 1, m - 1)]
+			var reach := maxf(wa, wb) * 0.5 + margin
+			var lo := cell_of(Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * reach)
+			var hi := cell_of(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * reach)
+			lo = Vector2i(maxi(lo.x, box.position.x), maxi(lo.y, box.position.y))
+			hi = Vector2i(mini(hi.x, box.end.x - 1), mini(hi.y, box.end.y - 1))
+			var ab := b - a
+			var l2 := ab.length_squared()
+			for cy in range(lo.y, hi.y + 1):
+				for cx in range(lo.x, hi.x + 1):
+					var c := Vector2i(cx, cy)
+					if water and wet.has(c):
+						continue
+					var p := cell_center(c)
+					var f := 0.0 if l2 == 0.0 else clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+					if p.distance_to(a + ab * f) > lerpf(wa, wb, f) * 0.5 + margin:
+						continue
+					if water:
+						wet[c] = true
+					elif def.cout < float(path.get(c, INF)):
+						path[c] = def.cout
+	for br in _space.bridges():
+		var r := br.rect()
+		if not r.intersects(area):
+			continue
+		var lo := cell_of(r.position)
+		var hi := cell_of(r.end)
+		lo = Vector2i(maxi(lo.x, box.position.x), maxi(lo.y, box.position.y))
+		hi = Vector2i(mini(hi.x, box.end.x - 1), mini(hi.y, box.end.y - 1))
+		for cy in range(lo.y, hi.y + 1):
+			for cx in range(lo.x, hi.x + 1):
+				var c := Vector2i(cx, cy)
+				if not bridge.has(c) and br.contains(cell_center(c)):
+					bridge[c] = br.cout
+	return marks
+
+
+## Water and weight of one cell, from the traces, the lakes and the wear. marks: _stamp_traces() of a box holding
+## the cell (else the traces are asked for this cell alone).
+func _refresh_cell(c: Vector2i, now := -1.0, marks := {}) -> void:
 	if now < 0.0:
 		now = _world.sim.clock.minutes if _world.sim != null else 0.0
 	var p := cell_center(c)
@@ -322,7 +384,13 @@ func _refresh_cell(c: Vector2i, now := -1.0) -> void:
 	var locked := not _world.is_unlocked(Vector2i(floori(float(c.x) / per), floori(float(c.y) / per)))
 	var wet := false
 	var w := 1.0
-	if _space != null and not locked:
+	if _space != null and not locked and not marks.is_empty():
+		if marks["bridge"].has(c):
+			w = marks["bridge"][c]
+		else:
+			wet = marks["wet"].has(c) or _space.lake_at(p) > 0.5
+			w = marks["path"].get(c, 1.0)
+	elif _space != null and not locked:
 		var bridge := _space.on_bridge(p)
 		if bridge != null:
 			w = bridge.cout

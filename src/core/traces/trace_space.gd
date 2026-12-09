@@ -16,6 +16,9 @@ var _registry: TraceTypeRegistry
 var _entries := {} # Vector2i(layer_id, trace_id) -> _Entry
 var _bridges: Array[Bridge] = []
 var _bridges_dirty := true
+## Crossings of a path and a river, by the pair of their entries (a changed trace gets a new entry): moving one
+## trace computes only its own crossings again.
+var _crossing_cache := {} # Vector2i(path entry instance id, river entry instance id) -> Array[Bridge]
 var _water_seen := {} # Vector2i -> WaterChunk of some layer, to tell which lakes a stack change removed
 
 
@@ -168,6 +171,14 @@ func _open(p: Vector2) -> bool:
 	return _world != null and _world.is_unlocked(WorldData.chunk_coord_at(p))
 
 
+## The traces whose bounds meet r, as [TraceTypeDef, TraceSamples] pairs, all layers (the navigation stamps them).
+func traces_in(r: Rect2) -> Array:
+	var out := []
+	for e in _entries_in(r):
+		out.append([e.def, e.samples])
+	return out
+
+
 func _near(p: Vector2, radius: float) -> Array:
 	return _entries_in(Rect2(p, Vector2.ZERO).grow(radius + 1.0))
 
@@ -202,9 +213,12 @@ func _on_trace_changed(layer_id: int, id: int) -> void:
 	if e != null:
 		_entries[key] = e
 	_bridges_dirty = true
+	if old != null and e != null and old.bounds.intersects(e.bounds):
+		changed.emit(old.bounds.merge(e.bounds)) # a drag: one box for both
+		return
 	if old != null:
 		changed.emit(old.bounds)
-	if e != null and (old == null or not old.bounds.is_equal_approx(e.bounds)):
+	if e != null:
 		changed.emit(e.bounds)
 
 
@@ -269,14 +283,19 @@ func _compute_bridges() -> void:
 			rivers.append(e)
 		elif not e.def.pont.is_empty():
 			paths.append([k, e])
+	var cache := {}
 	for pk in paths:
 		var pe: _Entry = pk[1]
 		for re in rivers:
 			if not pe.bounds.intersects(re.bounds):
 				continue
-			for b in _crossings(pe, re):
+			var key := Vector2i(pe.get_instance_id(), re.get_instance_id())
+			var found: Array[Bridge] = _crossing_cache[key] if _crossing_cache.has(key) else _crossings(pe, re)
+			cache[key] = found
+			for b in found:
 				b.path_key = pk[0]
 				_bridges.append(b)
+	_crossing_cache = cache
 
 
 static func _crossings(path: _Entry, river: _Entry) -> Array[Bridge]:
@@ -286,8 +305,16 @@ static func _crossings(path: _Entry, river: _Entry) -> Array[Bridge]:
 	for i in ps.pos.size() - 1:
 		var a := ps.pos[i]
 		var b := ps.pos[i + 1]
+		var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
+		var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
+		if not Rect2(lo, hi - lo).intersects(river.bounds, true):
+			continue
 		for j in rs.pos.size() - 1:
-			var hit = Geometry2D.segment_intersects_segment(a, b, rs.pos[j], rs.pos[j + 1])
+			var c := rs.pos[j]
+			var d := rs.pos[j + 1]
+			if maxf(c.x, d.x) < lo.x or minf(c.x, d.x) > hi.x or maxf(c.y, d.y) < lo.y or minf(c.y, d.y) > hi.y:
+				continue
+			var hit = Geometry2D.segment_intersects_segment(a, b, c, d)
 			if hit == null:
 				continue
 			var dup := false

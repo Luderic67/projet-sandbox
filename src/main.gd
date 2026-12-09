@@ -24,6 +24,8 @@ extends Node
 ## §1, task 3), then quits.
 ## `-- --bench-adventurers` (debug builds) measures 12 then 300 adventurers online in a dense forest (ADR-0017 §7),
 ## then quits.
+## `-- --bench-traces` (debug builds) measures a handle drag among 50 rivers and paths, the paths of the adventurers
+## and 300 adventurers walking among them (ADR-0020), then quits.
 ## `-- --advance-sim=<minutes>` (debug builds) runs the adventurers ahead by that many real seconds × 2 steps of 0.5 s;
 ## `-- --focus=x,y,zoom` places the camera (world units, zoom factor) before the screenshot.
 
@@ -50,7 +52,7 @@ func _ready() -> void:
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
-			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races", "--demo-water", "--demo-trails"]
+			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races", "--demo-water", "--demo-trails", "--bench-traces"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -201,6 +203,11 @@ func _handle_screenshot_arg() -> void:
 	if OS.is_debug_build() and "--bench-adventurers" in args:
 		await get_tree().create_timer(1.0).timeout
 		await _bench_adventurers()
+		get_tree().quit()
+		return
+	if OS.is_debug_build() and "--bench-traces" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_traces()
 		get_tree().quit()
 		return
 	if OS.is_debug_build() and "--bench-stroke" in args:
@@ -618,6 +625,99 @@ func _demo_adventurers() -> void:
 ## Debug: 12 then 300 adventurers online in a dense forest on the 4 × 4 starting blocks, at 100 % and zoomed out to
 ## the 4 blocks: frames per second (worst frame) with the simulation stepping, then on the side the ms of
 ## Simulation.step, of the view rebuild (groups, CharacterView._flush with its occluders) and of OcclusionPlanner.plan.
+## ADR-0020 measures: 50 traces (25 rivers, 25 paths) on 4 × 4 blocks; one handle dragged over 60 steps (the session,
+## then the water and paths views redrawn); A* paths between random places; 300 adventurers walking for 3 s.
+func _bench_traces() -> void:
+	_simulate = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var o := float(WorldData.CHUNK_SIZE)
+	var area := Rect2(Vector2(6, 6) * o, Vector2(4, 4) * o)
+	for y in 4:
+		for x in 4:
+			var c := Vector2i(6 + x, 6 + y)
+			if not session.world.is_unlocked(c):
+				session.execute(UnlockChunkCommand.new(session.world, c))
+	session.set_active_layer(session.add_layer("Eau et chemins"))
+	session.clear_decor = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var ids: Array[int] = []
+	for i in 50:
+		var type := "riviere" if i % 2 == 0 else ("route" if i % 4 == 1 else "sentier")
+		var p := area.position + Vector2(rng.randf_range(200, area.size.x - 200), rng.randf_range(200, area.size.y - 200))
+		var id := session.new_trace(type, p)
+		for k in 4:
+			p = (p + Vector2.from_angle(rng.randf() * TAU) * 400.0).clamp(area.position + Vector2.ONE * 100.0,
+					area.end - Vector2.ONE * 100.0)
+			session.add_trace_point(id, p)
+		ids.append(id)
+	world_view.water.flush()
+	world_view.paths.flush()
+	camera.position = area.get_center()
+	camera.zoom = Vector2.ONE * 0.5
+	await _bench_idle()
+	# A handle dragged: the session's part, then the views'.
+	var river: Trace = session.active_layer().traces.get_trace(ids[0])
+	var start: Vector2 = river.points[2].pos
+	session.begin_trace_drag(ids[0], 2, TraceDrag.POINT)
+	var sess_us := 0
+	var view_us := 0
+	var paths_us := 0
+	var worst_view := 0.0
+	var chunks := 0
+	for i in 60:
+		var s0 := Time.get_ticks_usec()
+		session.trace_drag_to(start + Vector2(cos(i * 0.2), sin(i * 0.2)) * 160.0)
+		var s1 := Time.get_ticks_usec()
+		world_view.water.flush()
+		chunks += world_view.water.last_rastered.size()
+		var s2 := Time.get_ticks_usec()
+		world_view.paths.flush()
+		paths_us += Time.get_ticks_usec() - s2
+		sess_us += s1 - s0
+		view_us += s2 - s1
+		worst_view = maxf(worst_view, (s2 - s1) / 1000.0)
+	var e0 := Time.get_ticks_usec()
+	session.end_trace_drag()
+	var end_ms := (Time.get_ticks_usec() - e0) / 1000.0
+	print("bench-traces glisser un point (50 tracés) : session %.2f ms/pas ; eau %.2f ms/pas (pire %.1f ms, %.1f blocs) ; chemins %.2f ms/pas ; fin du glisser %.1f ms" % [
+		sess_us / 1000.0 / 60.0, view_us / 1000.0 / 60.0, worst_view, chunks / 60.0, paths_us / 1000.0 / 60.0, end_ms])
+	# A* among the traces.
+	var state := session.world.sim
+	state.settings.debug_override_count = 300
+	session.step_simulation(0.016)
+	var nav: NavGrid = session.simulation._nav
+	var a0 := Time.get_ticks_usec()
+	var found := 0
+	for i in 200:
+		var a := area.position + Vector2(rng.randf() * area.size.x, rng.randf() * area.size.y)
+		var b := area.position + Vector2(rng.randf() * area.size.x, rng.randf() * area.size.y)
+		if not nav.find_path(nav.nearest_free(a), nav.nearest_free(b)).is_empty():
+			found += 1
+	print("bench-traces A* : %.2f ms par chemin (%d trouvés sur 200, à travers 4 × 4 blocs)" % [
+		(Time.get_ticks_usec() - a0) / 1000.0 / 200.0, found])
+	# 300 adventurers walking among the traces.
+	session.simulation.debug_connect_all()
+	await _bench_idle()
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	var frames := 0
+	var worst := 0.0
+	var sim_us := 0
+	while Time.get_ticks_usec() - t0 < 3e6:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		worst = maxf(worst, (now - last) / 1000.0)
+		var s0 := Time.get_ticks_usec()
+		session.step_simulation((now - last) / 1e6)
+		sim_us += Time.get_ticks_usec() - s0
+		last = now
+		frames += 1
+	print("bench-traces %d en ligne parmi 50 tracés : %.0f i/s (pire %.1f ms) ; simulation %.2f ms/img" % [
+		state.online().size(), frames / ((Time.get_ticks_usec() - t0) / 1e6), worst, sim_us / 1000.0 / maxf(frames, 1)])
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+
+
 func _bench_adventurers() -> void:
 	_simulate = false
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
