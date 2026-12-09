@@ -24,6 +24,15 @@ func revert() -> void:
 	_restore(_before)
 
 
+## The chunks the command touches.
+func chunks() -> Array:
+	var out := _before.keys()
+	for c in _after:
+		if not _before.has(c):
+			out.append(c)
+	return out
+
+
 func label() -> String:
 	return _label
 

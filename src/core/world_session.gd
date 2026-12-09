@@ -7,6 +7,10 @@ signal world_replaced(world: WorldData)
 signal dirty_changed(is_dirty: bool)
 ## A short message for the player (status bar).
 signal notice(text: String)
+## The chosen trace changed (selected_trace_id).
+signal trace_selection_changed
+## The decor hidden during a trace drag changed (decor_preview_cleared).
+signal decor_preview_changed
 ## The layer the tools write to changed (-1: none).
 signal active_layer_changed(id: int)
 ## The selected decor elements changed (ADR-0015 §2).
@@ -62,6 +66,11 @@ var _picker := DecorPicker.new(randi())
 var _decor_brush: DecorBrush
 var _decor_eraser: DecorEraser
 var _water_brush: WaterBrush
+## Rivers and paths (ADR-0020 §3): the trace chosen on the active layer (-1: none), and whether tracing clears decor.
+var selected_trace_id := -1
+var clear_decor := true
+var _drag := {} # layer, id, index, part, before (Trace)
+var _preview_cleared := {} # decor id -> true, hidden by the view during a drag
 ## Copies of the selected elements when a move began; empty outside a move.
 var _move_before: Array[DecorItem] = []
 
@@ -81,7 +90,7 @@ func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 
 ## True while a stroke or a fill is in progress: other edits, undo and save are refused.
 func is_busy() -> bool:
-	return _brush != null or _fill != null or _decor_brush != null or not _move_before.is_empty() 			or _water_brush != null
+	return _brush != null or _fill != null or _decor_brush != null or not _move_before.is_empty() 			or _water_brush != null or not _drag.is_empty()
 
 
 
@@ -168,6 +177,9 @@ func set_active_layer(id: int) -> void:
 	if id == active_layer_id:
 		return
 	active_layer_id = id
+	if selected_trace_id != -1:
+		selected_trace_id = -1
+		trace_selection_changed.emit()
 	if id >= 0:
 		_active_index_hint = world.layer_index(id)
 	clear_selection()
@@ -691,9 +703,204 @@ func water_stroke_to(world_pos: Vector2) -> void:
 func end_water_stroke() -> void:
 	if _water_brush == null:
 		return
-	var cmd := _water_brush.finish()
+	var water := _water_brush.finish()
 	_water_brush = null
+	var cmd: EditCommand = water
+	if water != null and clear_decor:
+		var cleared := DecorClearing.for_water(world, trace_space, water.chunks())
+		if not cleared.is_empty():
+			var parts: Array[EditCommand] = [water]
+			parts.append_array(DecorClearing.apply(world, cleared, water.label()))
+			cmd = CompositeCommand.new(parts, water.label())
 	_push_with_pending(cmd)
+
+
+## Starts a new river or path of this sort with one point at p, on the active layer, and chooses it. -1 when refused.
+func new_trace(type_id: String, p: Vector2) -> int:
+	var def := trace_registry.get_def(type_id)
+	if def == null or is_busy() or not world.is_unlocked(WorldData.chunk_coord_at(p)):
+		return -1
+	var parts: Array[EditCommand] = []
+	var layer := _edit_target(parts)
+	if layer == null:
+		return -1
+	var t := Trace.new()
+	t.id = world.new_trace_id()
+	t.type_id = type_id
+	t.points.append(TracePoint.make(p, Vector2.ZERO, def.largeur_defaut))
+	_pending = parts
+	_commit_trace(layer, null, t, _trace_label(def))
+	select_trace(t.id)
+	return t.id
+
+
+## Adds a point at the end of the trace; returns its index, -1 when refused.
+func add_trace_point(id: int, p: Vector2) -> int:
+	var l := _trace_layer(id)
+	if l == null:
+		return -1
+	var before := l.traces.get_trace(id)
+	var t := before.copy()
+	var last: TracePoint = t.points[t.points.size() - 1]
+	var h := (p - last.pos) * 0.3
+	if last.handle == Vector2.ZERO and last.handle_in == Vector2.ZERO:
+		last.set_handle(h)
+	t.points.append(TracePoint.make(p, h, last.width))
+	_commit_trace(l, before, t, _trace_label(trace_registry.get_def(t.type_id)))
+	return t.points.size() - 1
+
+
+## Inserts a point on the trace where it passes closest to p (within half its width plus 12 units); the curve does
+## not move. Returns the new index, -1 when p is not on the trace.
+func insert_trace_point(id: int, p: Vector2) -> int:
+	var l := _trace_layer(id)
+	if l == null:
+		return -1
+	var before := l.traces.get_trace(id)
+	var s := TraceGeometry.sample(before)
+	var d := TraceGeometry.distance(s, p)
+	if d.x > d.y * 0.5 + 12.0:
+		return -1
+	var param := TraceGeometry.nearest_param(before, p)
+	if param.is_empty():
+		return -1
+	var t := TraceGeometry.split_at(before, param[0], param[1])
+	_commit_trace(l, before, t, "Modifier un tracé")
+	return param[0] + 1
+
+
+## Removes a point; a trace keeps at least two.
+func remove_trace_point(id: int, index: int) -> bool:
+	var l := _trace_layer(id)
+	if l == null:
+		return false
+	var before := l.traces.get_trace(id)
+	if before.points.size() <= 2 or index < 0 or index >= before.points.size():
+		return false
+	var t := before.copy()
+	t.points.remove_at(index)
+	_commit_trace(l, before, t, "Modifier un tracé")
+	return true
+
+
+func delete_trace(id: int) -> void:
+	var l := _trace_layer(id)
+	if l == null:
+		return
+	_commit_trace(l, l.traces.get_trace(id), null, "Supprimer un tracé")
+	if selected_trace_id == id:
+		select_trace(-1)
+
+
+## Route or sentier: widths are brought inside the bounds of the new sort.
+func set_trace_type(id: int, type_id: String) -> void:
+	var def := trace_registry.get_def(type_id)
+	var l := _trace_layer(id)
+	if l == null or def == null:
+		return
+	var before := l.traces.get_trace(id)
+	if before.type_id == type_id:
+		return
+	var t := before.copy()
+	t.type_id = type_id
+	for p in t.points:
+		p.width = def.clamp_width(p.width)
+	_commit_trace(l, before, t, "Modifier un tracé")
+
+
+func select_trace(id: int) -> void:
+	if id == selected_trace_id:
+		return
+	selected_trace_id = id
+	trace_selection_changed.emit()
+
+
+## Starts moving a point, one of its handles or its width (TraceDrag). The trace changes live; the decor it would
+## clear is only hidden (decor_preview_cleared) until end_trace_drag.
+func begin_trace_drag(id: int, index: int, part: int) -> void:
+	var l := _trace_layer(id)
+	if l == null:
+		return
+	var t := l.traces.get_trace(id)
+	if index < 0 or index >= t.points.size():
+		return
+	_drag = {"layer": l, "id": id, "index": index, "part": part, "before": t.copy()}
+
+
+func trace_drag_to(p: Vector2) -> void:
+	if _drag.is_empty():
+		return
+	var l: LayerData = _drag["layer"]
+	var t := l.traces.get_trace(_drag["id"]).copy()
+	var tp: TracePoint = t.points[_drag["index"]]
+	match _drag["part"]:
+		TraceDrag.POINT:
+			if world.is_unlocked(WorldData.chunk_coord_at(p)):
+				tp.pos = p
+		TraceDrag.HANDLE_OUT:
+			tp.set_handle(p - tp.pos)
+		TraceDrag.HANDLE_IN:
+			tp.set_handle(tp.pos - p)
+		TraceDrag.WIDTH:
+			tp.width = trace_registry.get_def(t.type_id).clamp_width(2.0 * tp.pos.distance_to(p))
+	l.replace_trace(t)
+	_preview_cleared = DecorClearing.ids(DecorClearing.for_samples(world, decor_registry, TraceGeometry.sample(t))) \
+			if clear_decor else {}
+	decor_preview_changed.emit()
+
+
+func end_trace_drag() -> void:
+	if _drag.is_empty():
+		return
+	var l: LayerData = _drag["layer"]
+	var before: Trace = _drag["before"]
+	var after := l.traces.get_trace(_drag["id"]).copy()
+	_drag = {}
+	_preview_cleared = {}
+	decor_preview_changed.emit()
+	if not after.is_equal(before):
+		_commit_trace(l, before, after, "Modifier un tracé")
+
+
+## Decor ids the drag in progress would clear (the view hides them).
+func decor_preview_cleared() -> Dictionary:
+	return _preview_cleared
+
+
+func _trace_label(def: TraceTypeDef) -> String:
+	return "Tracer une rivière" if def.is_water() else "Tracer un chemin"
+
+
+## The active layer, when it holds the trace and accepts edits (else a notice and null).
+func _trace_layer(id: int) -> LayerData:
+	var l := active_layer()
+	if l == null or is_busy() or not l.traces.has(id):
+		return null
+	if not world.layer_visible(l):
+		notice.emit(MSG_LAYER_HIDDEN)
+		return null
+	if world.layer_locked(l):
+		notice.emit(MSG_LAYER_LOCKED)
+		return null
+	return l
+
+
+## Puts after (null: removes) in place of before (null: creates), clears the decor under it when asked, and pushes
+## everything (with any pending layer creation) as one undo step.
+func _commit_trace(l: LayerData, before: Trace, after: Trace, label: String) -> void:
+	var b: Array[Trace] = []
+	var a: Array[Trace] = []
+	if before != null:
+		b.append(before)
+	if after != null:
+		a.append(after)
+	var cmd := TraceEditCommand.new(l, label, b, a)
+	cmd.apply()
+	var parts: Array[EditCommand] = [cmd]
+	if after != null and clear_decor:
+		var cleared := DecorClearing.for_samples(world, decor_registry, TraceGeometry.sample(after))
+		parts.append_array(DecorClearing.apply(world, cleared, label))
+	_push_with_pending(cmd if parts.size() == 1 else CompositeCommand.new(parts, label))
 
 
 func start_fill(world_pos: Vector2, settings: BrushSettings, threshold: float) -> void:

@@ -51,6 +51,11 @@ func can_undo() -> bool:
 	return not _undo.is_empty()
 
 
+## Label of the command undo() would revert, "" when none.
+func undo_label() -> String:
+	return "" if _undo.is_empty() else _undo[_undo.size() - 1].label()
+
+
 func can_redo() -> bool:
 	return not _redo.is_empty()
 
