@@ -9,6 +9,8 @@ extends RefCounted
 signal chunk_ground_changed(c: Vector2i)
 ## A decor element was added, changed or removed (ADR-0015).
 signal decor_changed(id: int)
+## A trace was added, changed or removed (ADR-0020).
+signal trace_changed(id: int)
 
 var id := -1
 var name := ""
@@ -22,6 +24,8 @@ var _chunks: Dictionary = {} # Vector2i -> ChunkData
 var _details: Dictionary = {} # Vector2i -> DetailChunk (ADR-0014)
 ## Decor elements of the layer (ADR-0015). Read freely; change through add_decor, remove_decor, replace_decor.
 var decor := DecorSet.new()
+## Rivers, roads and footpaths of the layer (ADR-0020). Change through add_trace, remove_trace, replace_trace.
+var traces := TraceSet.new()
 
 
 func _init(world: WorldData, p_id: int, p_name: String) -> void:
@@ -114,6 +118,24 @@ func replace_decor(item: DecorItem) -> void:
 	add_decor(item)
 
 
+## Adds (or replaces) the trace, stored as given.
+func add_trace(t: Trace) -> void:
+	traces.add(t)
+	trace_changed.emit(t.id)
+
+
+## The removed trace, null when absent.
+func remove_trace(id: int) -> Trace:
+	var t := traces.remove(id)
+	if t != null:
+		trace_changed.emit(id)
+	return t
+
+
+func replace_trace(t: Trace) -> void:
+	add_trace(t)
+
+
 func props() -> Dictionary:
 	return {"name": name, "visible": visible, "locked": locked, "opacity": opacity, "folder_id": folder_id}
 
@@ -142,4 +164,8 @@ func duplicate_as(new_id: int, new_name: String) -> LayerData:
 		var copy := it.copy()
 		copy.id = world().new_decor_id()
 		l.decor.add(copy)
+	for t in traces.all():
+		var tc := t.copy()
+		tc.id = world().new_trace_id()
+		l.traces.add(tc)
 	return l

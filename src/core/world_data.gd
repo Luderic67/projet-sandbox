@@ -11,6 +11,8 @@ signal layers_changed
 signal layer_chunk_changed(layer_id: int, coord: Vector2i)
 ## A decor element of a layer was added, changed or removed (relay of LayerData.decor_changed).
 signal layer_decor_changed(layer_id: int, id: int)
+## A trace of a layer was added, changed or removed (relay of LayerData.trace_changed).
+signal layer_trace_changed(layer_id: int, id: int)
 ## The races of the world changed: added, removed, renamed or edited (ADR-0016).
 signal races_changed
 
@@ -34,6 +36,8 @@ var _unlocked: Dictionary = {} # Vector2i -> true
 var _next_layer_id := 1
 var _next_folder_id := 1
 var _next_decor_id := 1
+var _next_trace_id := 1
+var _trace_relays := {} # LayerData -> Callable
 var _next_race_id := 1
 var _relays: Dictionary = {} # LayerData -> Callable
 var _decor_relays: Dictionary = {} # LayerData -> Callable
@@ -138,6 +142,19 @@ func new_decor_id() -> int:
 	return _next_decor_id - 1
 
 
+func new_trace_id() -> int:
+	_next_trace_id += 1
+	return _next_trace_id - 1
+
+
+func next_trace_id() -> int:
+	return _next_trace_id
+
+
+func reserve_trace_ids(max_id: int) -> void:
+	_next_trace_id = maxi(_next_trace_id, max_id + 1)
+
+
 func reserve_decor_ids(max_id: int) -> void:
 	_next_decor_id = maxi(_next_decor_id, max_id + 1)
 
@@ -194,8 +211,12 @@ func set_stack(p_layers: Array[LayerData], p_folders: Array[LayerFolder]) -> voi
 	for l in _decor_relays:
 		if is_instance_valid(l) and l.decor_changed.is_connected(_decor_relays[l]):
 			l.decor_changed.disconnect(_decor_relays[l])
+	for l in _trace_relays:
+		if is_instance_valid(l) and l.trace_changed.is_connected(_trace_relays[l]):
+			l.trace_changed.disconnect(_trace_relays[l])
 	_relays.clear()
 	_decor_relays.clear()
+	_trace_relays.clear()
 	layers = p_layers.duplicate()
 	folders = p_folders.duplicate()
 	for l in layers:
@@ -205,6 +226,9 @@ func set_stack(p_layers: Array[LayerData], p_folders: Array[LayerFolder]) -> voi
 		var decor_relay := _relay_decor.bind(l.id)
 		l.decor_changed.connect(decor_relay)
 		_decor_relays[l] = decor_relay
+		var trace_relay := _relay_trace.bind(l.id)
+		l.trace_changed.connect(trace_relay)
+		_trace_relays[l] = trace_relay
 	layers_changed.emit()
 
 
@@ -236,6 +260,10 @@ func _relay(c: Vector2i, layer_id: int) -> void:
 
 func _relay_decor(id: int, layer_id: int) -> void:
 	layer_decor_changed.emit(layer_id, id)
+
+
+func _relay_trace(id: int, layer_id: int) -> void:
+	layer_trace_changed.emit(layer_id, id)
 
 
 # --- Races (ADR-0016) -----------------------------------------------------------------------------------

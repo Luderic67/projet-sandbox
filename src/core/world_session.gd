@@ -416,6 +416,11 @@ func merge_layer_down(id: int) -> bool:
 		var decor_cmd := DecorEditCommand.new(lo, label, lo.decor.all(), decor_after)
 		decor_cmd.apply()
 		parts.append(decor_cmd)
+	# Traces (ADR-0020): those of the upper layer move to the lower one.
+	if not hi.traces.is_empty():
+		var trace_cmd := TraceEditCommand.new(lo, label, [] as Array[Trace], hi.traces.all())
+		trace_cmd.apply()
+		parts.append(trace_cmd)
 	var before := LayerStackCommand.capture(world)
 	var stack := world.layers.duplicate()
 	stack.erase(hi)
