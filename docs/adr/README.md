@@ -29,3 +29,4 @@ Les ADR contiennent **le technique** : chacun enregistre une décision structura
 | [0017](2026-12-06-0017-aventuriers-simules.md) | 2026-12-06 | Aventuriers simulés : horloge, navigation, comportement et affichage | Proposé le 2026-12-06 |
 | [0018](2026-12-07-0018-outils-de-debug.md) | 2026-12-07 | Outils de debug en mode dev : panneau d'actions, connexions au hasard | Proposé le 2026-12-07 |
 | [0019](2026-12-07-0019-refonte-de-l-interface.md) | 2026-12-07 | Refonte de l'interface : un seul thème, icônes Keyline, messages sans fenêtre | Proposé le 2026-12-07 |
+| [0021](2026-12-09-0021-bordure-du-monde-brume-et-points.md) | 2026-12-09 | Bordure du monde : brume, points du vide et ombres de nuages (0020 : palier 2, sur sa branche) | Proposé le 2026-12-09 |
