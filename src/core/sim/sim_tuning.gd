@@ -7,6 +7,12 @@ const RUN_SPEED := 72.0
 const THINK_EVERY := 1.0 ## game minutes
 const MAX_THINKS_PER_STEP := 4
 
+## Natural trails (ADR-0020 §6): game minutes for the wear to fall to 1/e, wear left per unit walked, and the
+## value under which a cell is forgotten.
+const WEAR_TAU := 4320.0
+const WEAR_PER_UNIT := 0.0008
+const WEAR_FORGET := 0.01
+
 const MOOD_START := 70.0
 const MOOD_CARACTERE := 8.0 ## + cheerful, − grumpy
 const MOOD_DISCOVERY := 3.0

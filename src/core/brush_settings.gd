@@ -19,6 +19,8 @@ var erase_ids := PackedStringArray()
 ## Eraser: removes decor elements (ADR-0015 §2), of the types listed in erase_decor_ids.
 var erase_decor := false
 var erase_decor_ids := PackedStringArray()
+## The eraser also clears the natural trails (ADR-0020), on every layer.
+var erase_wear := false
 
 
 ## Settings for a ground-only stroke or fill.

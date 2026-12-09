@@ -67,6 +67,7 @@ var _picker := DecorPicker.new(randi())
 var _decor_brush: DecorBrush
 var _decor_eraser: DecorEraser
 var _water_brush: WaterBrush
+var _wear_eraser: WearEraser
 ## Rivers and paths (ADR-0020 §3): the trace chosen on the active layer (-1: none), and whether tracing clears decor.
 var selected_trace_id := -1
 var clear_decor := true
@@ -661,6 +662,8 @@ func begin_stroke(settings: BrushSettings) -> void:
 	_brush = GroundBrush.new(_new_canvas(layer, label), settings)
 	if settings.mode == GroundBrush.Mode.PAINT and settings.ground_id == ChunkData.TRANSPARENT and settings.erase_decor:
 		_decor_eraser = DecorEraser.new(layer, label, settings.diameter, settings.erase_decor_ids)
+	if settings.mode == GroundBrush.Mode.PAINT and settings.ground_id == ChunkData.TRANSPARENT and settings.erase_wear:
+		_wear_eraser = WearEraser.new(simulation.state.wear, label, settings.diameter, simulation.state.clock.minutes)
 
 
 func stroke_to(world_pos: Vector2) -> void:
@@ -668,6 +671,8 @@ func stroke_to(world_pos: Vector2) -> void:
 		_brush.stroke_to(world_pos)
 	if _decor_eraser != null:
 		_decor_eraser.stroke_to(world_pos)
+	if _wear_eraser != null:
+		_wear_eraser.stroke_to(world_pos)
 
 
 func process_stroke(budget_usec := 6000) -> void:
@@ -685,6 +690,11 @@ func end_stroke() -> void:
 		_decor_eraser = null
 		if decor_cmd != null:
 			cmd = decor_cmd if cmd == null else CompositeCommand.new([cmd, decor_cmd] as Array[EditCommand], cmd.label())
+	if _wear_eraser != null:
+		var wear_cmd := _wear_eraser.finish()
+		_wear_eraser = null
+		if wear_cmd != null:
+			cmd = wear_cmd if cmd == null else CompositeCommand.new([cmd, wear_cmd] as Array[EditCommand], cmd.label())
 	_push_with_pending(cmd)
 
 

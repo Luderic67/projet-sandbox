@@ -14,6 +14,8 @@ var chunks_unlocked := {} # Vector2i chunk -> game minute it was unlocked (« no
 var next_id := 1
 var rng_state := 0
 var adventurers: Array[Adventurer] = []
+## How worn the ground is (ADR-0020): saved as images next to the world, not in this dictionary.
+var wear := WearMap.new()
 ## One snapshot per game hour, {t, online, mood}, for the HUD's deltas (not saved: empty after a load).
 var hourly: Array = []
 
