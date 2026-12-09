@@ -34,3 +34,8 @@ func _init(labels: PackedStringArray) -> void:
 
 func get_button(i: int) -> Button:
 	return get_child(i) as Button
+
+
+## Picks a segment by code (no signal), like OptionButton.select().
+func select(i: int) -> void:
+	selected = i

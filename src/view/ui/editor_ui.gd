@@ -11,6 +11,8 @@ const FILL_PROGRESS_DELAY := 0.3
 const TOOL_PANEL_TOP := 12.0
 const TOOL_PANEL_BOTTOM_MARGIN := 44.0 # status bar and a gap
 const DOCK_BOTTOM := 36.0 # the dock's gap above the bottom edge (the status bar is under it)
+const DOCK_ROOM := DOCK_BOTTOM + MenuDock.BUTTON_SIZE.y + 12.0 + 10.0 # what the dock takes at the bottom, and a gap
+const UNDER_WORLD := TOOL_PANEL_TOP + ClockChip.HEIGHT + 10.0 # the right column starts under the world block
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
 		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
 		[Tool.DECOR_PLACE, "Poser un décor"], [Tool.DECOR_BRUSH, "Pinceau de décor"], [Tool.SELECT, "Sélection"],
@@ -45,15 +47,23 @@ var _world_dates := {}
 var _pending_action: Callable
 var _status_message := ""
 var _status_message_until := 0.0
-var _tool_buttons: Array[Button] = []
+var _tool_rail: ToolRail
+## The layers panel is wanted open (the rail's Calques button); it shows in the Carte view without a sheet.
+var _layers_open := true
+const HUD_HEIGHT := 64.0 # the figures bar, above the rail
 var _ground_ids := PackedStringArray()
-var _ground_list: OptionButton # item 0 « Aucun sol », then _ground_ids
+var _ground_list: TileChoice # item 0 « Aucun sol », then _ground_ids
 var _detail_checks: Array[CheckBox] = []
 var _detail_ids := PackedStringArray() # detail id of each check, in the order of _detail_checks and _erase_checks
-var _distribution: OptionButton
+var _distribution: Segments
+var _details_count: Label
+var _unlock_segments: Segments
+var _edge_switch: CheckButton
+var _edge_box: Control
+var _delete_selection_btn: Button
 var _erase_ground: CheckBox
 var _erase_checks: Array[CheckBox] = []
-var _tool_panel: PanelContainer
+var _tool_panel: ToolSettings
 var _tool_scroll: ScrollContainer
 var _tool_col: VBoxContainer
 var _layers_panel: LayersPanel
@@ -154,6 +164,13 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 
 # --- Building -----------------------------------------------------------------
 
+## Tests: lays the panels out as a frame would.
+func _layout_for_test() -> void:
+	_place_sim_hud()
+	_place_registry()
+	_fit_tool_panel()
+
+
 ## The dock of the views at the bottom centre, the world (undo, redo, name and menu) at the top right.
 func _build_dock_and_world() -> void:
 	_dock = MenuDock.new(dev_mode)
@@ -180,47 +197,24 @@ func dock() -> MenuDock:
 
 
 func _build_tool_panel() -> void:
-	var panel := PanelContainer.new()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	panel.position = Vector2(8, TOOL_PANEL_TOP)
-	panel.custom_minimum_size = Vector2(220, 0)
+	_tool_rail = ToolRail.new()
+	_tool_rail.position = Vector2(12, TOOL_PANEL_TOP + HUD_HEIGHT + 10.0)
+	add_child(_tool_rail)
+	_tool_rail.tool_picked.connect(_set_tool)
+	_tool_rail.layers_toggled.connect(func(on):
+		_layers_open = on
+		_layers_panel.visible = on and _view == View.CARTE and not _sheet.visible)
+	var panel := ToolSettings.new()
+	panel.position = Vector2(_tool_rail.position.x + ToolRail.WIDTH + 10.0, _tool_rail.position.y)
 	add_child(panel)
 	_tool_panel = panel
 	# Scrolls when the window is too short for the settings of the selected tool (see _fit_tool_panel).
-	_tool_scroll = ScrollContainer.new()
-	_tool_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(_tool_scroll)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tool_scroll.add_child(col)
-	_tool_col = col
+	_tool_scroll = panel.scroll()
+	_tool_col = panel.content
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(_fit_tool_panel)
-	var title := Label.new()
-	title.text = "Outils"
-	title.add_theme_color_override("font_color", SimTheme.FROST)
-	col.add_child(title)
-	var group := ButtonGroup.new()
-	for entry in TOOL_LABELS:
-		var b := Button.new()
-		b.text = entry[1]
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = entry[0] == _tool
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var tool_id: int = entry[0]
-		b.pressed.connect(func(): _set_tool(tool_id))
-		col.add_child(b)
-		_tool_buttons.append(b)
-	col.add_child(HSeparator.new())
-	_build_settings(col)
-	col.add_child(HSeparator.new())
-	var edge := CheckBox.new()
-	edge.text = "Déplacement par les bords"
-	edge.toggled.connect(func(on): _camera.edge_pan_enabled = on)
-	col.add_child(edge)
-	_update_settings_visibility()
+	_build_settings(panel.content)
+	_set_tool(_tool)
 
 
 ## Layers panel, on the right under the top bar.
@@ -231,7 +225,7 @@ func _build_layers_panel() -> void:
 	_layers_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(_layers_panel)
 	_layers_panel.setup(_session)
-	_layers_panel.offset_top = 56
+	_layers_panel.offset_top = UNDER_WORLD
 	_layers_panel.offset_right = -8
 	_layers_panel.offset_left = -8 - _layers_panel.custom_minimum_size.x
 
@@ -239,48 +233,52 @@ func _build_layers_panel() -> void:
 ## Tool settings, shown according to the selected tool.
 func _build_settings(col: VBoxContainer) -> void:
 	# Unlock: blank or generated.
-	var unlock := HBoxContainer.new()
-	var unlock_group := ButtonGroup.new()
-	for entry in [[WorldSession.UnlockMode.VIERGE, "Vierge"], [WorldSession.UnlockMode.GENERE, "Généré"]]:
-		var b := Button.new()
-		b.text = entry[1]
-		b.toggle_mode = true
-		b.button_group = unlock_group
-		b.button_pressed = entry[0] == _session.unlock_mode
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var mode: int = entry[0]
-		b.pressed.connect(func(): _session.unlock_mode = mode)
-		unlock.add_child(b)
+	# Navigation: moving by the edges.
+	_edge_switch = CheckButton.new()
+	_edge_switch.text = "Déplacement par les bords"
+	_edge_switch.focus_mode = Control.FOCUS_NONE
+	_edge_switch.toggled.connect(func(on): _camera.edge_pan_enabled = on)
+	_edge_box = _edge_switch
+	col.add_child(_edge_switch)
+	# Unlock: blank or generated.
+	var unlock := VBoxContainer.new()
+	unlock.add_child(_label("Un bloc débloqué s'ouvre"))
+	var modes := [WorldSession.UnlockMode.VIERGE, WorldSession.UnlockMode.GENERE]
+	_unlock_segments = Segments.new(PackedStringArray(["Vierge", "Généré"]))
+	_unlock_segments.selected = modes.find(_session.unlock_mode)
+	_unlock_segments.changed.connect(func(i): _session.unlock_mode = modes[i])
+	unlock.add_child(_unlock_segments)
 	_unlock_box = unlock
 	col.add_child(unlock)
 	# Ground type, sorted by priority, without the blank play space; « Aucun sol » paints details only.
 	var ground := VBoxContainer.new()
-	ground.add_child(_label("Sol"))
-	_ground_list = OptionButton.new()
-	_ground_list.add_item("Aucun sol")
+	_ground_list = TileChoice.new("Sol")
+	_ground_list.add_item("Aucun sol", -1, Color(0, 0, 0, 0))
 	for id in _session.registry.ids():
 		if id == GroundTypeRegistry.DEFAULT_GROUND_ID:
 			continue
 		_ground_ids.append(id)
-		_ground_list.add_icon_item(_swatch(_session.registry.color_of(id)), _session.registry.get_def(id).display_name)
+		_ground_list.add_item(_session.registry.get_def(id).display_name, -1, _session.registry.color_of(id))
 	_ground_list.select(1 if _ground_ids.size() > 0 else 0)
 	ground.add_child(_ground_list)
 	_ground_box = ground
 	col.add_child(ground)
 	# Details to paint (brush and fill), grouped by family.
 	var details := VBoxContainer.new()
-	details.add_child(_label("Détails"))
+	var details_head := HBoxContainer.new()
+	var details_title := _label("Détails")
+	details_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details_head.add_child(details_title)
+	_details_count = _label("aucun")
+	_details_count.add_theme_color_override("font_color", SimTheme.FROST_2)
+	details_head.add_child(_details_count)
+	details.add_child(details_head)
 	details.add_child(_detail_list(_detail_checks, false))
-	var dist := HBoxContainer.new()
-	var dist_label := _label("Répartition")
-	dist_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dist.add_child(dist_label)
-	_distribution = OptionButton.new()
-	_distribution.add_item("Naturelle")
-	_distribution.add_item("Uniforme")
-	_distribution.select(0)
-	dist.add_child(_distribution)
-	details.add_child(dist)
+	for c in _detail_checks:
+		c.toggled.connect(func(_on): _count_details())
+	details.add_child(_label("Répartition"))
+	_distribution = Segments.new(PackedStringArray(["Naturelle", "Uniforme"]))
+	details.add_child(_distribution)
 	_details_box = details
 	col.add_child(details)
 	# Eraser: what it removes.
@@ -312,13 +310,17 @@ func _build_settings(col: VBoxContainer) -> void:
 	_selection_box = VBoxContainer.new()
 	_selection_label = _label("")
 	_selection_box.add_child(_selection_label)
-	var turn := HBoxContainer.new()
-	for entry in [["↺ 15°", -ROTATE_STEP], ["↻ 15°", ROTATE_STEP]]:
-		var angle: float = entry[1]
-		turn.add_child(_button(entry[0], func(): _session.rotate_selection(angle)))
-	for entry in [["−", 1.0 / SCALE_STEP], ["+", SCALE_STEP]]:
-		var factor: float = entry[1]
-		turn.add_child(_button(entry[0], func(): _session.scale_selection(factor)))
+	var turn := GridContainer.new()
+	turn.columns = 2
+	for entry in [["−15°", "rotate-ccw", "Tourner (Maj+R)", func(): _session.rotate_selection(-ROTATE_STEP)],
+			["+15°", "rotate-cw", "Tourner (R)", func(): _session.rotate_selection(ROTATE_STEP)],
+			["Réduire", "minus", "Réduire (−)", func(): _session.scale_selection(1.0 / SCALE_STEP)],
+			["Agrandir", "plus", "Agrandir (+)", func(): _session.scale_selection(SCALE_STEP)]]:
+		var b := _button(entry[0], entry[3])
+		b.icon = Icons.texture(entry[1], 16.0)
+		b.tooltip_text = entry[2]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		turn.add_child(b)
 	_selection_box.add_child(turn)
 	_recolor = ColorPickerButton.new()
 	_recolor.text = "Recolorer"
@@ -327,7 +329,10 @@ func _build_settings(col: VBoxContainer) -> void:
 	_recolor.popup_closed.connect(func(): _session.recolor_selection(_recolor.color, false))
 	_selection_box.add_child(_recolor)
 	_selection_box.add_child(_button("Couleur naturelle", func(): _session.recolor_selection(Color.WHITE, true)))
-	_selection_box.add_child(_button("Supprimer", func(): _session.delete_selection()))
+	_delete_selection_btn = _button("Supprimer la sélection", func(): _session.delete_selection())
+	_delete_selection_btn.tooltip_text = "Supprimer la sélection (Suppr)"
+	_style_danger(_delete_selection_btn)
+	_selection_box.add_child(_delete_selection_btn)
 	for n in _selection_box.find_children("*", "BaseButton", true, false):
 		_selection_buttons.append(n)
 	col.add_child(_selection_box)
@@ -376,6 +381,7 @@ static func _swatch(color: Color) -> ImageTexture:
 
 
 func _update_settings_visibility() -> void:
+	_edge_box.visible = _tool == Tool.NAVIGATE
 	_unlock_box.visible = _tool == Tool.UNLOCK
 	var paint_or_fill := _tool == Tool.PAINT or _tool == Tool.FILL
 	_ground_box.visible = paint_or_fill
@@ -406,15 +412,36 @@ func _fit_tool_panel() -> void:
 	if _tool_col == null or not is_inside_tree():
 		return
 	var content := _tool_col.get_combined_minimum_size()
-	_tool_scroll.custom_minimum_size = Vector2(content.x + 12.0, tool_panel_height(content.y, get_viewport_rect().size.y))
+	var room := get_viewport_rect().size.y - _tool_panel.position.y + TOOL_PANEL_TOP - 110.0 # title and help above
+	_tool_scroll.custom_minimum_size = Vector2(content.x + 12.0, tool_panel_height(content.y, room))
 	_tool_panel.reset_size()
 
 
 func _tool_names() -> Array:
 	var out := []
-	for b in _tool_buttons:
-		out.append(b.text)
+	for entry in TOOL_LABELS:
+		out.append(entry[1])
 	return out
+
+
+## A filled red-brick button (deleting).
+static func _style_danger(b: Button) -> void:
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = SimTheme.BRICK.lightened(0.1 if state == "hover" else 0.0)
+		s.set_corner_radius_all(12)
+		s.content_margin_left = 10
+		s.content_margin_right = 10
+		s.content_margin_top = 6
+		s.content_margin_bottom = 6
+		b.add_theme_stylebox_override(state, s)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, SimTheme.PAPER)
+
+
+func _count_details() -> void:
+	var n := _detail_checks.filter(func(c): return c.button_pressed).size()
+	_details_count.text = "aucun" if n == 0 else ("1 choisi" if n == 1 else "%d choisis" % n)
 
 
 ## The race editor, full screen between the top bar and the status bar, shown by the « Races » tab.
@@ -470,8 +497,8 @@ func _build_sheet() -> void:
 	_sheet.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	_sheet.offset_left = -SHEET_MARGIN - AdventurerSheet.WIDTH
 	_sheet.offset_right = -SHEET_MARGIN
-	_sheet.offset_top = TOOL_PANEL_TOP
-	_sheet.offset_bottom = -TOOL_PANEL_BOTTOM_MARGIN
+	_sheet.offset_top = UNDER_WORLD
+	_sheet.offset_bottom = -DOCK_ROOM
 	add_child(_sheet)
 	_sheet.bind(_session, _world_view.character_atlas())
 	_sheet.opened.connect(func(id):
@@ -480,7 +507,7 @@ func _build_sheet() -> void:
 		if _world_view.adventurers != null:
 			_world_view.adventurers.selected = id)
 	_sheet.closed.connect(func():
-		_layers_panel.visible = _view == View.CARTE
+		_layers_panel.visible = _view == View.CARTE and _layers_open
 		_camera.stop_follow()
 		if _world_view.adventurers != null:
 			_world_view.adventurers.selected = -1)
@@ -563,9 +590,9 @@ func debug_panel() -> DebugPanel:
 ## Under the figures bar, from the tools' left edge to the sheet's column, down to the status bar.
 func _place_registry() -> void:
 	var top := _hud.position.y + _hud.size.y + REGISTRY_GAP
-	_registry.position = Vector2(_tool_panel.position.x, top)
+	_registry.position = Vector2(12.0, top)
 	_registry.size = Vector2(minf(PlayerRegistry.MAX_WIDTH, size.x - PlayerRegistry.SIDE_ROOM),
-		maxf(0.0, size.y - TOOL_PANEL_BOTTOM_MARGIN - top))
+		maxf(0.0, size.y - DOCK_ROOM - top))
 
 
 ## Opens an adventurer's sheet, in the Joueurs view.
@@ -583,7 +610,7 @@ func sheet() -> AdventurerSheet:
 
 ## The figures bar follows the right edge of the tool panel.
 func _place_sim_hud() -> void:
-	_hud.position = Vector2(_tool_panel.position.x + _tool_panel.size.x + 12.0, TOOL_PANEL_TOP)
+	_hud.position = Vector2(12.0, TOOL_PANEL_TOP)
 
 
 func _build_race_editor() -> void:
@@ -611,8 +638,9 @@ func set_view(v: int) -> void:
 	var races := v == View.RACES
 	var players := v == View.JOUEURS
 	_race_editor.visible = races
-	_tool_panel.visible = v == View.CARTE
-	_layers_panel.visible = v == View.CARTE
+	_tool_rail.visible = v == View.CARTE
+	_tool_panel.set_shown(v == View.CARTE)
+	_layers_panel.visible = v == View.CARTE and _layers_open
 	_hud.visible = not races
 	_clock.visible = not races
 	_registry_dim.visible = players
@@ -843,8 +871,9 @@ func _set_tool(t: int) -> void:
 	_world_view.set_decor_ghost(null)
 	_world_view.set_selection_rect(Rect2(), false)
 	_ghost = null
-	if _tool_buttons.size() > t:
-		_tool_buttons[t].set_pressed_no_signal(true)
+	if _tool_rail != null:
+		_tool_rail.set_tool(t)
+		_tool_panel.show_tool(t, TOOL_LABELS.filter(func(e): return e[0] == t)[0][1])
 	_update_settings_visibility()
 
 
@@ -1208,13 +1237,19 @@ func _detail_list(checks: Array[CheckBox], pressed: bool) -> ScrollContainer:
 		if defs.is_empty():
 			continue
 		var title := _label(DetailTypeDef.FAMILY_TITLES[f])
-		title.add_theme_color_override("font_color", SimTheme.FROST)
+		title.add_theme_color_override("font_color", SimTheme.FROST_3)
+		title.add_theme_font_size_override("font_size", 12)
 		list.add_child(title)
+		var chips := HFlowContainer.new()
+		chips.add_theme_constant_override("h_separation", 6)
+		chips.add_theme_constant_override("v_separation", 6)
+		list.add_child(chips)
 		for d in defs:
 			var cb := CheckBox.new()
 			cb.text = d.name
 			cb.button_pressed = pressed
-			list.add_child(cb)
+			cb.focus_mode = Control.FOCUS_NONE
+			chips.add_child(cb)
 			checks.append(cb)
 			if fill_ids:
 				_detail_ids.append(d.id)

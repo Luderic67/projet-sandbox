@@ -181,7 +181,7 @@ func test_details_groupes_par_famille():
 		titles.append(n.text)
 	for t in ["Plantes", "Objets posés", "Traces au sol", "Eau et glace"]:
 		assert_true(titles.has(t), t)
-	assert_true(ui._detail_checks[0].get_parent().get_parent() is ScrollContainer)
+	assert_true(ui._detail_checks[0].get_parent().get_parent().get_parent() is ScrollContainer) # chips in a flow, in the scroll
 	ui._detail_checks[ui._detail_ids.find("ornieres")].button_pressed = true
 	ui._detail_checks[ui._detail_ids.find("flaques")].button_pressed = true
 	assert_eq(ui.brush_settings().detail_ids, PackedStringArray(["ornieres", "flaques"]))
