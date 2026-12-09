@@ -1,15 +1,15 @@
 class_name RaceEditor
 extends PanelContainer
-## The « Races » tab (spec « L'éditeur de races », ADR-0016 §4), in three columns:
-##   left (210 px): the world's races with a portrait each, « + Race », « Dupliquer », « Supprimer » (confirmed) and
-##     « Race surprise »;
+## The Races view (spec « La vue Races », ADR-0016 §4, ADR-0019), in three columns:
+##   left (240 px, glass): the world's races with a portrait each, then « Nouvelle race », « Dupliquer », « Aléatoire »
+##     (a race drawn at random) and « Supprimer » (red brick, confirmed);
 ##   centre: the RacePreview;
 ##   right (380 px): the chosen race's name, its body settings in %, its three palettes (a swatch per colour, right
 ##     click to remove, « + » to add) and its ten parts (« n / m » and one chip per variant).
 ## Every change goes through the session. On races_changed the widgets are updated in place (a drag or an open
 ## colour picker survives); on world_replaced the first race is chosen.
 
-const LEFT_WIDTH := 210.0
+const LEFT_WIDTH := 240.0
 const RIGHT_WIDTH := 380.0
 const SETTINGS := [["taille", "Taille", 70, 140, ""], ["carrure", "Carrure", 70, 140, ""], ["tete", "Tête", 80, 125, ""],
 	["ecart", "Écart de taille", 0, 20, "± "]]
@@ -20,6 +20,8 @@ var selected_id := -1
 var _session: WorldSession
 var _world: WorldData
 var _list: ItemList
+var _left: PanelContainer
+var _right: PanelContainer
 var _list_ids: Array[int] = []
 var _add_btn: Button
 var _duplicate_btn: Button
@@ -42,8 +44,9 @@ func setup(session: WorldSession, atlas: CharacterAtlas) -> void:
 		atlas = CharacterAtlas.new()
 		add_child(atlas)
 		atlas.build(parts)
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new()) # the night behind is the editor's
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 0)
+	row.add_theme_constant_override("separation", 12)
 	add_child(row)
 	row.add_child(_build_left())
 	_preview = RacePreview.new()
@@ -57,6 +60,14 @@ func setup(session: WorldSession, atlas: CharacterAtlas) -> void:
 
 func race_list() -> ItemList:
 	return _list
+
+
+func left_panel() -> PanelContainer:
+	return _left
+
+
+func right_panel() -> PanelContainer:
+	return _right
 
 
 func add_button() -> Button:
@@ -146,24 +157,30 @@ func remove_color(key: String, index: int) -> void:
 # --- Building ---------------------------------------------------------------------------------------------
 
 func _build_left() -> Control:
-	var panel := PanelContainer.new()
+	var panel := _glass()
 	panel.custom_minimum_size = Vector2(LEFT_WIDTH, 0)
+	_left = panel
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 8)
 	panel.add_child(col)
-	col.add_child(_heading("Races du monde"))
+	col.add_child(_heading("Races du monde", true))
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.fixed_icon_size = Vector2i(28, 36)
 	_list.icon_mode = ItemList.ICON_MODE_LEFT
 	_list.item_selected.connect(func(i: int): select(_list_ids[i]))
 	col.add_child(_list)
-	var buttons := HFlowContainer.new()
+	var buttons := GridContainer.new()
+	buttons.columns = 2
+	buttons.add_theme_constant_override("h_separation", 6)
+	buttons.add_theme_constant_override("v_separation", 6)
 	col.add_child(buttons)
-	_add_btn = _button(buttons, "+ Race", func(): select(_session.add_race()))
-	_duplicate_btn = _button(buttons, "Dupliquer", func(): select(_session.duplicate_race(selected_id)))
-	_delete_btn = _button(buttons, "Supprimer", _ask_delete)
-	_surprise_btn = _button(buttons, "Race surprise", func(): select(_session.surprise_race()))
+	_add_btn = _button(buttons, "Nouvelle race", func(): select(_session.add_race()), "plus")
+	_duplicate_btn = _button(buttons, "Dupliquer", func(): select(_session.duplicate_race(selected_id)), "copy")
+	_surprise_btn = _button(buttons, "Aléatoire", func(): select(_session.surprise_race()), "dice-5")
+	_surprise_btn.tooltip_text = "Une race tirée au hasard, comme point de départ"
+	_delete_btn = _button(buttons, "Supprimer", _ask_delete, "bin")
+	EditorUI._style_danger(_delete_btn)
 	var note := Label.new()
 	note.text = "Un nouveau monde part de quatre races d'exemple, qu'on garde, modifie ou supprime."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -177,13 +194,15 @@ func _build_left() -> Control:
 
 
 func _build_right() -> Control:
+	_right = _glass()
+	_right.custom_minimum_size = Vector2(RIGHT_WIDTH, 0)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(RIGHT_WIDTH, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_right.add_child(scroll)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
+		margin.add_theme_constant_override("margin_" + side, 4)
 	scroll.add_child(margin)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -251,6 +270,7 @@ func _build_right() -> Control:
 		for v in parts.variant_ids(part):
 			var b := Button.new()
 			b.text = parts.variant(part, v)["name"]
+			b.theme_type_variation = "CheckBox" # chips
 			b.toggle_mode = true
 			b.focus_mode = Control.FOCUS_NONE
 			var vid: String = v
@@ -259,7 +279,7 @@ func _build_right() -> Control:
 			flow.add_child(b)
 			chips[v] = b
 		_chips[part] = chips
-	return scroll
+	return _right
 
 
 # --- World and race ---------------------------------------------------------------------------------------
@@ -345,7 +365,8 @@ func _sync_palette(key: String) -> void:
 		b.queue_free()
 	while buttons.size() < colors.size():
 		var b := ColorPickerButton.new()
-		b.custom_minimum_size = Vector2(22, 22)
+		b.custom_minimum_size = Vector2(26, 26)
+		SimTheme.style_swatch(b)
 		b.edit_alpha = false
 		b.tooltip_text = "Clic droit : retirer"
 		b.color_changed.connect(func(c: Color): _on_swatch(key, b, c))
@@ -420,13 +441,28 @@ func _ask_delete() -> void:
 func _heading(text: String, accent := false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", SimTheme.FROST if accent else SimTheme.FROST)
+	l.add_theme_color_override("font_color", SimTheme.FROST)
+	if accent:
+		l.add_theme_font_override("font", SimTheme.font(true))
+		l.add_theme_font_size_override("font_size", 15)
 	return l
 
 
-func _button(parent: Control, text: String, on_pressed: Callable) -> Button:
+func _glass() -> PanelContainer:
+	var p := PanelContainer.new()
+	var box := SimTheme.glass_box(16)
+	box.set_content_margin_all(14)
+	p.add_theme_stylebox_override("panel", box)
+	return p
+
+
+func _button(parent: Control, text: String, on_pressed: Callable, icon_name := "") -> Button:
 	var b := Button.new()
 	b.text = text
+	if icon_name != "":
+		b.icon = Icons.texture(icon_name, 16.0)
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(on_pressed)
 	parent.add_child(b)
 	return b

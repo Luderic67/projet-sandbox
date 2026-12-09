@@ -13,6 +13,7 @@ const TOOL_PANEL_BOTTOM_MARGIN := 44.0 # status bar and a gap
 const DOCK_BOTTOM := 36.0 # the dock's gap above the bottom edge (the status bar is under it)
 const DOCK_ROOM := DOCK_BOTTOM + MenuDock.BUTTON_SIZE.y + 12.0 + 10.0 # what the dock takes at the bottom, and a gap
 const UNDER_WORLD := TOOL_PANEL_TOP + ClockChip.HEIGHT + 10.0 # the right column starts under the world block
+const UNDER_HUD := TOOL_PANEL_TOP + 64.0 + 10.0 # the left column (rail, races list) starts under the figures bar
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
 		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
 		[Tool.DECOR_PLACE, "Poser un décor"], [Tool.DECOR_BRUSH, "Pinceau de décor"], [Tool.SELECT, "Sélection"],
@@ -29,6 +30,7 @@ var _dock: MenuDock
 ## Tests: the adventurer a click picks, instead of the one under the mouse (-1: none).
 var _pick_override := -1
 var _race_editor: RaceEditor
+var _race_backdrop: ColorRect
 var _status_bar: PanelContainer
 
 var _status: Label
@@ -198,7 +200,7 @@ func dock() -> MenuDock:
 
 func _build_tool_panel() -> void:
 	_tool_rail = ToolRail.new()
-	_tool_rail.position = Vector2(12, TOOL_PANEL_TOP + HUD_HEIGHT + 10.0)
+	_tool_rail.position = Vector2(12, UNDER_HUD)
 	add_child(_tool_rail)
 	_tool_rail.tool_picked.connect(_set_tool)
 	_tool_rail.layers_toggled.connect(func(on):
@@ -614,10 +616,19 @@ func _place_sim_hud() -> void:
 
 
 func _build_race_editor() -> void:
+	_race_backdrop = ColorRect.new() # the night behind the Races view, under every panel
+	_race_backdrop.color = SimTheme.NIGHT
+	_race_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_race_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_race_backdrop.visible = false
+	add_child(_race_backdrop)
+	move_child(_race_backdrop, 1)
 	_race_editor = RaceEditor.new()
 	_race_editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_race_editor.offset_top = TOOL_PANEL_TOP - 8.0
-	_race_editor.offset_bottom = -TOOL_PANEL_BOTTOM_MARGIN + 12.0
+	_race_editor.offset_top = UNDER_HUD
+	_race_editor.offset_bottom = -DOCK_ROOM
+	_race_editor.offset_left = 12.0
+	_race_editor.offset_right = -12.0
 	_race_editor.visible = false
 	add_child(_race_editor)
 	_race_editor.setup(_session, _world_view.character_atlas())
@@ -638,11 +649,10 @@ func set_view(v: int) -> void:
 	var races := v == View.RACES
 	var players := v == View.JOUEURS
 	_race_editor.visible = races
+	_race_backdrop.visible = races
 	_tool_rail.visible = v == View.CARTE
 	_tool_panel.set_shown(v == View.CARTE)
 	_layers_panel.visible = v == View.CARTE and _layers_open
-	_hud.visible = not races
-	_clock.visible = not races
 	_registry_dim.visible = players
 	if _registry.visible != players:
 		_registry.visible = players

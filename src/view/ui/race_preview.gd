@@ -38,6 +38,8 @@ var _dir_buttons: Array[Button] = []
 var _anim_buttons: Array[Button] = []
 var _view_buttons: Array[Button] = []
 var _legend: Label
+var _bar_box: PanelContainer
+var _vignette: TextureRect
 var _anchor_box: CheckBox
 var _portraits := {} # race id -> {viewport, view}
 var _empty_icon: ImageTexture
@@ -46,15 +48,16 @@ var _empty_icon: ImageTexture
 func setup(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 	_parts = parts
 	_atlas = atlas
-	add_theme_constant_override("separation", 0)
-	var top := _bar()
-	add_child(top)
+	add_theme_constant_override("separation", 10)
+	_bar_box = _bar()
+	var top := _bar_box.get_child(0) as HFlowContainer
 	top.add_child(_title("Direction"))
 	var dg := ButtonGroup.new()
 	for entry in [[D.FACE, "Face"], [D.PROFIL, "Profil"], [D.DOS, "Dos"]]:
 		var d: int = entry[0]
 		_dir_buttons.append(_toggle(top, entry[1], dg, d == _dir, func(): set_dir(d)))
-	top.add_child(_title("   Animation"))
+	top.add_child(_gap())
+	top.add_child(_title("Animation"))
 	var ag := ButtonGroup.new()
 	for entry in [[A.REPOS, "Repos"], [A.MARCHE, "Marche"], [A.COURSE, "Course"], [A.INTERACTION, "Interaction"]]:
 		var a: int = entry[0]
@@ -65,6 +68,13 @@ func setup(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 	_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_container.resized.connect(func(): _layout.call_deferred())
 	add_child(_container)
+	_vignette = TextureRect.new()
+	_vignette.texture = _night_vignette()
+	_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_container.add_child(_vignette)
 	_viewport = SubViewport.new()
 	_viewport.disable_3d = true
 	_viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -77,17 +87,21 @@ func setup(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 	_overlay = _Overlay.new()
 	_overlay.preview = self
 	_viewport.add_child(_overlay)
-	var bottom := _bar()
-	add_child(bottom)
-	var reroll := Button.new()
-	reroll.text = "🎲 Retirer"
-	reroll.pressed.connect(roll)
-	bottom.add_child(reroll)
-	bottom.add_child(_title("   Vue"))
+	var bottom := top
+	bottom.add_child(_gap())
+	bottom.add_child(_title("Vue"))
 	var vg := ButtonGroup.new()
 	for entry in [[View.INDIVIDUS, "Individus"], [View.GROUPES, "Groupes"]]:
 		var v: int = entry[0]
 		_view_buttons.append(_toggle(bottom, entry[1], vg, v == _view_mode, func(): set_view_mode(v)))
+	bottom.add_child(_gap())
+	var reroll := Button.new()
+	reroll.text = "Retirer la foule"
+	reroll.icon = Icons.texture("dice-5", 16.0)
+	reroll.tooltip_text = "Tirer d'autres individus"
+	reroll.focus_mode = Control.FOCUS_NONE
+	reroll.pressed.connect(roll)
+	bottom.add_child(reroll)
 	var anchor := CheckBox.new()
 	anchor.text = "Montrer le repère"
 	anchor.toggled.connect(set_show_anchor)
@@ -95,9 +109,11 @@ func setup(parts: RacePartRegistry, atlas: CharacterAtlas) -> void:
 	_anchor_box = anchor
 	_legend = Label.new()
 	_legend.add_theme_color_override("font_color", SimTheme.FROST_3)
-	_legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_legend.clip_text = true
-	bottom.add_child(_legend)
+	_legend.add_theme_font_size_override("font_size", 12)
+	_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_bar_box)
+	add_child(_legend)
 	atlas.built.connect(_refresh_portraits)
 	roll()
 
@@ -292,16 +308,55 @@ func _sync_buttons() -> void:
 		_view_buttons[i].set_pressed_no_signal(i == _view_mode)
 
 
-func _bar() -> HBoxContainer:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 6)
-	return bar
+## The bar under the scene: a glass pill whose controls wrap on narrow windows.
+func _bar() -> PanelContainer:
+	var pill := PanelContainer.new()
+	var box := SimTheme.glass_box(16)
+	box.set_content_margin_all(8)
+	pill.add_theme_stylebox_override("panel", box)
+	var flow := HFlowContainer.new()
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	pill.add_child(flow)
+	return pill
+
+
+func _gap() -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(14, 0)
+	return c
+
+
+## The scene fades to night at its edges (the mockup's vignette).
+static func _night_vignette() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.62, 0.86, 1.0])
+	var n := SimTheme.NIGHT
+	g.colors = PackedColorArray([Color(n, 0.0), Color(n, 0.0), Color(n, 0.6), Color(n, 0.95)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 256
+	t.height = 256
+	return t
+
+
+func bar() -> PanelContainer:
+	return _bar_box
+
+
+func scene() -> SubViewportContainer:
+	return _container
 
 
 func _title(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_color_override("font_color", SimTheme.FROST)
+	l.add_theme_color_override("font_color", SimTheme.FROST_2)
+	l.add_theme_font_size_override("font_size", 12)
 	return l
 
 
@@ -309,6 +364,7 @@ func _toggle(parent: Control, text: String, group: ButtonGroup, pressed: bool, o
 	var b := Button.new()
 	b.text = text
 	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
 	b.button_group = group
 	b.button_pressed = pressed
 	b.pressed.connect(on_pressed)

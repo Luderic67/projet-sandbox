@@ -64,7 +64,8 @@ func _add_row(list: VBoxContainer, d: DecorTypeDef) -> void:
 	check.button_pressed = d.id == DEFAULT_TYPE
 	line.add_child(check)
 	var picker := ColorPickerButton.new()
-	picker.custom_minimum_size = Vector2(26, 20)
+	picker.custom_minimum_size = Vector2(26, 22)
+	SimTheme.style_swatch(picker)
 	picker.edit_alpha = false
 	picker.color = d.couleur
 	picker.tooltip_text = "Couleur"

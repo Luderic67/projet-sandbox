@@ -70,7 +70,7 @@ func test_ajouter_une_race_la_choisit():
 	assert_eq(e.race_list().get_selected_items(), PackedInt32Array([4]))
 
 
-func test_dupliquer_et_race_surprise():
+func test_dupliquer_et_aleatoire():
 	var s := _session()
 	var e := _editor(s)
 	e.select(2)
@@ -224,3 +224,76 @@ func test_un_seul_joueur_au_singulier():
 	e.select(first)
 	e.delete_button().pressed.emit()
 	assert_eq(e.confirm_dialog().text, "1 joueur joue cette race : il quittera le jeu.")
+
+
+func _texts(n: Node) -> Array:
+	var out := []
+	for b in n.find_children("*", "Button", true, false):
+		out.append((b as Button).text)
+	return out
+
+
+func test_liste_a_gauche_portrait_et_nom():
+	var s := _session()
+	var e := _editor(s)
+	e.size = Vector2(1600, 800)
+	assert_eq(e.race_list().get_item_text(0), s.world.races[0].name)
+	assert_not_null(e.race_list().get_item_icon(0))
+	assert_true(e.left_panel().get_index() < e.preview().get_index())
+	assert_true(e.left_panel().get_theme_stylebox("panel") is StyleBoxFlat)
+
+
+func test_actions_nouvelle_dupliquer_aleatoire_supprimer():
+	var s := _session()
+	var e := _editor(s)
+	assert_eq(e.add_button().text, "Nouvelle race")
+	assert_eq(e.duplicate_button().text, "Dupliquer")
+	assert_eq(e.surprise_button().text, "Aléatoire")
+	assert_eq(e.delete_button().text, "Supprimer")
+	for b in [e.add_button(), e.duplicate_button(), e.surprise_button(), e.delete_button()]:
+		assert_not_null(b.icon, b.text)
+	assert_eq((e.delete_button().get_theme_stylebox("normal") as StyleBoxFlat).bg_color, SimTheme.BRICK)
+	assert_false(_texts(e).has("Race surprise"))
+
+
+func test_barre_sous_la_scene():
+	var s := _session()
+	var p := _editor(s).preview()
+	var bar := p.bar()
+	assert_true(bar.get_index() > p.scene().get_index())
+	var texts := _texts(bar)
+	for t in ["Face", "Profil", "Dos", "Repos", "Marche", "Course", "Interaction", "Individus", "Groupes",
+			"Retirer la foule"]:
+		assert_true(texts.has(t), t)
+	var labels := []
+	for l in bar.find_children("*", "Label", true, false):
+		labels.append((l as Label).text.strip_edges())
+	for t in ["Direction", "Animation", "Vue"]:
+		assert_true(labels.has(t), t)
+
+
+func test_reglages_a_droite_corps_couleurs_pieces():
+	var s := _session()
+	var e := _editor(s)
+	assert_true(e.right_panel().get_index() > e.preview().get_index())
+	var labels := []
+	for l in e.right_panel().find_children("*", "Label", true, false):
+		labels.append((l as Label).text)
+	for t in ["Corps", "Couleurs", "Peaux", "Tenues"]:
+		assert_true(labels.has(t), t)
+	for i in 12:
+		e.add_color("tenues")
+	assert_eq(s.world.race_by_id(e.selected_id).tenues.size(), RaceDef.MAX_COLORS)
+	assert_eq(RaceDef.MAX_COLORS, 8)
+
+
+func test_haut_et_dock_restent_visibles():
+	var ui := _ui(_session())
+	ui.set_view(EditorUI.View.RACES)
+	assert_true(ui._hud.visible)
+	assert_true(ui._clock.visible)
+	assert_true(ui._bell.visible)
+	assert_true(ui._world_menu.visible)
+	assert_true(ui.dock().visible)
+	assert_true(ui._race_editor.offset_top >= EditorUI.UNDER_HUD - 1.0)
+	assert_true(ui._race_editor.offset_bottom <= -EditorUI.DOCK_ROOM + 1.0)

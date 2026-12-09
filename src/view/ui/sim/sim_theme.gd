@@ -276,3 +276,18 @@ static func _switch(on: bool) -> ImageTexture:
 			var k := clampf(H / 2.0 - 2.5 - p.distance_to(thumb), 0.0, 1.0)
 			img.set_pixel(x, y, col.lerp(Color.WHITE, k) if k > 0.0 else col)
 	return ImageTexture.create_from_image(img)
+
+
+## A colour swatch: the colour fills the button but a thin rim (the buttons' margins would hide it otherwise).
+static func style_swatch(b: ColorPickerButton) -> void:
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(FROST, 0.12)
+		s.set_corner_radius_all(7)
+		s.set_content_margin_all(2)
+		if state == "hover" or state == "pressed":
+			s.set_border_width_all(1)
+			s.border_color = Color(1, 1, 1, 0.6)
+		elif state == "focus":
+			s.draw_center = false
+		b.add_theme_stylebox_override(state, s)
