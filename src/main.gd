@@ -67,7 +67,7 @@ func _ready() -> void:
 		if a.begins_with("--tool=") and OS.is_debug_build(): # debug: opens on a tool (EditorUI.Tool index)
 			ui._set_tool(a.trim_prefix("--tool=").to_int())
 		if a == "--tab=races" and OS.is_debug_build(): # debug: opens on the race editor
-			ui.set_tab(EditorUI.Tab.RACES)
+			ui.set_view(EditorUI.View.RACES)
 		if a == "--dialog=nouveau" and OS.is_debug_build(): # debug: opens « Nouveau monde »
 			ui._open_new_dialog()
 		if a == "--dialog=charger" and OS.is_debug_build(): # debug: opens « Charger un monde »

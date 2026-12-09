@@ -30,7 +30,7 @@ func _session() -> WorldSession:
 
 func _editor(s: WorldSession) -> RaceEditor:
 	var ui := _ui(s)
-	ui.set_tab(EditorUI.Tab.RACES)
+	ui.set_view(EditorUI.View.RACES)
 	return ui._race_editor
 
 
@@ -38,13 +38,13 @@ func test_onglet_races_cache_la_carte():
 	var s := _session()
 	var ui := _ui(s)
 	assert_false(ui._race_editor.visible)
-	ui.set_tab(EditorUI.Tab.RACES)
+	ui.set_view(EditorUI.View.RACES)
 	assert_true(ui._race_editor.visible)
 	assert_false(ui._tool_panel.visible)
 	assert_false(ui._layers_panel.visible)
 	assert_false(ui._world_view.visible)
 	assert_false(ui._camera.is_processing_unhandled_input())
-	ui.set_tab(EditorUI.Tab.CARTE)
+	ui.set_view(EditorUI.View.CARTE)
 	assert_false(ui._race_editor.visible)
 	assert_true(ui._tool_panel.visible)
 	assert_true(ui._layers_panel.visible)
@@ -175,14 +175,14 @@ func test_l_apercu_montre_la_race_choisie():
 func test_l_apercu_cache_ne_travaille_pas():
 	var s := _session()
 	var ui := _ui(s)
-	ui.set_tab(EditorUI.Tab.RACES)
+	ui.set_view(EditorUI.View.RACES)
 	var p := ui._race_editor.preview()
 	p.set_view_mode(RacePreview.View.GROUPES)
 	var band: CharacterGroup = p.character_view().groups()[3]
 	var before := band.foot
 	p._process(0.5)
 	assert_true(band.foot != before)
-	ui.set_tab(EditorUI.Tab.CARTE)
+	ui.set_view(EditorUI.View.CARTE)
 	before = band.foot
 	p._process(0.5)
 	assert_eq(band.foot, before)

@@ -3,13 +3,14 @@ extends Control
 ## Editing interface: menu, tools and their settings, status bar, dialogs. Delegates every change to WorldSession.
 
 enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, DECOR_PLACE, DECOR_BRUSH, SELECT, MANNEQUIN }
-## The two tabs of the top bar (ADR-0016 §4): the map, or the race editor in full screen.
-enum Tab { CARTE, RACES }
+## The three views of the dock (ADR-0019 §3): the map, the race editor, the players (registry and sheet).
+enum View { CARTE, RACES, JOUEURS }
 
 const NOTICE_SECONDS := 4.0
 const FILL_PROGRESS_DELAY := 0.3
-const TOOL_PANEL_TOP := 56.0
+const TOOL_PANEL_TOP := 12.0
 const TOOL_PANEL_BOTTOM_MARGIN := 44.0 # status bar and a gap
+const DOCK_BOTTOM := 36.0 # the dock's gap above the bottom edge (the status bar is under it)
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
 		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
 		[Tool.DECOR_PLACE, "Poser un décor"], [Tool.DECOR_BRUSH, "Pinceau de décor"], [Tool.SELECT, "Sélection"],
@@ -19,10 +20,13 @@ var _session: WorldSession
 var _world_view: WorldView
 var _camera: CameraController
 var _tool := Tool.NAVIGATE
-var _tab := Tab.CARTE
-var _tab_buttons: Array[Button] = []
+var _view := View.CARTE
+## The view J and the registry's cross go back to.
+var _prev_view := View.CARTE
+var _dock: MenuDock
+## Tests: the adventurer a click picks, instead of the one under the mouse (-1: none).
+var _pick_override := -1
 var _race_editor: RaceEditor
-var _top_bar: PanelContainer
 var _status_bar: PanelContainer
 
 var _status: Label
@@ -102,10 +106,8 @@ var _sim_settings: SimSettingsPanel
 var _sheet: AdventurerSheet
 var _registry: PlayerRegistry
 var _registry_dim: ColorRect
-var _players_btn: Button
 ## Dev mode (ADR-0018 §1): the debug tools exist only then. Read at setup(); tests may set it before.
 var dev_mode := OS.is_debug_build()
-var _debug_btn: Button
 var _debug_panel: DebugPanel
 const SHEET_MARGIN := 12.0
 const PICK_RADIUS := 10.0 # screen pixels around an adventurer's feet
@@ -124,7 +126,6 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	add_child(_bubbles)
 	_bubbles.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bubbles.bind(session, world_view.adventurers, camera)
-	_build_top_bar()
 	_build_tool_panel()
 	_build_layers_panel()
 	_build_status_bar()
@@ -134,6 +135,7 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 	if dev_mode:
 		_build_debug()
 	_build_race_editor()
+	_build_dock_and_world()
 	_build_dialogs()
 	get_tree().auto_accept_quit = false # closing goes through request_quit()
 	_session.history.changed.connect(_refresh)
@@ -152,48 +154,29 @@ func setup(session: WorldSession, world_view: WorldView, camera: CameraControlle
 
 # --- Building -----------------------------------------------------------------
 
-func _build_top_bar() -> void:
-	var bar := PanelContainer.new()
-	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	add_child(bar)
-	_top_bar = bar
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	bar.add_child(row)
-	var tabs := ButtonGroup.new()
-	for entry in [[Tab.CARTE, "Carte"], [Tab.RACES, "Races"]]:
-		var b := Button.new()
-		b.text = entry[1]
-		b.toggle_mode = true
-		b.button_group = tabs
-		b.button_pressed = entry[0] == _tab
-		var t: int = entry[0]
-		b.pressed.connect(func(): set_tab(t))
-		row.add_child(b)
-		_tab_buttons.append(b)
-	_players_btn = Button.new()
-	_players_btn.text = "Joueurs"
-	_players_btn.toggle_mode = true
-	_players_btn.focus_mode = Control.FOCUS_NONE
-	_players_btn.tooltip_text = "Registre des joueurs (J)"
-	_players_btn.pressed.connect(func(): toggle_registry())
-	row.add_child(_players_btn)
-	if dev_mode:
-		_debug_btn = Button.new()
-		_debug_btn.text = "Debug"
-		_debug_btn.toggle_mode = true
-		_debug_btn.focus_mode = Control.FOCUS_NONE
-		_debug_btn.tooltip_text = "Outils de debug (mode dev seulement)"
-		_debug_btn.pressed.connect(func(): toggle_debug())
-		row.add_child(_debug_btn)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer)
+## The dock of the views at the bottom centre, the world (undo, redo, name and menu) at the top right.
+func _build_dock_and_world() -> void:
+	_dock = MenuDock.new(dev_mode)
+	_dock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_dock.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_dock.offset_bottom = -DOCK_BOTTOM
+	add_child(_dock)
+	_dock.view_requested.connect(func(v): set_view(_prev_view if v == View.JOUEURS and _view == View.JOUEURS else v))
+	_dock.debug_toggled.connect(func(): toggle_debug())
 	_world_menu = WorldMenu.new(_session)
+	_world_menu.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_world_menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_world_menu.offset_right = -12.0
+	_world_menu.offset_top = TOOL_PANEL_TOP
 	_world_menu.new_requested.connect(func(): _guard_unsaved(_open_new_dialog))
 	_world_menu.load_requested.connect(func(): _guard_unsaved(_open_load_dialog))
 	_world_menu.save_requested.connect(_save)
-	row.add_child(_world_menu)
+	add_child(_world_menu)
+
+
+func dock() -> MenuDock:
+	return _dock
 
 
 func _build_tool_panel() -> void:
@@ -497,7 +480,7 @@ func _build_sheet() -> void:
 		if _world_view.adventurers != null:
 			_world_view.adventurers.selected = id)
 	_sheet.closed.connect(func():
-		_layers_panel.visible = _tab == Tab.CARTE
+		_layers_panel.visible = _view == View.CARTE
 		_camera.stop_follow()
 		if _world_view.adventurers != null:
 			_world_view.adventurers.selected = -1)
@@ -525,21 +508,15 @@ func _build_registry() -> void:
 	_registry.bind(_session, _world_view.character_atlas())
 	_registry.row_clicked.connect(open_sheet)
 	_registry.visibility_changed.connect(func():
-		_registry_dim.visible = _registry.visible
-		_players_btn.set_pressed_no_signal(_registry.visible)
-		_tool_panel.visible = _tab == Tab.CARTE and not _registry.visible)
+		if not _registry.visible and _view == View.JOUEURS:
+			set_view(_prev_view)) # the registry's cross closes the view
 	_sheet.opened.connect(_registry.set_highlight)
 	_sheet.closed.connect(func(): _registry.set_highlight(-1))
 
 
-## Opens or closes the players' registry (J, the « Joueurs » button, its cross); it opens on the map.
+## Opens the Joueurs view, or closes it back to the previous view (J, the dock's « Joueurs »).
 func toggle_registry() -> void:
-	if not _registry.visible and _tab != Tab.CARTE:
-		set_tab(Tab.CARTE)
-		if _tab != Tab.CARTE:
-			_players_btn.set_pressed_no_signal(false)
-			return
-	_registry.toggle()
+	set_view(_prev_view if _view == View.JOUEURS else View.JOUEURS)
 
 
 func registry() -> PlayerRegistry:
@@ -560,23 +537,23 @@ func _build_debug() -> void:
 	_debug_panel.visible = false
 	add_child(_debug_panel)
 	DebugActions.register(_debug_panel, _session)
-	_debug_panel.visibility_changed.connect(func(): _debug_btn.set_pressed_no_signal(_debug_panel.visible))
+	_debug_panel.visibility_changed.connect(func(): _dock.set_debug_on(_debug_panel.visible))
 
 
 ## Opens or closes the debug panel (the « Debug » button); it opens on the map.
 func toggle_debug() -> void:
 	if _debug_panel == null:
 		return
-	if not _debug_panel.visible and _tab != Tab.CARTE:
-		set_tab(Tab.CARTE)
-		if _tab != Tab.CARTE:
-			_debug_btn.set_pressed_no_signal(false)
+	if not _debug_panel.visible and _view == View.RACES:
+		set_view(View.CARTE)
+		if _view == View.RACES:
+			_dock.set_debug_on(false)
 			return
 	_debug_panel.visible = not _debug_panel.visible
 
 
 func debug_button() -> Button:
-	return _debug_btn
+	return _dock.debug_button()
 
 
 func debug_panel() -> DebugPanel:
@@ -591,10 +568,12 @@ func _place_registry() -> void:
 		maxf(0.0, size.y - TOOL_PANEL_BOTTOM_MARGIN - top))
 
 
-## Opens an adventurer's sheet (the map, the registry).
+## Opens an adventurer's sheet, in the Joueurs view.
 func open_sheet(id: int) -> void:
-	if _tab != Tab.CARTE:
-		set_tab(Tab.CARTE)
+	if _view != View.JOUEURS:
+		set_view(View.JOUEURS)
+		if _view != View.JOUEURS:
+			return
 	_sheet.open(id)
 
 
@@ -617,31 +596,45 @@ func _build_race_editor() -> void:
 	_race_editor.setup(_session, _world_view.character_atlas())
 
 
-## Shows the map or the race editor. Ignored while a fill or a load is running.
-func set_tab(t: int) -> void:
+## Shows a view of the dock (ADR-0019 §3). Ignored while a fill or a load is running.
+## - Carte: the map, its tools and layers; no sheet.
+## - Races: the race editor in place of the map.
+## - Joueurs: the map darkened, the registry on the left and the sheet on the right; the tools and layers step aside.
+func set_view(v: int) -> void:
 	if _session.is_busy():
-		_tab_buttons[_tab].set_pressed_no_signal(true)
+		_dock.set_current(_view)
 		return
-	_tab = t
-	var races := t == Tab.RACES
-	_tab_buttons[t].set_pressed_no_signal(true)
+	if v == View.JOUEURS and _view != View.JOUEURS:
+		_prev_view = _view
+	_view = v
+	_dock.set_current(v)
+	var races := v == View.RACES
+	var players := v == View.JOUEURS
 	_race_editor.visible = races
-	_tool_panel.visible = not races
-	_layers_panel.visible = not races
+	_tool_panel.visible = v == View.CARTE
+	_layers_panel.visible = v == View.CARTE
 	_hud.visible = not races
 	_clock.visible = not races
+	_registry_dim.visible = players
+	if _registry.visible != players:
+		_registry.visible = players
+	if not players:
+		_sheet.close()
 	if races:
 		_sim_settings.visible = false
-		_sheet.close()
-		_registry.visible = false
 		if _debug_panel != null:
 			_debug_panel.visible = false
 	_world_view.visible = not races
 	_camera.set_process_unhandled_input(not races)
 	_camera.set_process(not races)
-	if races:
+	if v != View.CARTE:
 		_world_view.set_mannequin_ghost(Vector2.ZERO, -1, false)
 		_world_view.set_brush_cursor(Vector2.ZERO, 0.0, false)
+		_world_view.set_hover_chunk(Vector2i.ZERO, false)
+
+
+func current_view() -> int:
+	return _view
 
 
 func _build_status_bar() -> void:
@@ -1050,6 +1043,25 @@ func _input(event: InputEvent) -> void:
 		_end_stroke()
 
 
+## The adventurer under pos (or the one a test chose), -1 if none.
+func _pick_adventurer(pos: Vector2) -> int:
+	if _pick_override >= 0:
+		return _pick_override
+	if _world_view.adventurers == null:
+		return -1
+	return _world_view.adventurers.pick(pos, PICK_RADIUS / _camera.zoom.x)
+
+
+## R turns the selected decors (Sélection tool, map view) rather than opening the races.
+func _rotating_selection() -> bool:
+	return _view == View.CARTE and _tool == Tool.SELECT and not _session.selection.is_empty()
+
+
+func _handled() -> void:
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
+
+
 ## True while a text field has the keyboard (Space then types a space).
 func _typing() -> bool:
 	if not is_inside_tree():
@@ -1060,9 +1072,16 @@ func _typing() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _session.is_busy() or _tab == Tab.RACES:
+		if _session.is_busy() or _view == View.RACES:
 			return
 		var pos := _world_view.get_global_mouse_position()
+		if _view == View.JOUEURS: # the tools step aside: a click picks an adventurer
+			var id := _pick_adventurer(pos)
+			if id < 0:
+				return # a click in the void leaves the sheet open
+			_sheet.open(id)
+			get_viewport().set_input_as_handled()
+			return
 		match _tool:
 			Tool.UNLOCK: _session.unlock_at(pos)
 			Tool.PAINT, Tool.ERASE, Tool.SMOOTH: _begin_stroke(pos)
@@ -1072,12 +1091,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Tool.DECOR_BRUSH: _begin_decor_stroke(pos)
 			Tool.SELECT: _begin_select(pos, (event as InputEventMouseButton).shift_pressed)
 			Tool.MANNEQUIN: _world_view.place_mannequin(pos, _mannequin_panel.race_id(), _mannequin_panel.crowd())
-			Tool.NAVIGATE:
-				var id := _world_view.adventurers.pick(pos, PICK_RADIUS / _camera.zoom.x) 						if _world_view.adventurers != null else -1
-				if id < 0:
-					return # a click in the void leaves the sheet open
-				_sheet.open(id)
-			_: return
+			_: return # Navigation: the camera drags; the map view opens no sheet (spec « Les aventuriers dans la vue Carte »)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_G \
 			and not (event as InputEventKey).ctrl_pressed and not get_viewport().gui_get_focus_owner() is LineEdit:
@@ -1085,14 +1099,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var k := event as InputEventKey
+		var plain := not k.ctrl_pressed and not k.alt_pressed and not _typing()
 		if k.keycode == KEY_ESCAPE and _sheet.visible:
 			_sheet.close()
-			if is_inside_tree():
-				get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_J and not k.ctrl_pressed and not k.alt_pressed and not _typing():
+			_handled()
+		elif k.keycode == KEY_ESCAPE and _view == View.JOUEURS:
+			set_view(View.CARTE)
+			_handled()
+		elif k.keycode == KEY_J and plain:
 			toggle_registry()
-			if is_inside_tree():
-				get_viewport().set_input_as_handled()
+			_handled()
+		elif k.keycode == KEY_C and plain:
+			set_view(View.CARTE)
+			_handled()
+		elif k.keycode == KEY_R and plain and not _rotating_selection():
+			set_view(View.RACES)
+			_handled()
 		elif k.ctrl_pressed:
 			match k.keycode:
 				KEY_N: _guard_unsaved(_open_new_dialog)
@@ -1120,7 +1142,7 @@ func _process(_delta: float) -> void:
 		_place_registry()
 	var mouse := _world_view.get_global_mouse_position()
 	var c := WorldData.chunk_coord_at(mouse)
-	if _tab == Tab.RACES:
+	if _view == View.RACES:
 		_status.text = _status_message if Time.get_ticks_msec() / 1000.0 < _status_message_until else ""
 		return
 	if _tool == Tool.UNLOCK:

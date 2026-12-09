@@ -188,7 +188,7 @@ func test_details_groupes_par_famille():
 
 
 func test_panneau_doutils_tient_entre_les_barres():
-	assert_almost_eq(EditorUI.tool_panel_height(1500.0, 900.0), 900.0 - 56.0 - 44.0 - 16.0) # scrolls
+	assert_almost_eq(EditorUI.tool_panel_height(1500.0, 900.0), 900.0 - EditorUI.TOOL_PANEL_TOP - EditorUI.TOOL_PANEL_BOTTOM_MARGIN - 16.0) # scrolls
 	assert_almost_eq(EditorUI.tool_panel_height(382.0, 1080.0), 382.0) # fits: its own height
 	assert_almost_eq(EditorUI.tool_panel_height(1500.0, 100.0), 120.0)
 	var s := WorldSession.new(tmp_dir())

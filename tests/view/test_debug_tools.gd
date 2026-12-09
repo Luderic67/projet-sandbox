@@ -71,11 +71,11 @@ func test_le_bouton_debug_ouvre_et_ferme_le_panneau():
 func test_les_races_cachent_le_panneau_et_debug_ramene_a_la_carte():
 	var ui := _make_ui(_session(3))
 	ui.toggle_debug()
-	ui.set_tab(EditorUI.Tab.RACES)
+	ui.set_view(EditorUI.View.RACES)
 	assert_false(ui.debug_panel().visible)
 	assert_false(ui.debug_button().button_pressed)
 	ui.toggle_debug()
-	assert_eq(ui._tab, EditorUI.Tab.CARTE)
+	assert_eq(ui.current_view(), EditorUI.View.CARTE)
 	assert_true(ui.debug_panel().visible)
 
 
