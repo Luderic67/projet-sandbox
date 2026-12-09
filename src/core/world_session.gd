@@ -122,7 +122,7 @@ func worlds_root() -> String:
 func load_world_dir(dir: String) -> WorldLoadResult:
 	if is_busy():
 		return WorldLoadResult.failed(MSG_BUSY)
-	var r := WorldSerializer.load_world(_worlds_root.path_join(dir), registry, decor_registry, race_parts)
+	var r := WorldSerializer.load_world(_worlds_root.path_join(dir), registry, decor_registry, race_parts, trace_registry)
 	if r.world == null:
 		return r
 	dir_name = dir

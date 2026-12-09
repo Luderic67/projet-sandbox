@@ -40,4 +40,4 @@ func copy() -> TracePoint:
 
 
 func is_equal(o: TracePoint) -> bool:
-	return pos == o.pos and handle == o.handle and handle_in == o.handle_in and width == o.width
+	return pos.is_equal_approx(o.pos) and handle.is_equal_approx(o.handle) and handle_in.is_equal_approx(o.handle_in) and is_equal_approx(width, o.width)

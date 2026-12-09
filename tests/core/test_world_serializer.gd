@@ -690,7 +690,7 @@ func test_simulation_aller_retour():
 	var data_dir := s._worlds_root.path_join(s.dir_name)
 	var s2 := _reload(s)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(data_dir.path_join("world.json")))
-	assert_eq(int(data["format_version"]), 6)
+	assert_eq(int(data["format_version"]), WorldSerializer.FORMAT_VERSION)
 	assert_true(data.has("simulation"))
 	assert_eq(_sim_signature(s2.world), _sim_signature(s.world))
 	assert_eq(s2.world.sim.place_changed, st.place_changed)

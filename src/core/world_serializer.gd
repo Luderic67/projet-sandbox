@@ -7,7 +7,7 @@ extends RefCounted
 ## (ADR-0016 §5); older worlds, or a format-5 world without races, open with the example races. Format 6 adds the
 ## "simulation" object (ADR-0017 §6); older worlds open with a server not yet opened.
 
-const FORMAT_VERSION := 6
+const FORMAT_VERSION := 7
 const WORLDS_ROOT := "user://worlds"
 const WORLD_FILE := "world.json"
 const CHUNKS_DIR := "chunks" # format 1
@@ -18,6 +18,8 @@ const ERR_FUTURE := "Ce monde vient d'une version plus récente du jeu (format %
 const ERR_CHUNK := "Données du bloc (%d, %d) manquantes ou invalides."
 const WARN_UNKNOWN_GROUND := "Type de sol inconnu : %s"
 const WARN_UNKNOWN_DECOR := "Type de décor inconnu : %s"
+const WARN_UNKNOWN_TRACE := "Sorte de tracé inconnue : %s"
+const WEAR_DIR := "sim/wear"
 const WARN_UNKNOWN_VARIANT := "Variante de race inconnue : %s"
 const MAX_DIR_NAME_LENGTH := 100
 const RESERVED_NAMES := ["CON", "PRN", "AUX", "NUL",
@@ -73,8 +75,22 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 				if err != OK:
 					return err
 			chunk_entries.append(entry)
+		# Lakes (format 7, ADR-0020 §7): one L8 image per chunk holding water.
+		var water := []
+		for c in l.water_coords():
+			if not world.is_unlocked(c):
+				continue
+			water.append([c.x, c.y])
+			expected_files[_water_file(c)] = true
+			err = l.get_water(c).image.save_png(lpath.path_join(_water_file(c)))
+			if err != OK:
+				return err
+		var traces := []
+		for t in l.traces.all():
+			traces.append({"id": t.id, "type": t.type_id, "points": t.to_array()})
 		layer_entries.append({"id": l.id, "name": l.name, "visible": l.visible, "locked": l.locked,
-			"opacity": l.opacity, "folder": l.folder_id, "chunks": chunk_entries, "decors": _decor_entries(l)})
+			"opacity": l.opacity, "folder": l.folder_id, "chunks": chunk_entries, "decors": _decor_entries(l),
+			"traces": traces, "water": water})
 		_remove_files_except(lpath, expected_files)
 	var data := {
 		"format_version": FORMAT_VERSION,
@@ -87,7 +103,11 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 		"layers": layer_entries,
 		"races": world.races.map(func(r: RaceDef): return r.to_dict()),
 		"simulation": world.sim.to_dict(),
+		"next_trace_id": world.next_trace_id(),
 	}
+	err = _save_wear(world, dir_path)
+	if err != OK:
+		return err
 	var f := FileAccess.open(dir_path.path_join(WORLD_FILE), FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
@@ -105,7 +125,8 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 ## decor_registry: to warn about unknown decor types (none when null). race_parts: to warn about unknown race
 ## variants and give a missing part its first variant (neither when null).
 static func load_world(dir_path: String, registry: GroundTypeRegistry,
-		decor_registry: DecorTypeRegistry = null, race_parts: RacePartRegistry = null) -> WorldLoadResult:
+		decor_registry: DecorTypeRegistry = null, race_parts: RacePartRegistry = null,
+		trace_registry: TraceTypeRegistry = null) -> WorldLoadResult:
 	var json_path := dir_path.path_join(WORLD_FILE)
 	if not FileAccess.file_exists(json_path):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
@@ -124,12 +145,14 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry,
 	if version <= 1:
 		result = _load_v1(data, dir_path, world, registry)
 	else:
-		result = _load_v2(data, dir_path, world, registry, version, decor_registry)
+		result = _load_v2(data, dir_path, world, registry, version, decor_registry, trace_registry)
 	if result.world != null and not _load_races(data, version, result, race_parts):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
 	if result.world != null:
 		var sim = data.get("simulation") if version >= 6 else null
 		result.world.sim = SimState.from_dict(sim) if sim is Dictionary else SimState.new()
+		if version >= 7:
+			_load_wear(result.world, dir_path)
 	return result
 
 
@@ -200,7 +223,7 @@ static func _load_v1(data: Dictionary, dir_path: String, world: WorldData, regis
 
 
 static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, registry: GroundTypeRegistry,
-		version: int, decor_registry: DecorTypeRegistry) -> WorldLoadResult:
+		version: int, decor_registry: DecorTypeRegistry, trace_registry: TraceTypeRegistry = null) -> WorldLoadResult:
 	if typeof(data.get("unlocked")) != TYPE_ARRAY or typeof(data.get("layers")) != TYPE_ARRAY \
 			or typeof(data.get("folders", [])) != TYPE_ARRAY or not _is_number(data.get("active_layer", -1)):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
@@ -292,10 +315,33 @@ static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, regis
 					warned["decor:" + it.type_id] = true
 					result.warnings.append(WARN_UNKNOWN_DECOR % it.type_id)
 				l.decor.add(it)
+		if version >= 7:
+			var err_traces := _load_traces(e, l, trace_registry, warned, result)
+			if not err_traces.is_empty():
+				return WorldLoadResult.failed(err_traces)
+			var water = e.get("water", [])
+			if typeof(water) != TYPE_ARRAY:
+				return WorldLoadResult.failed(ERR_UNREADABLE)
+			for pair in water:
+				if typeof(pair) != TYPE_ARRAY or pair.size() != 2 or not _is_number(pair[0]) or not _is_number(pair[1]):
+					return WorldLoadResult.failed(ERR_UNREADABLE)
+				var wc := Vector2i(int(pair[0]), int(pair[1]))
+				var img := _load_l8(lpath.path_join(_water_file(wc)), WorldData.TEXELS_PER_CHUNK)
+				if img == null or not world.is_unlocked(wc):
+					return WorldLoadResult.failed(ERR_CHUNK % [wc.x, wc.y])
+				var w := WaterChunk.new()
+				w.coord = wc
+				w.image = img
+				l.set_water(wc, w)
 		layers.append(l)
 		max_layer = maxi(max_layer, id)
 	world.reserve_ids(max_layer, max_folder)
 	world.reserve_decor_ids(max_decor)
+	if version >= 7:
+		world.reserve_trace_ids(int(data.get("next_trace_id", 1)) - 1)
+		for l in layers:
+			for t in l.traces.all():
+				world.reserve_trace_ids(t.id)
 	world.set_stack(layers, folders)
 	var active := int(data.get("active_layer", -1))
 	result.active_layer_id = active if world.layer_by_id(active) != null else -1
@@ -487,6 +533,81 @@ static func existing_dir_names(root: String) -> PackedStringArray:
 
 static func _chunk_file(c: Vector2i, index: int) -> String:
 	return "%d_%d_ground%d.png" % [c.x, c.y, index]
+
+
+## Traces of a layer entry (format 7). Unknown sorts are skipped with a warning; malformed ones make the world
+## unreadable (returns the error, "" when fine).
+static func _load_traces(e: Dictionary, l: LayerData, trace_registry: TraceTypeRegistry, warned: Dictionary,
+		result: WorldLoadResult) -> String:
+	var list = e.get("traces", [])
+	if typeof(list) != TYPE_ARRAY:
+		return ERR_UNREADABLE
+	for te in list:
+		if typeof(te) != TYPE_DICTIONARY or not _is_number(te.get("id")) or typeof(te.get("type")) != TYPE_STRING \
+				or typeof(te.get("points")) != TYPE_ARRAY:
+			return ERR_UNREADABLE
+		var t := Trace.from_array(int(te["id"]), te["type"], te["points"])
+		if t == null or t.id < 1 or l.traces.has(t.id):
+			return ERR_UNREADABLE
+		if trace_registry != null and not trace_registry.has(t.type_id):
+			if not warned.has("trace:" + t.type_id):
+				warned["trace:" + t.type_id] = true
+				result.warnings.append(WARN_UNKNOWN_TRACE % t.type_id)
+			continue
+		l.traces.add(t)
+	return ""
+
+
+static func _water_file(c: Vector2i) -> String:
+	return "%d_%d_water.png" % [c.x, c.y]
+
+
+## The wear baked at the current game minute, one L8 image per chunk under sim/wear (ADR-0020 §7).
+static func _save_wear(world: WorldData, dir_path: String) -> Error:
+	var wpath := dir_path.path_join(WEAR_DIR)
+	var wear := world.sim.wear
+	var now := world.sim.clock.minutes
+	var expected := {}
+	var n := WearMap.PER_CHUNK
+	for c in wear.chunk_coords():
+		var bytes := wear.chunk_values(c, now)
+		if bytes.count(0) == bytes.size():
+			continue
+		var err := DirAccess.make_dir_recursive_absolute(wpath)
+		if err != OK:
+			return err
+		var name := "%d_%d.png" % [c.x, c.y]
+		expected[name] = true
+		err = Image.create_from_data(n, n, false, Image.FORMAT_L8, bytes).save_png(wpath.path_join(name))
+		if err != OK:
+			return err
+	if DirAccess.dir_exists_absolute(wpath):
+		_remove_files_except(wpath, expected)
+	return OK
+
+
+static func _load_wear(world: WorldData, dir_path: String) -> void:
+	var wpath := dir_path.path_join(WEAR_DIR)
+	if not DirAccess.dir_exists_absolute(wpath):
+		return
+	for name in DirAccess.get_files_at(wpath):
+		var parts := name.get_basename().split("_")
+		if not name.ends_with(".png") or parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+			continue
+		var img := _load_l8(wpath.path_join(name), WearMap.PER_CHUNK)
+		if img != null:
+			world.sim.wear.load_chunk(Vector2i(parts[0].to_int(), parts[1].to_int()), img.get_data(), world.sim.clock.minutes)
+
+
+static func _load_l8(path: String, size: int) -> Image:
+	if not FileAccess.file_exists(path):
+		return null
+	var img := Image.load_from_file(path)
+	if img == null or img.get_size() != Vector2i(size, size):
+		return null
+	if img.get_format() != Image.FORMAT_L8:
+		img.convert(Image.FORMAT_L8)
+	return img
 
 
 static func _load_chunk_image(path: String) -> Image:
