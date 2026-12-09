@@ -21,7 +21,7 @@ body{margin:0}
 .fc{animation:fogC 19s ease-in-out infinite;will-change:transform}
 .br{animation:breathe 5s ease-in-out infinite}
 @keyframes tw{0%,100%{opacity:1}50%{opacity:.1}}
-@keyframes sp{0%,100%{opacity:0}8%{opacity:1}22%{opacity:0}}
+@keyframes sp{0%,100%{opacity:0}14%{opacity:.5}34%{opacity:0}}
 .sp{opacity:0;animation-name:sp;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
 .tw{animation-name:tw;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
 .blk{transition:left .18s cubic-bezier(.2,.8,.2,1),top .18s cubic-bezier(.2,.8,.2,1),opacity .2s}
@@ -53,7 +53,7 @@ body{margin:0}
 </sc-if>
 
 <sc-if value="{{hasSparks}}" hint-placeholder-val="{{ false }}">
-<svg width="1280" height="720" style="position: absolute; left: 0; top: 0; filter: drop-shadow(0 0 4px rgba(190,215,240,.8))" aria-hidden="true"><g fill="#f4f7fa"><sc-for list="{{sparks}}" as="s" hint-placeholder-count="0"><circle cx="{{s.x}}" cy="{{s.y}}" r="2.1" class="sp" style="animation-duration: {{s.dur}}s; animation-delay: {{s.del}}s"></circle></sc-for></g></svg>
+<svg width="1280" height="720" style="position: absolute; left: 0; top: 0; filter: drop-shadow(0 0 3px rgba(190,215,240,.35))" aria-hidden="true"><g fill="#f4f7fa"><sc-for list="{{sparks}}" as="s" hint-placeholder-count="0"><circle cx="{{s.x}}" cy="{{s.y}}" r="1.7" class="sp" style="animation-duration: {{s.dur}}s; animation-delay: {{s.del}}s"></circle></sc-for></g></svg>
 </sc-if>
 <svg width="1280" height="720" viewBox="0 0 1280 720" style="position: absolute; left: 0; top: 0" role="img" aria-label="Terrain débloqué, au bord effiloché">
 <defs>
@@ -144,7 +144,7 @@ class Component extends DCLogic {
           o = 0.55 + 0.25 * h;
           const ddx = Math.max(320 - i * 40, 0, i * 40 - 960), ddy = Math.max(80 - j * 40, 0, j * 40 - 560);
           const dist = Math.sqrt(ddx * ddx + ddy * ddy);
-          if (dist > 0 && hs(i, j, 5) < 0.6 * Math.exp(-dist / 140)) sparks.push({ x: i * 40, y: j * 40, dur: (7 + h2 * 9).toFixed(1), del: (-h3 * 16).toFixed(1) });
+          if (dist > 0 && hs(i, j, 5) < 0.35 * Math.exp(-dist / 140)) sparks.push({ x: i * 40, y: j * 40, dur: (11 + h2 * 12).toFixed(1), del: (-h3 * 24).toFixed(1) });
         }
         else { const n = vnoise(i / 6.5, j / 6.5) * 0.7 + vnoise(i / 2.5 + 40, j / 2.5) * 0.3; o = Math.max(0.05, Math.min(1, (n * 2.4 - 0.85))) * (0.65 + 0.35 * h); r = 1.2 + 0.6 * o; }
         dots.push({ x: i * 40, y: j * 40, r: r.toFixed(2), rb: (r + 0.3).toFixed(2), ob: (o * 0.3).toFixed(3), obb: (0.25 + 0.75 * o).toFixed(3), cls, dur: (5 + h2 * 9).toFixed(1), del: (-h3 * 14).toFixed(1) });
