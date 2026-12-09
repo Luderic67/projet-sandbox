@@ -1,0 +1,10 @@
+{
+  "trace_types": [
+    { "id": "riviere", "name": "Rivière", "famille": "eau", "largeur": [20, 48, 160], "pont": null, "cout": 1, "ornieres": false,
+      "couleurs": { "bord": "#607870", "milieu": "#3a585c", "fond": "#1c303e", "berge": "#54483a", "berge_mouillee": "#3e3628" } },
+    { "id": "route", "name": "Route", "famille": "chemin", "largeur": [24, 36, 60], "pont": "pierre", "cout": 0.45, "ornieres": true,
+      "couleurs": { "bord": "#6c6440", "coeur": "#7d6a51", "usure": "#87735a", "orniere": "#5e4f3b" } },
+    { "id": "sentier", "name": "Sentier", "famille": "chemin", "largeur": [8, 14, 24], "pont": "planches", "cout": 0.6, "ornieres": false,
+      "couleurs": { "bord": "#73704a", "coeur": "#8a7a5a", "usure": "#958563" } }
+  ]
+}
