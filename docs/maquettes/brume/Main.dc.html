@@ -20,6 +20,8 @@ body{margin:0}
 .fb{animation:fogB 34s ease-in-out infinite;will-change:transform}
 .fc{animation:fogC 19s ease-in-out infinite;will-change:transform}
 .br{animation:breathe 5s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.1}}
+.tw{animation-name:tw;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
 .blk{transition:left .18s cubic-bezier(.2,.8,.2,1),top .18s cubic-bezier(.2,.8,.2,1),opacity .2s}
 </style>
 </helmet>
@@ -27,6 +29,9 @@ body{margin:0}
 
 <div class="br" style="position: absolute; inset: 0; background-image: {{gridBase}}; background-size: {{gridSize}}; background-position: {{gridPos}}"></div>
 <div class="br" style="position: absolute; inset: 0; background-image: {{blockBase}}; background-size: 160px 160px; background-position: 0px 80px"></div>
+<sc-if value="{{svgDots}}" hint-placeholder-val="{{ false }}">
+<svg width="1280" height="720" style="position: absolute; left: 0; top: 0" aria-hidden="true"><g fill="#cdcbc4"><sc-for list="{{dots}}" as="d" hint-placeholder-count="0"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill-opacity="{{d.ob}}" class="{{d.cls}}" style="animation-duration: {{d.dur}}s; animation-delay: {{d.del}}s"></circle></sc-for></g></svg>
+</sc-if>
 
 <div style="position: absolute; inset: 0; -webkit-mask-image: radial-gradient(ellipse 600px 440px at 640px 320px, #000 42%, rgba(0,0,0,.35) 70%, transparent 96%); mask-image: radial-gradient(ellipse 600px 440px at 640px 320px, #000 42%, rgba(0,0,0,.35) 70%, transparent 96%)">
 <div class="fa" style="position: absolute; left: -200px; top: -150px; width: 1680px; height: 1020px">
@@ -39,6 +44,11 @@ body{margin:0}
 
 <div style="position: absolute; inset: 0; background: {{glow}}"></div>
 <div style="position: absolute; inset: 0; background-image: {{gridBright}}; background-size: {{gridSize}}; background-position: {{gridPos}}; -webkit-mask-image: {{mask}}; mask-image: {{mask}}; filter: {{lineShadow}}"></div>
+<sc-if value="{{svgDots}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; -webkit-mask-image: {{mask}}; mask-image: {{mask}}; filter: {{lineShadow}}">
+<svg width="1280" height="720" style="position: absolute; left: 0; top: 0" aria-hidden="true"><g fill="#eef2f6"><sc-for list="{{dots}}" as="d" hint-placeholder-count="0"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.rb}}" fill-opacity="{{d.obb}}" class="{{d.cls}}" style="animation-duration: {{d.dur}}s; animation-delay: {{d.del}}s"></circle></sc-for></g></svg>
+</div>
+</sc-if>
 
 <svg width="1280" height="720" viewBox="0 0 1280 720" style="position: absolute; left: 0; top: 0" role="img" aria-label="Terrain débloqué, au bord effiloché">
 <defs>
@@ -87,7 +97,7 @@ Débloquer ce bloc
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"ambiance":{"editor":"enum","options":["sombre","claire"],"default":"sombre"},"grille":{"editor":"enum","options":["carree","losanges","points"],"default":"carree"},"rayon":{"editor":"range","min":120,"max":380,"step":10,"unit":"px","default":230},"densite":{"editor":"range","min":0.3,"max":1.6,"step":0.1,"default":1},"deblocage":{"editor":"boolean","default":true},"legende":{"editor":"text","default":"A · Brume sombre, grille carrée"},"$preview":{"width":1280,"height":720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"ambiance":{"editor":"enum","options":["sombre","claire"],"default":"sombre"},"grille":{"editor":"enum","options":["carree","losanges","points"],"default":"carree"},"rayon":{"editor":"range","min":120,"max":380,"step":10,"unit":"px","default":230},"densite":{"editor":"range","min":0.3,"max":1.6,"step":0.1,"default":1},"alea":{"editor":"enum","options":["non","fixe","scintille","nappes"],"default":"non"},"deblocage":{"editor":"boolean","default":true},"legende":{"editor":"text","default":"A · Brume sombre, grille carrée"},"$preview":{"width":1280,"height":720}}'>
 class Component extends DCLogic {
   renderVals() {
     const p = this.props, s = this.state || {};
@@ -109,11 +119,31 @@ class Component extends DCLogic {
     const inside = bxi >= 2 && bxi <= 5 && byi >= 0 && byi <= 2;
     const dx = bxi < 2 ? 2 - bxi : (bxi > 5 ? bxi - 5 : 0);
     const dy = byi < 0 ? -byi : (byi > 2 ? byi - 2 : 0);
+    const alea = p.alea ?? 'non';
+    const svgDots = g === 'points' && alea !== 'non';
+    const hs = (a, b, k) => { const v = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+    const sm = (t) => t * t * (3 - 2 * t);
+    const vnoise = (u, v) => {
+      const i = Math.floor(u), j = Math.floor(v), fu = sm(u - i), fv = sm(v - j);
+      const a = hs(i, j, 9), b = hs(i + 1, j, 9), c = hs(i, j + 1, 9), e = hs(i + 1, j + 1, 9);
+      return (a + (b - a) * fu) + ((c + (e - c) * fu) - (a + (b - a) * fu)) * fv;
+    };
+    const dots = [];
+    if (svgDots) {
+      for (let j = 0; j <= 18; j++) for (let i = 0; i <= 32; i++) {
+        const h = hs(i, j, 1), h2 = hs(i, j, 2), h3 = hs(i, j, 3);
+        let o, cls = '', r = 1.5;
+        if (alea === 'fixe') { o = 0.12 + 0.88 * h * h; r = 1.1 + 0.9 * h; }
+        else if (alea === 'scintille') { o = 0.3 + 0.7 * h; cls = h2 < 0.55 ? 'tw' : ''; }
+        else { const n = vnoise(i / 6.5, j / 6.5) * 0.7 + vnoise(i / 2.5 + 40, j / 2.5) * 0.3; o = Math.max(0.05, Math.min(1, (n * 2.4 - 0.85))) * (0.65 + 0.35 * h); r = 1.2 + 0.6 * o; }
+        dots.push({ x: i * 40, y: j * 40, r: r.toFixed(2), rb: (r + 0.3).toFixed(2), ob: (o * 0.3).toFixed(3), obb: (0.25 + 0.75 * o).toFixed(3), cls, dur: (5 + h2 * 9).toFixed(1), del: (-h3 * 14).toFixed(1) });
+      }
+    }
     const mk = 'radial-gradient(circle ' + R + 'px at ' + x + 'px ' + y + 'px, #000 0%, rgba(0,0,0,.55) 38%, rgba(0,0,0,.15) 70%, transparent 100%)';
     return {
       amb, legende: p.legende ?? 'A · Brume sombre, grille carrée',
       bg: dark ? 'radial-gradient(ellipse 900px 620px at 50% 45%, #1b1f23 0%, #0c0e11 55%, #040506 100%)' : 'radial-gradient(ellipse 900px 640px at 62% 38%, #dcdddd 0%, #cbcdce 50%, #b7babc 100%)',
-      gridBase: lines(base), gridBright: lines(bright),
+      gridBase: svgDots ? 'none' : lines(base), gridBright: svgDots ? 'none' : lines(bright), svgDots, dots,
       gridSize: g === 'losanges' ? 'auto' : '40px 40px',
       gridPos: g === 'points' ? '20px 60px' : (g === 'losanges' ? '0px 0px' : '0px 80px'),
       blockBase: g === 'carree' ? 'linear-gradient(to right, ' + base + ' 0 1px, transparent 1px), linear-gradient(to bottom, ' + base + ' 0 1px, transparent 1px)' : 'none',

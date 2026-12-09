@@ -13,4 +13,5 @@ Comme pour `refonte-interface/`, ils ne s'ouvrent pas seuls dans un navigateur (
 | `Main.dc.html` | **A** : brume sombre (Northgard), grille carrée ; la scène commune, réglable (ambiance, grille, halo, densité) |
 | `BrumeClaire.dc.html` | **B** : brume claire sur fond gris doux (l'image de référence de l'utilisateur) |
 | `GrilleCarree.dc.html`, `GrilleLosanges.dc.html`, `GrillePoints.dc.html` | Les trois grilles du vide, révélées en halo autour de la souris |
+| `PointsFixes.dc.html`, `PointsScintillants.dc.html`, `PointsNappes.dc.html` | Brume sombre et points rendus moins visibles au hasard : intensité fixe, scintillement, ou effacement par nappes (demandé le 2026-12-09) |
 | `Idees.dc.html` | Quatorze idées dans le même esprit, à choisir pour ce palier ou plus tard |
