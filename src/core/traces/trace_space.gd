@@ -16,6 +16,7 @@ var _registry: TraceTypeRegistry
 var _entries := {} # Vector2i(layer_id, trace_id) -> _Entry
 var _bridges: Array[Bridge] = []
 var _bridges_dirty := true
+var _water_seen := {} # Vector2i -> WaterChunk of some layer, to tell which lakes a stack change removed
 
 
 class _Entry:
@@ -30,6 +31,7 @@ func bind(world: WorldData, registry: TraceTypeRegistry) -> void:
 	_world = world
 	_registry = registry
 	_world.layer_trace_changed.connect(_on_trace_changed)
+	_world.layer_water_changed.connect(_on_water_changed)
 	_world.layers_changed.connect(_on_layers_changed)
 	_world.chunk_unlocked.connect(_on_chunk_lock)
 	_world.chunk_locked.connect(_on_chunk_lock)
@@ -40,6 +42,7 @@ func unbind() -> void:
 	if _world == null:
 		return
 	_world.layer_trace_changed.disconnect(_on_trace_changed)
+	_world.layer_water_changed.disconnect(_on_water_changed)
 	_world.layers_changed.disconnect(_on_layers_changed)
 	_world.chunk_unlocked.disconnect(_on_chunk_lock)
 	_world.chunk_locked.disconnect(_on_chunk_lock)
@@ -55,12 +58,25 @@ func registry() -> TraceTypeRegistry:
 func water_at(p: Vector2) -> bool:
 	if not _open(p):
 		return false
+	if lake_at(p) > 0.5:
+		return true
 	for e in _near(p, 0.0):
 		if e.def.is_water():
 			var d := TraceGeometry.distance(e.samples, p)
 			if d.x <= d.y * 0.5:
 				return true
 	return false
+
+
+## Highest lake coverage (0..1) under p, over all layers.
+func lake_at(p: Vector2) -> float:
+	var c := WorldData.chunk_coord_at(p)
+	var best := 0.0
+	for l in _world.layers:
+		var w := l.get_water(c)
+		if w != null:
+			best = maxf(best, w.coverage_at(p))
+	return best
 
 
 ## The sort of the cheapest path under p, null when none.
@@ -112,6 +128,13 @@ func blocks_decor(p: Vector2, radius: float) -> bool:
 		var d := TraceGeometry.distance(e.samples, p)
 		if d.x < d.y * 0.5 + radius:
 			return true
+	if lake_at(p) > 0.5:
+		return true
+	if radius > 0.0:
+		for i in 8:
+			var q := p + Vector2.from_angle(TAU * i / 8.0) * radius
+			if _open(q) and lake_at(q) > 0.5:
+				return true
 	for b in bridges():
 		if b.contains(p, radius):
 			return true
@@ -187,6 +210,10 @@ func _on_layers_changed() -> void:
 	_rebuild(true)
 
 
+func _on_water_changed(_layer_id: int, c: Vector2i) -> void:
+	changed.emit(Rect2(Vector2(c) * WorldData.CHUNK_SIZE, Vector2.ONE * WorldData.CHUNK_SIZE))
+
+
 func _on_chunk_lock(c: Vector2i) -> void:
 	var r := Rect2(Vector2(c) * WorldData.CHUNK_SIZE, Vector2.ONE * WorldData.CHUNK_SIZE)
 	if not _entries_in(r).is_empty():
@@ -205,6 +232,20 @@ func _rebuild(emit: bool) -> void:
 	if not emit:
 		return
 	var r := Rect2()
+	# Lakes of layers that came or went.
+	var water_now := {}
+	for l in _world.layers:
+		for c in l.water_coords():
+			water_now[c] = l.get_water(c)
+	for c in _water_seen:
+		if not water_now.has(c) or water_now[c] != _water_seen[c]:
+			var cr := Rect2(Vector2(c) * WorldData.CHUNK_SIZE, Vector2.ONE * WorldData.CHUNK_SIZE)
+			r = cr if r.size == Vector2.ZERO else r.merge(cr)
+	for c in water_now:
+		if not _water_seen.has(c):
+			var cr := Rect2(Vector2(c) * WorldData.CHUNK_SIZE, Vector2.ONE * WorldData.CHUNK_SIZE)
+			r = cr if r.size == Vector2.ZERO else r.merge(cr)
+	_water_seen = water_now
 	for k in old:
 		if not _entries.has(k) or _entries[k].trace != old[k].trace:
 			r = old[k].bounds if r.size == Vector2.ZERO else r.merge(old[k].bounds)

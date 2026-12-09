@@ -11,6 +11,8 @@ signal chunk_ground_changed(c: Vector2i)
 signal decor_changed(id: int)
 ## A trace was added, changed or removed (ADR-0020).
 signal trace_changed(id: int)
+## The lakes of a chunk changed (ADR-0020).
+signal chunk_water_changed(c: Vector2i)
 
 var id := -1
 var name := ""
@@ -22,6 +24,7 @@ var folder_id := -1
 var _world_ref: WeakRef # the world holds its layers: a strong reference back would leak both
 var _chunks: Dictionary = {} # Vector2i -> ChunkData
 var _details: Dictionary = {} # Vector2i -> DetailChunk (ADR-0014)
+var _water: Dictionary = {} # Vector2i -> WaterChunk (ADR-0020)
 ## Decor elements of the layer (ADR-0015). Read freely; change through add_decor, remove_decor, replace_decor.
 var decor := DecorSet.new()
 ## Rivers, roads and footpaths of the layer (ADR-0020). Change through add_trace, remove_trace, replace_trace.
@@ -118,6 +121,29 @@ func replace_decor(item: DecorItem) -> void:
 	add_decor(item)
 
 
+func get_water(c: Vector2i) -> WaterChunk:
+	return _water.get(c)
+
+
+## null removes the chunk's lakes. Emits chunk_water_changed.
+func set_water(c: Vector2i, w: WaterChunk) -> void:
+	if w == null:
+		if not _water.has(c):
+			return
+		_water.erase(c)
+	else:
+		_water[c] = w
+	chunk_water_changed.emit(c)
+
+
+## Sorted by y, then x.
+func water_coords() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	out.assign(_water.keys())
+	out.sort_custom(func(a: Vector2i, b: Vector2i): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	return out
+
+
 ## Adds (or replaces) the trace, stored as given.
 func add_trace(t: Trace) -> void:
 	traces.add(t)
@@ -164,6 +190,8 @@ func duplicate_as(new_id: int, new_name: String) -> LayerData:
 		var copy := it.copy()
 		copy.id = world().new_decor_id()
 		l.decor.add(copy)
+	for c in _water:
+		l._water[c] = WaterChunk.from_bytes(c, (_water[c] as WaterChunk).bytes())
 	for t in traces.all():
 		var tc := t.copy()
 		tc.id = world().new_trace_id()

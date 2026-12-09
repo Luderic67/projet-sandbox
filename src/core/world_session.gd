@@ -31,6 +31,9 @@ const MSG_DECOR_LOCKED := "Le décor ne peut pas aller sur un bloc verrouillé."
 var registry := GroundTypeRegistry.new()
 var detail_registry := DetailTypeRegistry.new()
 var decor_registry := DecorTypeRegistry.new()
+var trace_registry := TraceTypeRegistry.new()
+## Water, paths and bridges of every layer (ADR-0020), bound to the current world.
+var trace_space := TraceSpace.new()
 ## The catalogue of race parts (ADR-0016 §1).
 var race_parts := RacePartRegistry.new()
 var world: WorldData
@@ -58,6 +61,7 @@ var _active_index_hint := 0
 var _picker := DecorPicker.new(randi())
 var _decor_brush: DecorBrush
 var _decor_eraser: DecorEraser
+var _water_brush: WaterBrush
 ## Copies of the selected elements when a move began; empty outside a move.
 var _move_before: Array[DecorItem] = []
 
@@ -70,13 +74,14 @@ func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 	registry_errors.append_array(decor_registry.load_from_file(DecorTypeRegistry.DEFAULT_PATH))
 	registry.warnings.append_array(decor_registry.warnings)
 	registry_errors.append_array(race_parts.load_from_file(RacePartRegistry.DEFAULT_PATH))
+	registry_errors.append_array(trace_registry.load_from_file(TraceTypeRegistry.DEFAULT_PATH))
 	generation_rules = GenerationRules.load_from_file()
 	registry_errors.append_array(generation_rules.errors)
 
 
 ## True while a stroke or a fill is in progress: other edits, undo and save are refused.
 func is_busy() -> bool:
-	return _brush != null or _fill != null or _decor_brush != null or not _move_before.is_empty()
+	return _brush != null or _fill != null or _decor_brush != null or not _move_before.is_empty() 			or _water_brush != null
 
 
 
@@ -421,6 +426,23 @@ func merge_layer_down(id: int) -> bool:
 		var trace_cmd := TraceEditCommand.new(lo, label, [] as Array[Trace], hi.traces.all())
 		trace_cmd.apply()
 		parts.append(trace_cmd)
+	# Lakes: the lower layer keeps the most water of both.
+	var water_before := {}
+	var water_after := {}
+	for c in hi.water_coords():
+		var hw := hi.get_water(c)
+		var lw := lo.get_water(c)
+		water_before[c] = lw.bytes() if lw != null else null
+		var merged_bytes := hw.bytes()
+		if lw != null:
+			var lb := lw.bytes()
+			for i in merged_bytes.size():
+				merged_bytes[i] = maxi(merged_bytes[i], lb[i])
+		water_after[c] = merged_bytes
+	if not water_after.is_empty():
+		var water_cmd := WaterEditCommand.new(lo, label, water_before, water_after)
+		water_cmd.apply()
+		parts.append(water_cmd)
 	var before := LayerStackCommand.capture(world)
 	var stack := world.layers.duplicate()
 	stack.erase(hi)
@@ -646,6 +668,31 @@ func end_stroke() -> void:
 		_decor_eraser = null
 		if decor_cmd != null:
 			cmd = decor_cmd if cmd == null else CompositeCommand.new([cmd, decor_cmd] as Array[EditCommand], cmd.label())
+	_push_with_pending(cmd)
+
+
+## Lake brush (ADR-0020 §3): size is the diameter in world units; erase removes water. One undo per stroke.
+func begin_water_stroke(size: float, erase: bool) -> void:
+	if is_busy():
+		return
+	var parts: Array[EditCommand] = []
+	var layer := _edit_target(parts)
+	if layer == null:
+		return
+	_pending = parts
+	_water_brush = WaterBrush.new(layer, size, erase)
+
+
+func water_stroke_to(world_pos: Vector2) -> void:
+	if _water_brush != null:
+		_water_brush.stroke_to(world_pos)
+
+
+func end_water_stroke() -> void:
+	if _water_brush == null:
+		return
+	var cmd := _water_brush.finish()
+	_water_brush = null
 	_push_with_pending(cmd)
 
 
@@ -953,6 +1000,7 @@ func _set_world(w: WorldData, active_id: int) -> void:
 	decor_generator = DecorGenerator.new(world.world_seed, generation_rules, decor_registry)
 	history.clear()
 	world.layers_changed.connect(_on_layers_changed)
+	trace_space.bind(world, trace_registry)
 	simulation = Simulation.new()
 	simulation.setup(world, decor_registry, race_parts)
 	simulation.progressed.connect(_set_dirty.bind(true))

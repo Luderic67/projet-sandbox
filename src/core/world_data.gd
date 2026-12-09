@@ -13,6 +13,8 @@ signal layer_chunk_changed(layer_id: int, coord: Vector2i)
 signal layer_decor_changed(layer_id: int, id: int)
 ## A trace of a layer was added, changed or removed (relay of LayerData.trace_changed).
 signal layer_trace_changed(layer_id: int, id: int)
+## The lakes of a layer chunk changed (relay of LayerData.chunk_water_changed).
+signal layer_water_changed(layer_id: int, c: Vector2i)
 ## The races of the world changed: added, removed, renamed or edited (ADR-0016).
 signal races_changed
 
@@ -38,6 +40,7 @@ var _next_folder_id := 1
 var _next_decor_id := 1
 var _next_trace_id := 1
 var _trace_relays := {} # LayerData -> Callable
+var _water_relays := {} # LayerData -> Callable
 var _next_race_id := 1
 var _relays: Dictionary = {} # LayerData -> Callable
 var _decor_relays: Dictionary = {} # LayerData -> Callable
@@ -217,6 +220,10 @@ func set_stack(p_layers: Array[LayerData], p_folders: Array[LayerFolder]) -> voi
 	_relays.clear()
 	_decor_relays.clear()
 	_trace_relays.clear()
+	for l in _water_relays:
+		if is_instance_valid(l) and l.chunk_water_changed.is_connected(_water_relays[l]):
+			l.chunk_water_changed.disconnect(_water_relays[l])
+	_water_relays.clear()
 	layers = p_layers.duplicate()
 	folders = p_folders.duplicate()
 	for l in layers:
@@ -229,6 +236,9 @@ func set_stack(p_layers: Array[LayerData], p_folders: Array[LayerFolder]) -> voi
 		var trace_relay := _relay_trace.bind(l.id)
 		l.trace_changed.connect(trace_relay)
 		_trace_relays[l] = trace_relay
+		var water_relay := _relay_water.bind(l.id)
+		l.chunk_water_changed.connect(water_relay)
+		_water_relays[l] = water_relay
 	layers_changed.emit()
 
 
@@ -264,6 +274,10 @@ func _relay_decor(id: int, layer_id: int) -> void:
 
 func _relay_trace(id: int, layer_id: int) -> void:
 	layer_trace_changed.emit(layer_id, id)
+
+
+func _relay_water(c: Vector2i, layer_id: int) -> void:
+	layer_water_changed.emit(layer_id, c)
 
 
 # --- Races (ADR-0016) -----------------------------------------------------------------------------------
