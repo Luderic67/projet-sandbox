@@ -1228,7 +1228,7 @@ func _set_world(w: WorldData, active_id: int) -> void:
 	world.layers_changed.connect(_on_layers_changed)
 	trace_space.bind(world, trace_registry)
 	simulation = Simulation.new()
-	simulation.setup(world, decor_registry, race_parts)
+	simulation.setup(world, decor_registry, race_parts, trace_space)
 	simulation.progressed.connect(_set_dirty.bind(true))
 	active_layer_id = -2 # forces the signal
 	_active_index_hint = 0

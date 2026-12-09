@@ -55,15 +55,17 @@ func registry() -> TraceTypeRegistry:
 	return _registry
 
 
-func water_at(p: Vector2) -> bool:
+## True when water is within margin of p (a river closer than half its width plus margin, or a lake covering p
+## more than half).
+func water_at(p: Vector2, margin := 0.0) -> bool:
 	if not _open(p):
 		return false
 	if lake_at(p) > 0.5:
 		return true
-	for e in _near(p, 0.0):
+	for e in _near(p, margin):
 		if e.def.is_water():
 			var d := TraceGeometry.distance(e.samples, p)
-			if d.x <= d.y * 0.5:
+			if d.x <= d.y * 0.5 + margin:
 				return true
 	return false
 
@@ -79,15 +81,15 @@ func lake_at(p: Vector2) -> float:
 	return best
 
 
-## The sort of the cheapest path under p, null when none.
-func path_at(p: Vector2) -> TraceTypeDef:
+## The sort of the cheapest path within margin of p, null when none.
+func path_at(p: Vector2, margin := 0.0) -> TraceTypeDef:
 	if not _open(p):
 		return null
 	var best: TraceTypeDef = null
-	for e in _near(p, 0.0):
+	for e in _near(p, margin):
 		if not e.def.is_water() and (best == null or e.def.cout < best.cout):
 			var d := TraceGeometry.distance(e.samples, p)
-			if d.x <= d.y * 0.5:
+			if d.x <= d.y * 0.5 + margin:
 				best = e.def
 	return best
 
@@ -307,5 +309,6 @@ static func _crossings(path: _Entry, river: _Entry) -> Array[Bridge]:
 			br.length = minf((wr + BRIDGE_MARGIN) / maxf(sinv, 0.001), BRIDGE_CAP * wr)
 			br.width = wp + BRIDGE_WIDEN
 			br.style = path.def.pont
+			br.cout = path.def.cout
 			out.append(br)
 	return out

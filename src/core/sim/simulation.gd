@@ -45,14 +45,16 @@ var _painted := {} # Vector2i chunk -> game minute (int) of its last counted pai
 var _recent: Array = [] # [game minute, position, phrase] said lately
 
 
-func setup(p_world: WorldData, p_decor_registry: DecorTypeRegistry, p_race_parts: RacePartRegistry) -> void:
+## space: water, paths and bridges (ADR-0020), null on a world without them (tests of earlier paliers).
+func setup(p_world: WorldData, p_decor_registry: DecorTypeRegistry, p_race_parts: RacePartRegistry,
+		space: TraceSpace = null) -> void:
 	world = p_world
 	state = world.sim
 	decor_registry = p_decor_registry
 	race_parts = p_race_parts
 	names = AdventurerRoller.load_names()
 	phrases.load_from_file()
-	_nav.bind(world, decor_registry)
+	_nav.bind(world, decor_registry, space, state.wear)
 	_nav_rev = _nav.revision
 	rng.seed = RaceRoller.fnv1a("%d|simulation" % world.world_seed)
 	if state.opened:
@@ -118,6 +120,7 @@ func step(real_delta: float) -> void:
 ## Keeps the figures of the hour that just struck (at most HOURLY_KEEP of them).
 func _snapshot(t: float) -> void:
 	state.hourly.append({"t": t, "online": SimStats.online_count(state), "mood": SimStats.mood_avg(state)})
+	_nav.refresh_wear(state.clock.minutes) # the natural trails regrow (ADR-0020 §5)
 	if state.hourly.size() > HOURLY_KEEP:
 		state.hourly.pop_front()
 

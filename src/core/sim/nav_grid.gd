@@ -4,10 +4,15 @@ extends RefCounted
 ## CELL units. The region covers the rectangle of the unlocked chunks. A cell is solid on a locked chunk, or when its
 ## centre is closer than pied × taille + AGENT_RADIUS to the foot of a decor element of any layer (hidden ones too).
 ## Decor changes update the cells around the element; stack changes and unlocks rebuild everything.
+## Palier 2 (ADR-0020 §5): water cells are solid too, except under a bridge deck; paths and worn ground lower the
+## weight of their cells, so walkers drift to them.
 
 const CELL := 16.0
 const AGENT_RADIUS := 5.0
 const SPIRAL := 12
+## The cheapest weight a cell can have (a road). AStarGrid2D's heuristic counts 1 per unit, so weights are stored
+## divided by it: the heuristic never overestimates and the paths found are the cheapest (ADR-0020 §5).
+const W_MIN := 0.45
 
 ## Grows at every change of the grid: walkers check their path again.
 var revision := 0
@@ -18,16 +23,26 @@ var _astar := AStarGrid2D.new()
 var _region := Rect2i()
 var _occupants := {} # Vector2i cell -> number of decor elements filling it
 var _footprints := {} # decor id -> Array[Vector2i] cells it fills
+var _space: TraceSpace
+var _wear: WearMap
+var _water := {} # Vector2i cell -> true, cells filled by water
+var _weighted := {} # Vector2i cell -> true, cells whose weight is not 1
 
 
-func bind(world: WorldData, registry: DecorTypeRegistry) -> void:
+func bind(world: WorldData, registry: DecorTypeRegistry, space: TraceSpace = null, wear: WearMap = null) -> void:
 	if _world != null:
 		_world.layer_decor_changed.disconnect(_on_decor_changed)
 		_world.layers_changed.disconnect(rebuild)
 		_world.chunk_unlocked.disconnect(_on_unlocked)
 		_world.chunk_locked.disconnect(_on_unlocked)
+	if _space != null:
+		_space.changed.disconnect(_on_space_changed)
 	_world = world
 	_registry = registry
+	_space = space
+	_wear = wear
+	if _space != null:
+		_space.changed.connect(_on_space_changed)
 	_world.layer_decor_changed.connect(_on_decor_changed)
 	_world.layers_changed.connect(rebuild)
 	_world.chunk_unlocked.connect(_on_unlocked)
@@ -38,6 +53,8 @@ func bind(world: WorldData, registry: DecorTypeRegistry) -> void:
 func rebuild() -> void:
 	_occupants.clear()
 	_footprints.clear()
+	_water.clear()
+	_weighted.clear()
 	_region = Rect2i()
 	var per := int(WorldData.CHUNK_SIZE / CELL)
 	for c in _world.unlocked_coords():
@@ -51,6 +68,8 @@ func rebuild() -> void:
 	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.update()
+	if _region.size != Vector2i.ZERO and _space != null:
+		_astar.fill_weight_scale_region(_region, 1.0 / W_MIN)
 	if _region.size != Vector2i.ZERO:
 		var first := Vector2i(_region.position.x / per, _region.position.y / per)
 		var last := Vector2i(_region.end.x / per, _region.end.y / per)
@@ -61,6 +80,15 @@ func rebuild() -> void:
 		for l in _world.layers:
 			for it in l.decor.all():
 				_stamp(it)
+		if _space != null:
+			var r := _space.all_bounds()
+			if r.size != Vector2.ZERO:
+				_refresh_rect(r)
+			for l in _world.layers:
+				for c in l.water_coords():
+					_refresh_rect(Rect2(Vector2(c) * WorldData.CHUNK_SIZE, Vector2.ONE * WorldData.CHUNK_SIZE))
+		if _wear != null:
+			refresh_wear(_world.sim.clock.minutes)
 	revision += 1
 
 
@@ -123,22 +151,85 @@ func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	var anchor := from if is_free(from) else start
 	if anchor != from:
 		out.append(start)
-	var i := 0
-	while i < raw.size():
-		var j := raw.size() - 1
-		while j > i and not segment_clear(anchor, raw[j]):
-			j -= 1
-		out.append(raw[j])
-		anchor = raw[j]
-		i = j + 1
+	if _weighted.is_empty():
+		var i := 0
+		while i < raw.size():
+			var j := raw.size() - 1
+			while j > i and not segment_clear(anchor, raw[j]):
+				j -= 1
+			out.append(raw[j])
+			anchor = raw[j]
+			i = j + 1
+		return out
+	# Weighted grid (ADR-0020 §5): a shortcut is taken only when it costs no more than the raw path it skips, or the
+	# walker would leave the road it was routed along.
+	var pts := PackedVector2Array([anchor])
+	pts.append_array(raw)
+	var cum := PackedFloat32Array([0.0])
+	for k in range(1, pts.size()):
+		cum.append(cum[k - 1] + _line_cost(pts[k - 1], pts[k]))
+	var a := 0
+	while a < pts.size() - 1:
+		var t := pts.size() - 1
+		while t > a + 1 and not (segment_clear(pts[a], pts[t]) 				and _line_cost(pts[a], pts[t]) <= (cum[t] - cum[a]) * 1.001 + 0.01):
+			t -= 1
+		out.append(pts[t])
+		a = t
 	return out
 
 
-## False when a cell touched by the segment is solid or outside the region.
-func segment_clear(a: Vector2, b: Vector2) -> bool:
+## Weighted length of the segment, sampled every quarter cell.
+func _line_cost(a: Vector2, b: Vector2) -> float:
+	var length := a.distance_to(b)
+	if length == 0.0:
+		return 0.0
+	var n := maxi(1, ceili(length / (CELL * 0.25)))
+	var total := 0.0
+	for k in n:
+		total += weight_at(a.lerp(b, (k + 0.5) / n))
+	return total * length / n
+
+
+## False when a cell touched by the segment is solid, outside the region, or weighs more than max_weight.
+func segment_clear(a: Vector2, b: Vector2, max_weight := INF) -> bool:
+	if max_weight != INF:
+		return _segment_ok(a, b, func(c: Vector2i) -> bool: return _cell_free(c) and _weight(c) <= max_weight + 1e-4)
+	return _segment_ok(a, b, _cell_free)
+
+
+## Weight of the cell under p: 1 on grass, less on paths and worn ground (ADR-0020 §5).
+func weight_at(p: Vector2) -> float:
+	var c := cell_of(p)
+	return _weight(c)
+
+
+## A step left wear at p: its cell gets cheaper at once.
+func wear_stepped(p: Vector2, _now: float) -> void:
+	var c := cell_of(p)
+	if _region.has_point(c):
+		_refresh_cell(c)
+
+
+## Recomputes the cells of the worn ground (the trails regrow); once per game hour.
+func refresh_wear(now: float) -> void:
+	if _wear == null:
+		return
+	var cells := {}
+	var per := int(CELL / WearMap.CELL)
+	for wc in _wear.worn_cells(now):
+		cells[Vector2i(floori(float(wc.x) / per), floori(float(wc.y) / per))] = true
+	for c in _weighted.keys():
+		cells[c] = true
+	for c in cells:
+		if _region.has_point(c):
+			_refresh_cell(c, now)
+	revision += 1
+
+
+func _segment_ok(a: Vector2, b: Vector2, ok: Callable) -> bool:
 	var c := cell_of(a)
 	var end := cell_of(b)
-	if not _cell_free(c):
+	if not ok.call(c):
 		return false
 	var d := b - a
 	var step := Vector2i(signi(int(signf(d.x))), signi(int(signf(d.y))))
@@ -157,7 +248,7 @@ func segment_clear(a: Vector2, b: Vector2) -> bool:
 		steps -= 1
 		if absf(t_max.x - t_max.y) < 1e-9:
 			# through a corner: both neighbours must be free
-			if not _cell_free(c + Vector2i(step.x, 0)) or not _cell_free(c + Vector2i(0, step.y)):
+			if not ok.call(c + Vector2i(step.x, 0)) or not ok.call(c + Vector2i(0, step.y)):
 				return false
 			c += step
 			t_max += t_delta
@@ -168,9 +259,9 @@ func segment_clear(a: Vector2, b: Vector2) -> bool:
 		else:
 			c.y += step.y
 			t_max.y += t_delta.y
-		if not _cell_free(c):
+		if not ok.call(c):
 			return false
-	return _cell_free(end)
+	return ok.call(end)
 
 
 func _cell_free(c: Vector2i) -> bool:
@@ -179,6 +270,65 @@ func _cell_free(c: Vector2i) -> bool:
 
 func _on_unlocked(_c: Vector2i) -> void:
 	rebuild()
+
+
+func _weight(c: Vector2i) -> float:
+	if not _weighted.has(c) or not _region.has_point(c):
+		return 1.0
+	return _astar.get_point_weight_scale(c) * W_MIN
+
+
+func _on_space_changed(r: Rect2) -> void:
+	_refresh_rect(r)
+	revision += 1
+
+
+func _refresh_rect(r: Rect2) -> void:
+	var lo := cell_of(r.position - Vector2.ONE * AGENT_RADIUS)
+	var hi := cell_of(r.end + Vector2.ONE * AGENT_RADIUS)
+	lo = Vector2i(maxi(lo.x, _region.position.x), maxi(lo.y, _region.position.y))
+	hi = Vector2i(mini(hi.x, _region.end.x - 1), mini(hi.y, _region.end.y - 1))
+	var now := _world.sim.clock.minutes if _world.sim != null else 0.0
+	for cy in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			_refresh_cell(Vector2i(cx, cy), now)
+
+
+## Water and weight of one cell, from the traces, the lakes and the wear.
+func _refresh_cell(c: Vector2i, now := -1.0) -> void:
+	if now < 0.0:
+		now = _world.sim.clock.minutes if _world.sim != null else 0.0
+	var p := cell_center(c)
+	var per := int(WorldData.CHUNK_SIZE / CELL)
+	var locked := not _world.is_unlocked(Vector2i(floori(float(c.x) / per), floori(float(c.y) / per)))
+	var wet := false
+	var w := 1.0
+	if _space != null and not locked:
+		var bridge := _space.on_bridge(p)
+		if bridge != null:
+			w = bridge.cout
+		else:
+			wet = _space.water_at(p, AGENT_RADIUS)
+			# Half a cell of margin: a narrow footpath still marks the cells it runs through.
+			var path := _space.path_at(p, CELL * 0.5)
+			if path != null:
+				w = path.cout
+	if _wear != null and not wet and w == 1.0:
+		var u := 0.0
+		var base := Vector2i(c.x * 2, c.y * 2)
+		for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			u = maxf(u, _wear.cell_value(base + d, now))
+		w = 1.0 - 0.5 * smoothstep(0.1, 0.7, u)
+	if wet:
+		_water[c] = true
+	else:
+		_water.erase(c)
+	if w < 1.0:
+		_weighted[c] = true
+	else:
+		_weighted.erase(c)
+	_astar.set_point_weight_scale(c, w / W_MIN)
+	_astar.set_point_solid(c, locked or wet or _occupants.has(c))
 
 
 func _on_decor_changed(layer_id: int, id: int) -> void:
@@ -223,4 +373,4 @@ func _unstamp(id: int) -> void:
 		_occupants.erase(c)
 		if _region.has_point(c):
 			var chunk := Vector2i(floori(float(c.x) / per), floori(float(c.y) / per))
-			_astar.set_point_solid(c, not _world.is_unlocked(chunk))
+			_astar.set_point_solid(c, not _world.is_unlocked(chunk) or _water.has(c))

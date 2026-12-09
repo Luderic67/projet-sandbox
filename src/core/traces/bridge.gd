@@ -11,6 +11,8 @@ var length := 0.0
 var width := 0.0
 ## "pierre" or "planches".
 var style := ""
+## Navigation weight, the one of its path.
+var cout := 1.0
 ## The path trace (layer id, trace id), for the view.
 var path_key := Vector2i(-1, -1)
 
