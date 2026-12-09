@@ -87,7 +87,7 @@ func test_outils_et_reglages():
 	s.new_world("m", "1", WorldSession.Template.VIERGE)
 	var ui := _make_ui(s)
 	assert_eq(ui._tool_names(), ["Navigation", "Débloquer un bloc", "Pinceau", "Gomme", "Remplissage", "Adoucir", "Générer un bloc",
-		"Poser un décor", "Pinceau de décor", "Sélection", "Mannequin"])
+		"Poser un décor", "Pinceau de décor", "Sélection", "Mannequin", "Rivière", "Lac", "Chemin"])
 	assert_eq(ui._ground_ids, PackedStringArray(["herbe", "terre_battue", "terre_craquelee", "roche", "sable_ride", "sable_fin", "boue_retournee", "boue_argileuse", "neige_poudreuse", "neige_soufflee", "neige_tassee"]))
 	assert_eq(ui._size_slider.value, 96.0)
 	assert_eq(ui._hardness_slider.value, 30.0)

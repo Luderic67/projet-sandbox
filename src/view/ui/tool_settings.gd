@@ -22,6 +22,16 @@ const HELP := {
 	T.DECOR_BRUSH: "Peint une étendue de décors.",
 	T.SELECT: "Glissez pour choisir des décors, Maj pour en ajouter.",
 	T.MANNEQUIN: "Cliquez sur la carte pour poser un mannequin de la race choisie.",
+	T.RIVER: "Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours.",
+	T.LAKE: "Peignez l'eau au pinceau. Le lac se creuse loin de ses rives et se raccorde aux rivières.",
+	T.PATH: "Cliquez pour poser des points, comme pour une rivière. Un pont apparaît là où le chemin croise une rivière.",
+}
+## The gestures of the tool (spec « Tracer une rivière ou un chemin »), under its help.
+const TRACE_GESTURES := "Clic : poser un point · Glisser : déplacer · Suppr : retirer le point · Ctrl+Z : annuler"
+const GESTURES := {
+	T.RIVER: TRACE_GESTURES,
+	T.PATH: TRACE_GESTURES,
+	T.LAKE: "Glisser : peindre · Ctrl+Z : annuler",
 }
 
 ## Folded away by its button; reopened by choosing a tool.
@@ -35,6 +45,7 @@ var content := VBoxContainer.new()
 
 var _title := Label.new()
 var _help := Label.new()
+var _gestures := Label.new()
 var _collapse := Button.new()
 var _scroll := ScrollContainer.new()
 var _shown := true
@@ -71,6 +82,12 @@ func _init() -> void:
 	_help.add_theme_font_size_override("font_size", 12)
 	_help.custom_minimum_size.x = WIDTH - 42.0
 	col.add_child(_help)
+	_gestures.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_gestures.add_theme_color_override("font_color", SimTheme.LABEL)
+	_gestures.add_theme_font_size_override("font_size", 11)
+	_gestures.custom_minimum_size.x = WIDTH - 42.0
+	_gestures.visible = false
+	col.add_child(_gestures)
 	var gap := Control.new() # 16 px between the help and the first setting
 	gap.custom_minimum_size.y = 13
 	col.add_child(gap)
@@ -85,6 +102,8 @@ func _init() -> void:
 func show_tool(t: int, tool_name: String) -> void:
 	_title.text = tool_name
 	_help.text = HELP.get(t, "")
+	_gestures.text = GESTURES.get(t, "")
+	_gestures.visible = not _gestures.text.is_empty()
 	collapsed = false
 
 
@@ -96,6 +115,10 @@ func set_shown(on: bool) -> void:
 
 func title_text() -> String:
 	return _title.text
+
+
+func gestures_text() -> String:
+	return _gestures.text
 
 
 func help_text() -> String:

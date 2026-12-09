@@ -49,7 +49,7 @@ func test_rail_boutons_44_et_separateurs_visibles():
 	assert_eq(ToolRail.BUTTON, 44.0)
 	assert_eq(r.tool_button(T.PAINT).custom_minimum_size, Vector2(44, 44))
 	var seps := r.separators()
-	assert_eq(seps.size(), 5)
+	assert_eq(seps.size(), 6)
 	for s: Control in seps:
 		assert_eq(s.custom_minimum_size.y + 4.0, 11.0, "une fente de 11 px, l'écart entre boutons compris")
 		var line := s.get_child(0) as ColorRect

@@ -40,6 +40,8 @@ var adventurers: AdventurersView
 var _adventurer_groups: Array[CharacterGroup] = []
 ## Water, paths, bridges and worn ground (ADR-0020 §4): above the chunks, under the decor.
 var _traces_root: Node2D
+## The handles of the chosen river or path (the River and Path tools).
+var trace_handles: TraceHandles
 var _space: TraceSpace
 var water: WaterView
 var wear: WearView
@@ -263,6 +265,10 @@ func _bind_traces() -> void:
 		bridges = BridgesView.new()
 		bridges.name = "Bridges"
 		_traces_root.add_child(bridges)
+		trace_handles = TraceHandles.new()
+		trace_handles.name = "TraceHandles"
+		trace_handles.visible = false
+		_traces_root.add_child(trace_handles)
 	_keep_traces_above_chunks()
 	wear.bind(_world)
 	paths.bind(_world, _space)

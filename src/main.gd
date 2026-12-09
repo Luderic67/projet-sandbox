@@ -525,6 +525,7 @@ func _demo_water() -> void:
 		session.stroke_to(g + Vector2(3 * o - 80, 150 + row * 340))
 		session.end_stroke()
 	session.add_layer("Eau et chemins")
+	var river_layer := session.active_layer_id
 	var river := session.new_trace("riviere", g + Vector2(200, 700))
 	for p in [Vector2(900, 1000), Vector2(1500, 900), Vector2(2000, 1300), Vector2(2250, 1900)]:
 		session.add_trace_point(river, g + p)
@@ -547,6 +548,10 @@ func _demo_water() -> void:
 		session.place_decor(session.next_decor(trees), p)
 	camera.position = g + Vector2(1350, 1150)
 	camera.zoom = Vector2.ONE * 0.75
+	# The river layer active and the river chosen, its third point too: --tool=11 (Rivière) shows its handles.
+	session.set_active_layer(river_layer)
+	session.select_trace(river)
+	_ui.choose_trace_point(2)
 
 
 ## Debug: natural trails (ADR-0020 §6): grass around the arrival point, four spots worth a walk (a forest, rocks,

@@ -5,6 +5,9 @@ extends RefCounted
 ## by the caller (modulate). An unknown name gives null.
 
 const DIR := "res://assets/icons/keyline/"
+## Icons drawn for the project in the same style where Keyline has none (palier 2: river, lake, path).
+const OWN_DIR := "res://assets/icons/traces/"
+const OWN := ["river", "lake", "path"]
 const BOX := 24.0
 
 ## Every icon the interface uses; each has its file in DIR.
@@ -43,9 +46,9 @@ static func texture(name: String, side: float, scale := 1.0) -> Texture2D:
 	var key := "%s@%d" % [name, px]
 	if _cache.has(key):
 		return _cache[key]
-	if not name in NAMES:
+	if not name in NAMES and not name in OWN:
 		return null
-	var svg := FileAccess.get_file_as_string(DIR + name + ".svg")
+	var svg := FileAccess.get_file_as_string((OWN_DIR if name in OWN else DIR) + name + ".svg")
 	if svg.is_empty():
 		return null
 	var img := Image.new()

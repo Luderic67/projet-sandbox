@@ -38,11 +38,11 @@ func _key(code: int) -> InputEventKey:
 	return k
 
 
-func test_rail_six_familles_dans_l_ordre_de_la_spec():
+func test_rail_sept_familles_dans_l_ordre_de_la_spec():
 	var r: ToolRail = _keep(ToolRail.new())
 	assert_eq(r.families(), [[T.NAVIGATE], [T.UNLOCK, T.GENERATE], [T.PAINT, T.ERASE, T.FILL, T.SMOOTH],
-			[T.DECOR_PLACE, T.DECOR_BRUSH, T.SELECT], [T.MANNEQUIN], ["layers"]])
-	assert_eq(r.separator_count(), 5)
+			[T.RIVER, T.LAKE, T.PATH], [T.DECOR_PLACE, T.DECOR_BRUSH, T.SELECT], [T.MANNEQUIN], ["layers"]])
+	assert_eq(r.separator_count(), 6)
 
 
 func test_chaque_outil_a_sa_bulle_avec_son_nom():
@@ -79,6 +79,9 @@ func test_reglages_nom_et_phrase_d_aide():
 		T.DECOR_BRUSH: "Peint une étendue de décors.",
 		T.SELECT: "Glissez pour choisir des décors, Maj pour en ajouter.",
 		T.MANNEQUIN: "Cliquez sur la carte pour poser un mannequin de la race choisie.",
+		T.RIVER: "Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours.",
+		T.LAKE: "Peignez l'eau au pinceau. Le lac se creuse loin de ses rives et se raccorde aux rivières.",
+		T.PATH: "Cliquez pour poser des points, comme pour une rivière. Un pont apparaît là où le chemin croise une rivière.",
 	}
 	assert_eq(ToolSettings.HELP, help)
 	ui._set_tool(T.FILL)

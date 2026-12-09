@@ -2,7 +2,8 @@ class_name EditorUI
 extends Control
 ## Editing interface: menu, tools and their settings, status bar, dialogs. Delegates every change to WorldSession.
 
-enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, DECOR_PLACE, DECOR_BRUSH, SELECT, MANNEQUIN }
+enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, DECOR_PLACE, DECOR_BRUSH, SELECT, MANNEQUIN, RIVER, LAKE,
+		PATH }
 ## The three views of the dock (ADR-0019 §3): the map, the race editor, the players (registry and sheet).
 enum View { CARTE, RACES, JOUEURS }
 
@@ -18,7 +19,7 @@ const UNDER_HUD := 86.0 # the left column (rail, races list) starts under the fi
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
 		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
 		[Tool.DECOR_PLACE, "Poser un décor"], [Tool.DECOR_BRUSH, "Pinceau de décor"], [Tool.SELECT, "Sélection"],
-		[Tool.MANNEQUIN, "Mannequin"]]
+		[Tool.MANNEQUIN, "Mannequin"], [Tool.RIVER, "Rivière"], [Tool.LAKE, "Lac"], [Tool.PATH, "Chemin"]]
 
 var _session: WorldSession
 var _world_view: WorldView
@@ -69,6 +70,17 @@ var _delete_selection_btn: Button
 var _erase_ground: CheckBox
 var _erase_checks: Array[CheckBox] = []
 var _erase_details: CheckBox # « Détails »: off, no detail is erased
+var _erase_wear: CheckBox # « Sentiers naturels »: the eraser also wipes the wear of the ground
+## River, Lake and Path (ADR-0020 §3).
+var _trace_panel: TracePanel
+var _trace_dragging := false
+var _water_stroking := false
+## A width change from the panel's slider, in progress (a trace drag on the WIDTH part).
+var _width_dragging := false
+## The chosen point of the chosen trace, -1 when none.
+var _trace_point := -1
+## What the panel and the handles last showed (selected id, point, trace instance), to refresh on a change only.
+var _trace_shown := []
 var _tool_panel: ToolSettings
 var _tool_scroll: ScrollContainer
 var _tool_col: VBoxContainer
@@ -297,7 +309,9 @@ func _build_settings(col: VBoxContainer) -> void:
 	_erase_ground = _chip("Sol", true)
 	_erase_details = _chip("Détails", true)
 	_erase_decor = _chip("Décors", true)
-	for c in [_erase_ground, _erase_details, _erase_decor]:
+	_erase_wear = _chip("Sentiers naturels", false)
+	_erase_wear.tooltip_text = "Efface aussi l'usure du sol : les sentiers naturels repartent de zéro"
+	for c in [_erase_ground, _erase_details, _erase_decor, _erase_wear]:
 		what.add_child(c)
 	var pick_types := Button.new()
 	pick_types.text = "Choisir…"
@@ -324,6 +338,25 @@ func _build_settings(col: VBoxContainer) -> void:
 	_decor_panel.setup(_session.decor_registry, _slider_row)
 	_decor_panel.changed.connect(func(): _ghost = null)
 	col.add_child(_decor_panel)
+	# River, Lake, Path (ADR-0020 §3).
+	_trace_panel = TracePanel.new()
+	_trace_panel.setup(_session, _slider_row)
+	_trace_panel.kind_changed.connect(func(type_id):
+		if _chosen_trace() != null:
+			_session.set_trace_type(_session.selected_trace_id, type_id))
+	_trace_panel.remove_point_pressed.connect(_remove_trace_point)
+	_trace_panel.new_pressed.connect(func(): _session.select_trace(-1))
+	_trace_panel.delete_pressed.connect(func():
+		if _chosen_trace() != null:
+			_session.delete_trace(_session.selected_trace_id))
+	_trace_panel.width_drag_started.connect(func(): _width_dragging = _begin_width())
+	_trace_panel.width_changed.connect(_set_trace_width)
+	_trace_panel.width_drag_ended.connect(func():
+		if _width_dragging:
+			_width_dragging = false
+			_session.end_trace_drag())
+	_session.trace_selection_changed.connect(func(): _trace_point = -1; _show_trace())
+	col.add_child(_trace_panel)
 	# Mannequins of the races (ADR-0016 §4).
 	_mannequin_panel = MannequinPanel.new()
 	_mannequin_panel.setup(_session)
@@ -491,6 +524,10 @@ func _update_settings_visibility() -> void:
 	_decor_panel.brush_box.visible = _tool == Tool.DECOR_BRUSH
 	_selection_box.visible = _tool == Tool.SELECT
 	_mannequin_panel.visible = _tool == Tool.MANNEQUIN
+	_trace_panel.visible = _trace_tool()
+	if _trace_tool():
+		_trace_panel.show_tool(_tool)
+		_show_trace()
 	# « Aucun sol » is for the brush only.
 	_ground_list.set_item_disabled(0, _tool == Tool.FILL)
 	if _tool == Tool.FILL and _ground_list.selected == 0 and _ground_list.item_count > 1:
@@ -1082,6 +1119,8 @@ func _set_tool(t: int) -> void:
 	_world_view.set_decor_ghost(null)
 	_world_view.set_selection_rect(Rect2(), false)
 	_ghost = null
+	if _world_view.trace_handles != null:
+		_world_view.trace_handles.show_trace(null, -1, 1.0)
 	if _tool_rail != null:
 		_tool_rail.set_tool(t)
 		_tool_panel.show_tool(t, TOOL_LABELS.filter(func(e): return e[0] == t)[0][1])
@@ -1126,6 +1165,7 @@ func brush_settings() -> BrushSettings:
 			if _erase_details.button_pressed and _erase_checks[i].button_pressed:
 				b.erase_ids.append(_detail_ids[i])
 		b.erase_decor = _erase_decor.button_pressed
+		b.erase_wear = _erase_wear.button_pressed
 		for i in _erase_decor_checks.size():
 			if _erase_decor_checks[i].button_pressed:
 				b.erase_decor_ids.append(_erase_decor_ids[i])
@@ -1260,6 +1300,13 @@ func _input(event: InputEvent) -> void:
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
 		return
+	if _trace_dragging or _water_stroking:
+		var at := _world_view.get_global_mouse_position()
+		if event is InputEventMouseMotion:
+			_trace_motion(at)
+		elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_trace_release(at)
+		return
 	if _decor_stroking or _moving or _rect_dragging:
 		var pos := _world_view.get_global_mouse_position()
 		var release: bool = event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT
@@ -1331,6 +1378,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Tool.DECOR_BRUSH: _begin_decor_stroke(pos)
 			Tool.SELECT: _begin_select(pos, (event as InputEventMouseButton).shift_pressed)
 			Tool.MANNEQUIN: _world_view.place_mannequin(pos, _mannequin_panel.race_id(), _mannequin_panel.crowd())
+			Tool.RIVER, Tool.LAKE, Tool.PATH: _trace_press(pos)
 			_: return # Navigation: the camera drags; the map view opens no sheet (spec « Les aventuriers dans la vue Carte »)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_G \
@@ -1350,6 +1398,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_handled()
 		elif k.keycode == KEY_ESCAPE and _view == View.JOUEURS:
 			set_view(_prev_view)
+			_handled()
+		elif k.keycode == KEY_ESCAPE and _view == View.CARTE and _trace_tool() and _session.selected_trace_id >= 0 				and not _session.is_busy():
+			_session.select_trace(-1)
+			_handled()
+		elif (k.keycode == KEY_DELETE or k.keycode == KEY_BACKSPACE) and plain and _view == View.CARTE 				and (_tool == Tool.RIVER or _tool == Tool.PATH) and not _session.is_busy():
+			_remove_trace_point()
 			_handled()
 		elif k.keycode == KEY_J and plain:
 			toggle_registry()
@@ -1398,6 +1452,13 @@ func _process(_delta: float) -> void:
 	else:
 		_world_view.set_brush_cursor(mouse, _size_slider.value, brush_tool)
 	_world_view.set_mannequin_ghost(mouse, _mannequin_panel.race_id(), _tool == Tool.MANNEQUIN)
+	if _trace_tool():
+		var t := _chosen_trace()
+		var shown := [_session.selected_trace_id, _trace_point, t.get_instance_id() if t != null else 0, _camera.zoom.x]
+		if shown != _trace_shown:
+			_show_trace()
+	if _tool == Tool.LAKE:
+		_world_view.set_brush_cursor(mouse, _trace_panel.lake_size.value, true)
 	if _tool == Tool.DECOR_PLACE:
 		# The ghost: the element the next click puts, already drawn (shape, colour, angle).
 		if _ghost == null and _decor_panel.has_checked_type():
@@ -1418,6 +1479,152 @@ func _process(_delta: float) -> void:
 	if now < _status_message_until:
 		text = _status_message + "   —   " + text
 	_status.text = text
+
+
+# --- River, Lake, Path ----------------------------------------------------------
+
+## Debug and tests: chooses a point of the chosen trace.
+func choose_trace_point(i: int) -> void:
+	_trace_point = i
+	_show_trace()
+
+
+func trace_panel() -> TracePanel:
+	return _trace_panel
+
+
+func _trace_tool() -> bool:
+	return _tool == Tool.RIVER or _tool == Tool.LAKE or _tool == Tool.PATH
+
+
+## The chosen trace, on the active layer and of the tool's family (a river for Rivière, a path for Chemin), or null.
+func _chosen_trace() -> Trace:
+	var l := _session.active_layer()
+	if l == null or _session.selected_trace_id < 0 or not l.traces.has(_session.selected_trace_id):
+		return null
+	var t := l.traces.get_trace(_session.selected_trace_id)
+	var def := _session.trace_registry.get_def(t.type_id)
+	if def == null or (_tool == Tool.RIVER) != def.is_water():
+		return null
+	return t
+
+
+## The panel and the handles show the chosen trace and its chosen point.
+func _show_trace() -> void:
+	var t := _chosen_trace() if _tool == Tool.RIVER or _tool == Tool.PATH else null
+	if t == null:
+		_trace_point = -1
+	elif _trace_point >= t.points.size():
+		_trace_point = t.points.size() - 1
+	_trace_shown = [_session.selected_trace_id, _trace_point, t.get_instance_id() if t != null else 0, _camera.zoom.x]
+	_trace_panel.show_trace(t, _trace_point, _session.trace_registry.get_def(t.type_id) if t != null else null)
+	if _world_view.trace_handles != null:
+		_world_view.trace_handles.show_trace(t, _trace_point, _camera.zoom.x)
+
+
+## The sort the River or Path tool draws.
+func _trace_type() -> String:
+	return "riviere" if _tool == Tool.RIVER else _trace_panel.path_kind()
+
+
+## The trace of the tool's family under p, on the active layer (-1: none).
+func _trace_at(p: Vector2) -> int:
+	var l := _session.active_layer()
+	if l == null:
+		return -1
+	var water := _tool == Tool.RIVER
+	for t in l.traces.in_rect(Rect2(p, Vector2.ZERO).grow(100.0)):
+		var def := _session.trace_registry.get_def(t.type_id)
+		if def == null or def.is_water() != water:
+			continue
+		var d := TraceGeometry.distance(TraceGeometry.sample(t), p)
+		if d.x <= d.y * 0.5 + 12.0:
+			return t.id
+	return -1
+
+
+## A press with the River, Path or Lake tool: a handle of the chosen trace is dragged; a click on the chosen trace
+## inserts a point; on another trace chooses it; elsewhere adds a point at the end (or starts a new trace).
+func _trace_press(pos: Vector2) -> void:
+	if _tool == Tool.LAKE:
+		_session.begin_water_stroke(_trace_panel.lake_size.value, _trace_panel.lake_segments.selected == 1)
+		if _session.is_busy():
+			_water_stroking = true
+			_session.water_stroke_to(pos)
+		return
+	_show_trace()
+	var t := _chosen_trace()
+	var id := _session.selected_trace_id
+	if t != null:
+		var h := _world_view.trace_handles.hit(pos)
+		if not h.is_empty():
+			_trace_point = h["index"]
+			_session.begin_trace_drag(id, h["index"], h["part"])
+			_trace_dragging = _session.is_busy()
+			_show_trace()
+			return
+		var inserted := _session.insert_trace_point(id, pos)
+		if inserted >= 0:
+			_trace_point = inserted
+			_show_trace()
+			return
+	var other := _trace_at(pos)
+	if other >= 0 and other != id:
+		_session.select_trace(other)
+		return
+	if t != null:
+		var added := _session.add_trace_point(id, pos)
+		if added >= 0:
+			_trace_point = added
+	elif _session.new_trace(_trace_type(), pos) >= 0:
+		_trace_point = 0
+	_show_trace()
+
+
+func _trace_motion(pos: Vector2) -> void:
+	if _water_stroking:
+		_session.water_stroke_to(pos)
+	elif _trace_dragging:
+		_session.trace_drag_to(pos)
+		_show_trace()
+
+
+func _trace_release(pos: Vector2) -> void:
+	if _water_stroking:
+		_session.water_stroke_to(pos)
+		_water_stroking = false
+		_session.end_water_stroke()
+	elif _trace_dragging:
+		_session.trace_drag_to(pos)
+		_trace_dragging = false
+		_session.end_trace_drag()
+		_show_trace()
+
+
+func _remove_trace_point() -> void:
+	if _chosen_trace() != null and _trace_point >= 0 and _session.remove_trace_point(_session.selected_trace_id, _trace_point):
+		_show_trace()
+
+
+## Starts a width change of the chosen point from the panel (one undo step for the whole slide).
+func _begin_width() -> bool:
+	if _chosen_trace() == null or _trace_point < 0:
+		return false
+	_session.begin_trace_drag(_session.selected_trace_id, _trace_point, TraceDrag.WIDTH)
+	return _session.is_busy()
+
+
+func _set_trace_width(w: float) -> void:
+	var t := _chosen_trace()
+	if t == null or _trace_point < 0:
+		return
+	var once := not _width_dragging
+	if once and not _begin_width():
+		return
+	_session.trace_drag_to(t.points[_trace_point].pos + Vector2(w * 0.5, 0.0))
+	if once:
+		_session.end_trace_drag()
+	_show_trace()
 
 
 func _refresh() -> void:
