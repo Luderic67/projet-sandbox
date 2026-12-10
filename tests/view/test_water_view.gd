@@ -112,3 +112,18 @@ func test_cacher_le_calque_retire_l_eau():
 	s.set_layer_visible(s.active_layer_id, false)
 	_view.flush()
 	assert_null(_view.sprite_of(Vector2i(6, 6)))
+
+
+# A lake over a chunk corner: re-rastering one of its chunks stays quick (feedback: painting a lake lagged).
+func test_lac_sur_quatre_blocs_rasterise_vite():
+	var s := _session()
+	s.begin_water_stroke(400, false)
+	s.water_stroke_to(Vector2(7168, 7168))
+	s.end_water_stroke()
+	var c := Vector2i(7, 7)
+	var t0 := Time.get_ticks_usec()
+	var img := WaterRaster.coverage(s.world, s.trace_space, c)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	assert_true(ms < 4.0, "rastérisé en %.1f ms" % ms)
+	assert_eq(_at(img, c, Vector2(7180, 7180)), 255)
+	assert_eq(_at(img, c, Vector2(7160, 7160)), 255) # the border, from the corner neighbour

@@ -14,7 +14,7 @@ signal layer_decor_changed(layer_id: int, id: int)
 ## A trace of a layer was added, changed or removed (relay of LayerData.trace_changed).
 signal layer_trace_changed(layer_id: int, id: int)
 ## The lakes of a layer chunk changed (relay of LayerData.chunk_water_changed).
-signal layer_water_changed(layer_id: int, c: Vector2i)
+signal layer_water_changed(layer_id: int, c: Vector2i, area: Rect2)
 ## The races of the world changed: added, removed, renamed or edited (ADR-0016).
 signal races_changed
 
@@ -276,8 +276,8 @@ func _relay_trace(id: int, layer_id: int) -> void:
 	layer_trace_changed.emit(layer_id, id)
 
 
-func _relay_water(c: Vector2i, layer_id: int) -> void:
-	layer_water_changed.emit(layer_id, c)
+func _relay_water(c: Vector2i, area: Rect2, layer_id: int) -> void:
+	layer_water_changed.emit(layer_id, c, area)
 
 
 # --- Races (ADR-0016) -----------------------------------------------------------------------------------

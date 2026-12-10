@@ -226,8 +226,8 @@ func _on_layers_changed() -> void:
 	_rebuild(true)
 
 
-func _on_water_changed(_layer_id: int, c: Vector2i) -> void:
-	changed.emit(Rect2(Vector2(c) * WorldData.CHUNK_SIZE, Vector2.ONE * WorldData.CHUNK_SIZE))
+func _on_water_changed(_layer_id: int, _c: Vector2i, area: Rect2) -> void:
+	changed.emit(area)
 
 
 func _on_chunk_lock(c: Vector2i) -> void:

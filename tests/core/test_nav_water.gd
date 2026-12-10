@@ -259,3 +259,20 @@ func test_au_milieu_d_un_grand_lac_on_rejoint_la_rive():
 	var shore := n.nearest_free(mid)
 	assert_true(n.is_free(shore))
 	assert_true(shore.distance_to(mid) < 1200.0)
+
+
+# Painting a lake stays smooth: only the brushed area is refreshed, not its whole chunks (feedback: lag).
+func test_peindre_un_lac_reste_fluide():
+	var s := _session()
+	var areas: Array[Rect2] = []
+	s.trace_space.changed.connect(func(r: Rect2): areas.append(r))
+	s.begin_water_stroke(160, false)
+	var t0 := Time.get_ticks_usec()
+	for i in 20:
+		s.water_stroke_to(Vector2(7100 + i * 20, 7100 + i * 7))
+	var ms := (Time.get_ticks_usec() - t0) / 20000.0
+	s.end_water_stroke()
+	assert_true(ms < 15.0, "un pas de pinceau en %.1f ms" % ms)
+	for r in areas:
+		assert_true(r.size.x < WorldData.CHUNK_SIZE * 0.5, "zone rafraîchie %s" % r)
+	assert_false(_nav(s).is_free(Vector2(7200, 7135)))

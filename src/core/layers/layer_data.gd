@@ -12,7 +12,8 @@ signal decor_changed(id: int)
 ## A trace was added, changed or removed (ADR-0020).
 signal trace_changed(id: int)
 ## The lakes of a chunk changed (ADR-0020).
-signal chunk_water_changed(c: Vector2i)
+## area: the part of the chunk that changed (the whole chunk, or a brush stroke's reach).
+signal chunk_water_changed(c: Vector2i, area: Rect2)
 
 var id := -1
 var name := ""
@@ -125,15 +126,17 @@ func get_water(c: Vector2i) -> WaterChunk:
 	return _water.get(c)
 
 
-## null removes the chunk's lakes. Emits chunk_water_changed.
-func set_water(c: Vector2i, w: WaterChunk) -> void:
+## null removes the chunk's lakes. Emits chunk_water_changed, unless notify is false (the brush adds an empty chunk,
+## then signals what it painted).
+func set_water(c: Vector2i, w: WaterChunk, notify := true) -> void:
 	if w == null:
 		if not _water.has(c):
 			return
 		_water.erase(c)
 	else:
 		_water[c] = w
-	chunk_water_changed.emit(c)
+	if notify:
+		chunk_water_changed.emit(c, Rect2(Vector2(c) * WorldData.CHUNK_SIZE, Vector2.ONE * WorldData.CHUNK_SIZE))
 
 
 ## Sorted by y, then x.

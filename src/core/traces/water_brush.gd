@@ -11,6 +11,7 @@ var _radius := 0.0
 var _erase := false
 var _last := Vector2.INF
 var _before := {} # Vector2i -> PackedByteArray, or null for a chunk without water
+var _touched := {} # Vector2i -> Rect2, what the dabs of the current stroke_to() changed in the chunk
 
 
 func _init(layer: LayerData, size: float, erase: bool) -> void:
@@ -29,6 +30,12 @@ func stroke_to(p: Vector2) -> void:
 		for i in range(1, n + 1):
 			_dab(_last.lerp(p, float(i) / n))
 	_last = p
+	# One signal per chunk and per move, for the brushed area only: the navigation and the water view refresh
+	# that area, not the whole chunk.
+	var touched := _touched
+	_touched = {}
+	for c in touched:
+		_layer.chunk_water_changed.emit(c, touched[c])
 
 
 func finish() -> WaterEditCommand:
@@ -63,7 +70,7 @@ func _dab_chunk(c: Vector2i, center: Vector2) -> void:
 		_before[c] = w.bytes() if w != null else null
 	if w == null:
 		w = WaterChunk.create(c)
-		_layer.set_water(c, w)
+		_layer.set_water(c, w, false)
 	var ts := WorldData.TEXEL_SIZE
 	var origin := Vector2(c) * WorldData.CHUNK_SIZE
 	var t0 := w.texel_of(center - Vector2.ONE * _radius)
@@ -81,4 +88,6 @@ func _dab_chunk(c: Vector2i, center: Vector2) -> void:
 			var nv := old * (1.0 - v) if _erase else maxf(old, v)
 			if nv != old:
 				img.set_pixel(tx, ty, Color(nv, nv, nv))
-	_layer.chunk_water_changed.emit(c)
+	var chunk := Rect2(origin, Vector2.ONE * WorldData.CHUNK_SIZE)
+	var area := Rect2(center, Vector2.ZERO).grow(_radius).intersection(chunk)
+	_touched[c] = _touched[c].merge(area) if _touched.has(c) else area

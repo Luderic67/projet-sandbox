@@ -22,7 +22,9 @@ static func coverage(world: WorldData, space: TraceSpace, c: Vector2i) -> Image:
 	var img := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_L8)
 	if not world.is_unlocked(c):
 		return img
-	var lake_sources := 0
+	# The neighbours fill disjoint parts of the image: only a part already filled by another layer needs the
+	# per-texel maximum, the rest is a plain copy.
+	var filled := {}
 	for l in world.layers:
 		if not l.visible:
 			continue
@@ -32,8 +34,9 @@ static func coverage(world: WorldData, space: TraceSpace, c: Vector2i) -> Image:
 				var w := l.get_water(nc)
 				if w == null or not world.is_unlocked(nc):
 					continue
-				_lake_into(img, w.image, Vector2i(dx, dy), lake_sources > 0)
-				lake_sources += 1
+				var d := Vector2i(dx, dy)
+				_lake_into(img, w.image, d, filled.has(d))
+				filled[d] = true
 	var data := img.get_data()
 	var rect := rect_of(c)
 	var registry := space.registry()
