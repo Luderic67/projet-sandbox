@@ -243,3 +243,19 @@ func test_grille_mise_a_jour_egale_grille_reconstruite():
 			if live.is_free(p) != fresh.is_free(p) or not is_equal_approx(live.weight_at(p), fresh.weight_at(p)):
 				diff += 1
 	assert_eq(diff, 0)
+
+
+# Someone in the middle of a big lake is taken to its shore (review: the spiral search was too short).
+func test_au_milieu_d_un_grand_lac_on_rejoint_la_rive():
+	var s := _session()
+	s.begin_water_stroke(480, false)
+	for y in range(7400, 8700, 120):
+		s.water_stroke_to(Vector2(7400, y))
+		s.water_stroke_to(Vector2(8700, y))
+	s.end_water_stroke()
+	var n := _nav(s)
+	var mid := Vector2(8050, 8050)
+	assert_false(n.is_free(mid))
+	var shore := n.nearest_free(mid)
+	assert_true(n.is_free(shore))
+	assert_true(shore.distance_to(mid) < 1200.0)

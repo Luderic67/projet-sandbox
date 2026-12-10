@@ -116,7 +116,8 @@ func is_free(p: Vector2) -> bool:
 	return _cell_free(cell_of(p))
 
 
-## The centre of the closest free cell (a spiral of at most SPIRAL cells); p itself when its cell is free; p when none.
+## The centre of the closest free cell (a spiral of at most SPIRAL cells, then a flood over the grid: the middle of
+## a big lake); p itself when its cell is free; p when none.
 func nearest_free(p: Vector2) -> Vector2:
 	var c := cell_of(p)
 	if _cell_free(c):
@@ -137,6 +138,27 @@ func nearest_free(p: Vector2) -> Vector2:
 						best = centre
 		if best != Vector2.INF:
 			return best
+	return _flood_free(c, p)
+
+
+## Breadth-first over the region from c: the first free cell reached (closest in steps), p when none.
+func _flood_free(c: Vector2i, p: Vector2) -> Vector2:
+	if not _region.has_point(c):
+		return p
+	var seen := {c: true}
+	var queue: Array[Vector2i] = [c]
+	var head := 0
+	while head < queue.size():
+		var at := queue[head]
+		head += 1
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = at + d
+			if seen.has(n) or not _region.has_point(n):
+				continue
+			if _cell_free(n):
+				return cell_center(n)
+			seen[n] = true
+			queue.append(n)
 	return p
 
 
