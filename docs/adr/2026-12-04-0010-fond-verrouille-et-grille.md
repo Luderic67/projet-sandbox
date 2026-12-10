@@ -41,3 +41,5 @@ La grille doit rester nette à tous les niveaux de zoom (12 % à 400 %) et ne ri
 - Mesure : 236 i/s avec les 256 blocs débloqués et le dézoom maximum, en 1080p, sur RTX 3070.
 
 *Mise à jour (2026-12-09, palier brume) : la partie « fond verrouillé » (grille qui respire, intersections qui scintillent) est remplacée par l'[ADR-0021](2026-12-09-0021-bordure-du-monde-brume-et-points.md) : points, brume et halo de la souris. L'espace de jeu vierge et sa grille ne changent pas.*
+
+*Mise à jour (2026-12-10, palier eau et îles) : sur les blocs débloqués, l'ardoise et sa grille fine laissent la place à l'océan ; voir ADR-0022. Le fond verrouillé et la grille de repère (touche G) ne changent pas.*

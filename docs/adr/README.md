@@ -31,3 +31,4 @@ Les ADR contiennent **le technique** : chacun enregistre une décision structura
 | [0019](2026-12-07-0019-refonte-de-l-interface.md) | 2026-12-07 | Refonte de l'interface : un seul thème, icônes Keyline, messages sans fenêtre | Proposé le 2026-12-07 |
 | [0020](2026-12-09-0020-eau-chemins-et-sentiers-naturels.md) | 2026-12-09 | Eau, chemins et sentiers naturels : tracés par calque, eau par couverture, carte d'usure, navigation pondérée | Accepté le 2026-12-10 |
 | [0021](2026-12-09-0021-bordure-du-monde-brume-et-points.md) | 2026-12-09 | Bordure du monde : brume, points du vide et ombres de nuages | Accepté le 2026-12-10 |
+| [0022](2026-12-10-0022-ocean-hauteur-du-sol-et-etendues-d-eau.md) | 2026-12-10 | Océan, hauteur du sol et étendues d'eau | Proposé le 2026-12-10 |
