@@ -2,7 +2,7 @@
 
 *Fichier : `2026-12-09-0021-bordure-du-monde-brume-et-points.md`*
 
-- **Statut :** Proposé le 2026-12-09
+- **Statut :** Accepté le 2026-12-10 (proposé le 2026-12-09)
 - **Décidé le :** 2026-12-09
 - **Spec liée :** [La bordure du monde](../specs/bordure/README.md)
 

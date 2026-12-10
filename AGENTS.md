@@ -134,7 +134,7 @@ ADR à faire évoluer :
 - **Palier Bordure du monde (fondu de brume)** (branche `palier-brume`, partie de `main`, développée en parallèle du palier 2) :
   - **Fait** : maquettes validées le 2026-12-09 ([toile](https://claude.ai/artifact/4StjARsMgcjeE72u1KQvds), sources dans `docs/maquettes/brume/`), spec [`docs/specs/bordure/README.md`](docs/specs/bordure/README.md), ADR-0021, plan `docs/plans/2026-12-09-palier-brume.md`, implémentation en TDD.
   - **Décisions de l'utilisateur** (ne pas les redemander) : brume sombre ; des points pâles partout dans le vide à la place de la grille ; sans survol, quelques points proches du terrain s'allument très discrètement ; dans ce palier, en plus : ombres de nuages, anneau du pinceau assorti, aventuriers et décor qui se fondent dans la brume (les aventuriers ne quittent jamais les blocs débloqués).
-  - **À faire** : faire **valider** le palier (`--demo-brume`, `--demo-brume --tool=1` pour le contour de déblocage), puis corriger les retours. ADR-0021 passe alors « Accepté ».
+  - **Validé** par l'utilisateur le 2026-12-10 et fusionné dans `main` (ADR-0021 accepté). Le palier 2 devra intégrer `main` avant sa propre fusion.
   - Où est le code : `src/view/border/` (`BorderMask`, `BorderLayer`, `EdgeFog`, `CloudShadows`, `UnlockHover`), shaders `border_void`, `border_fog`, `cloud_shadows` et `border_common.gdshaderinc` ; branchés dans `WorldView` (`set_pointer`, `set_border_enabled`).
   - À la fusion avec le palier 2 : `world_view.gd`, `main.gd`, `editor_ui.gd` et ce fichier sont modifiés des deux côtés.
 - Puis la suite de la feuille de route (palier 2 · eau et chemins, etc.) et, un jour, les **versions des cartes** (idée de l'utilisateur : faire des versions d'une carte, les revoir, les publier).
