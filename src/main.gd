@@ -20,6 +20,10 @@ extends Node
 ## `-- --debug-panel` (debug builds) opens the debug panel.
 ## `-- --demo-adventurers` (debug builds) plants a forest around the arrival point, signs up 12 adventurers at 18:00
 ## and follows the first one who connects.
+## `-- --demo-brume` (debug builds) plants a forest along the edge of the starting terrain, signs up 8 adventurers
+## and places the camera on a corner, for the border of the world (ADR-0021 §7).
+## `-- --bench-brume` (debug builds) measures the border of the world (void, fog, clouds) on 16 then 256 blocks, at the
+## maximum zoom out, with and without it (ADR-0021 §7), then quits.
 ## `-- --bench-interface` (debug builds) measures the frame time with the glass panels, with and without blur (ADR-0019
 ## §1, task 3), then quits.
 ## `-- --bench-adventurers` (debug builds) measures 12 then 300 adventurers online in a dense forest (ADR-0017 §7),
@@ -50,7 +54,7 @@ func _ready() -> void:
 	session.world_replaced.connect(_on_world_replaced)
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
-			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races"]
+			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races", "--bench-brume"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
@@ -183,6 +187,11 @@ func _handle_screenshot_arg() -> void:
 		await _bench_details()
 		get_tree().quit()
 		return
+	if OS.is_debug_build() and "--bench-brume" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_brume()
+		get_tree().quit()
+		return
 	if OS.is_debug_build() and "--bench-decor" in args:
 		await get_tree().create_timer(1.0).timeout
 		await _bench_decor()
@@ -229,6 +238,8 @@ func _handle_screenshot_arg() -> void:
 		_demo_layers()
 	if OS.is_debug_build() and "--demo-adventurers" in args:
 		_demo_adventurers()
+	if OS.is_debug_build() and "--demo-brume" in args:
+		_demo_brume()
 	for arg in args:
 		if arg.begins_with("--advance-sim=") and OS.is_debug_build(): # debug: runs the adventurers ahead
 			for i in int(arg.trim_prefix("--advance-sim=").to_float() * 2.0):
@@ -530,6 +541,82 @@ func _demo_adventurers() -> void:
 		_ui.sheet().locate_pressed.emit(id), CONNECT_ONE_SHOT)
 	camera.position = centre
 	camera.zoom = Vector2.ONE
+
+
+## Debug: a band of forest along the edge of the unlocked terrain, some of it overflowing onto the locked chunks,
+## 8 adventurers from 18:00 on the first day, the camera on the top-left corner (ADR-0021 §7).
+func _demo_brume() -> void:
+	var w := session.world
+	session.decor_seed(11)
+	session.set_active_layer(session.add_layer("Lisière"))
+	var forest := DecorSettings.of(PackedStringArray(["chene", "bouleau", "sapin", "buisson", "rocher"]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var size := float(WorldData.CHUNK_SIZE)
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for c in w.unlocked_coords():
+		lo = lo.min(Vector2(c) * size)
+		hi = hi.max(Vector2(c + Vector2i.ONE) * size)
+	var y := lo.y + 40.0
+	while y < hi.y:
+		var x := lo.x + 40.0
+		while x < hi.x:
+			var p := Vector2(x, y) + Vector2(rng.randf_range(-35.0, 35.0), rng.randf_range(-35.0, 35.0))
+			var edge := minf(minf(p.x - lo.x, hi.x - p.x), minf(p.y - lo.y, hi.y - p.y))
+			if edge < 520.0 and rng.randf() < 0.7 - edge / 1000.0:
+				session.place_decor(session.next_decor(forest), p)
+			x += 95.0
+		y += 95.0
+	var sim := w.sim
+	sim.settings.opening_count = 8
+	sim.clock.minutes = GameClock.OPENING
+	camera.position = lo + Vector2(700, 450)
+	camera.zoom = Vector2.ONE * 0.6
+
+
+## Debug: frames per second at the maximum zoom out (12.5 %) with the border shaders on, then off, with a dense
+## forest on the 4 × 4 starting blocks, then with the 256 blocks unlocked (ADR-0021 §7).
+func _bench_brume() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var o := float(WorldData.CHUNK_SIZE)
+	session.decor_seed(1)
+	for y in 4:
+		for x in 4:
+			var c := Vector2i(6 + x, 6 + y)
+			if not session.world.is_unlocked(c):
+				session.execute(UnlockChunkCommand.new(session.world, c))
+	var area := Rect2(Vector2(6, 6) * o, Vector2(4, 4) * o)
+	session.set_active_layer(session.add_layer("Forêt"))
+	var forest := DecorSettings.of(PackedStringArray(["chene", "bouleau", "sapin", "buisson", "rocher"]))
+	forest.diametre = 512.0
+	forest.densite = 1.0
+	forest.espacement = 40.0
+	session.begin_decor_stroke(forest)
+	var row := area.position.y + 180.0
+	var k := 0
+	while row < area.end.y:
+		session.decor_stroke_to(Vector2(area.position.x + 180.0 if k % 2 == 0 else area.end.x - 180.0, row))
+		session.decor_stroke_to(Vector2(area.end.x - 180.0 if k % 2 == 0 else area.position.x + 180.0, row))
+		row += 360.0
+		k += 1
+	session.end_decor_stroke()
+	camera.position = session.world.world_rect().get_center()
+	camera.zoom = Vector2.ONE * CameraMath.ZOOM_MIN
+	for blocks: int in [16, 256]:
+		if blocks == 256:
+			for y in WorldData.MAX_CHUNKS:
+				for x in WorldData.MAX_CHUNKS:
+					if not session.world.is_unlocked(Vector2i(x, y)):
+						session.world.unlock_chunk(Vector2i(x, y))
+		var res := {}
+		for on: bool in [true, false]:
+			world_view.set_border_enabled(on)
+			await _bench_idle()
+			res[on] = await _bench_fps(3.0)
+		world_view.set_border_enabled(true)
+		print("bench-brume %d blocs, dézoom maximum : avec la bordure %.0f i/s (pire %.1f ms), sans %.0f i/s (pire %.1f ms), perte %.1f %%" % [
+			blocks, res[true][0], res[true][1], res[false][0], res[false][1], (1.0 - res[true][0] / res[false][0]) * 100.0])
 
 
 ## Debug: 12 then 300 adventurers online in a dense forest on the 4 × 4 starting blocks, at 100 % and zoomed out to

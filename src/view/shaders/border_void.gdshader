@@ -62,7 +62,7 @@ void fragment() {
 	if (enabled && d > 0.0) {
 		// Back layer of fog: thick at the edge, gone at a chunk and a half.
 		float profile = 1.0 - smoothstep(0.0, 1.5 * chunk_size, d);
-		float n = fbm(world_pos / 700.0 + TIME * vec2(0.012, 0.005), 4);
+		float n = fbm(world_pos / 700.0 + TIME * vec2(0.012, 0.005), 3);
 		col = mix(col, fog_color.rgb, profile * profile * (0.35 + 0.65 * n) * fog_alpha);
 	}
 	COLOR = vec4(col, 1.0);

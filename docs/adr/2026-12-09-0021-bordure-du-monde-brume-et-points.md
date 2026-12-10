@@ -80,3 +80,19 @@ Ce fond n'est visible que hors du terrain, puisque les blocs débloqués sont de
 - La brume passe devant le décor et les personnages au bord. Si un joueur trouve gênant de ne pas voir un aventurier au bord, une silhouette à travers le décor (point connu du palier Aventuriers) servirait aussi ici.
 - À surveiller : le coût de `EdgeFog` et de `CloudShadows`, deux rectangles plein écran au-dessus de tout. La mesure du §7 le dit. En cas de besoin, la brume peut passer à 3 octaves, ou les nuages être dessinés à demi-résolution.
 - Rien n'est sauvegardé : aucune migration.
+
+*Mise à jour (2026-12-10, tâches 2 à 8) : écarts décidés pendant l'implémentation.*
+
+- **Bord irrégulier (§3).** Une bande de brume seule laissait voir le carré des blocs. La nappe de devant fait maintenant aussi fondre le terrain dans la couleur du vide (`fade_color`, pas le noir, sinon un cadre sombre apparaît autour du terrain) le long d'une ligne **repoussée vers l'intérieur** par deux bruits (jusqu'à environ 480 unités). Le carré des blocs reste ainsi toujours sous le fondu, et la limite visible ondule à l'intérieur. Juste à l'extérieur, la même couleur rejoint le vide le long d'une ligne bruitée elle aussi.
+- **Points qui s'allument (§2).** Probabilité `0,25 × exp(−d / 900)` au lieu de 0,35, et éclat au plus 35 % de celui du halo au lieu de 50 % : le premier rendu attirait trop l'œil.
+- **Octaves.** La brume du fond et la nappe de devant passent à 3 octaves (au lieu de 4) pour tenir le seuil de la mesure.
+- **Classe commune.** `EdgeFog` et `CloudShadows` héritent de `BorderLayer` (le rectangle du monde, son matériau et le masque).
+- **Contour de déblocage.** Tout bloc verrouillé du monde peut être débloqué (carte libre, ADR-0003) : le contour ne manque que hors du monde.
+- **Mesure (`--bench-brume`, RTX 3070, 1080p, dézoom maximum, forêt dense sur 16 blocs ; une autre session faisait tourner Godot en même temps, d'où l'écart entre deux passages)** :
+
+| Blocs débloqués | Avec la bordure | Sans | Perte |
+|---|---|---|---|
+| 16 | 422 à 566 i/s | 458 à 523 i/s | −8 % à 8 % |
+| 256 | 334 à 351 i/s | 344 à 385 i/s | 3 % à 9 % |
+
+Avant le passage à 3 octaves, la perte était de 10,4 % sur 16 blocs.

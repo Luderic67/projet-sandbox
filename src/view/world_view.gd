@@ -122,6 +122,13 @@ func background_material() -> ShaderMaterial:
 	return _background.material as ShaderMaterial
 
 
+## Measures only (--bench-brume): turns the dots' animation, the fog, the halo and the clouds on or off.
+func set_border_enabled(on: bool) -> void:
+	background_material().set_shader_parameter("enabled", on)
+	_edge_fog.shader_material().set_shader_parameter("enabled", on)
+	_clouds.shader_material().set_shader_parameter("enabled", on)
+
+
 func border_mask() -> BorderMask:
 	return _mask
 

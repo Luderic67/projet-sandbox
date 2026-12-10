@@ -128,3 +128,11 @@
 - [ ] **Étape 3 : mesure** ; seuil : moins de 10 % de perte. Au-delà : brume à 3 octaves, puis nuages à demi-résolution, et noter le choix dans l'ADR.
 - [ ] **Étape 4 : captures** de vérification (démo à 100 % et au dézoom, outil Débloquer, pinceau) comparées à la maquette 7 et aux idées 8, 11 et 14.
 - [ ] **Étape 5 : suite complète** → verte ; **commit** `docs: palier brume en vérification`.
+
+## Écarts au plan (2026-12-10)
+
+- Les tâches 2 et 3 sont dans un même commit, et les tâches 4 à 7 dans un autre : elles touchent toutes `world_view.gd` et le même fichier de tests. La suppression de `locked_grid.gdshader` est partie par erreur avec le commit de la tâche 1.
+- Tâche 3 : pas de test « souris sur un panneau » (impossible à simuler en headless) ; à la place, `test_vue_joueurs_eteint_le_halo`.
+- Tâche 6 : `test_pas_de_contour_sur_un_bloc_lointain` devient `test_pas_de_contour_hors_du_monde` (tout bloc verrouillé du monde peut être débloqué) ; ajout de `test_contour_disparait_quand_l_outil_change`.
+- Tâches 4 et 8 : réglages de la brume, des points et des octaves notés dans l'ADR-0021 (mise à jour du 2026-12-10).
+- Suite complète au dernier passage : 677 réussis, 1 échec de temps (`test_fusion_de_calques…`, qui passe seul) ; `test_quarante_touches_adoucir…` échoue parfois aussi (209 à 236 ms pour 200). Les deux sont dans `src/core/`, que ce palier ne touche pas ; une autre session utilisait la machine en même temps.

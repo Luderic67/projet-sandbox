@@ -38,6 +38,8 @@ Options de debug (builds de debug seulement, décrites en tête de [`src/main.gd
 | `--advance-sim=<n>` | fait avancer les aventuriers avant la capture (n × 2 pas de 0,5 s ; environ n minutes de jeu) |
 | `--focus=x,y,zoom` | place la caméra (unités du monde, facteur de zoom) |
 | `--demo-adventurers` | forêt autour du point d'arrivée, 12 aventuriers à 18:00, la caméra suit le premier |
+| `--demo-brume` | une lisière de forêt au bord du terrain, 8 aventuriers, la caméra sur un coin : pour la bordure du monde (brume, points, nuages) |
+| `--bench-brume` | mesures de l'ADR-0021 §7 (bordure avec et sans, 16 puis 256 blocs, dézoom maximum), puis quitte |
 | `--bench-adventurers` | mesures de l'ADR-0017 §7 (12 puis 300 aventuriers), puis quitte |
 | `--demo-*`, `--bench-*` | démos et mesures des paliers précédents (sols, calques, détails, décor, races) |
 | `--tab=races`, `--tool=<n>` | ouvre sur l'éditeur de races, ou sur un outil |
@@ -129,7 +131,12 @@ ADR à faire évoluer :
   - **Implémenté** le 2026-12-09 en TDD (ADR-0019, plan `docs/plans/2026-12-07-palier-interface.md`). **À faire** : faire **valider** le palier par l'utilisateur (`--demo-adventurers`, `--tab=races`, `--dialog=nouveau|charger`, `--menu=monde`, `--notice=<texte>`), puis corriger ses retours.
   - Où est le code : [`src/view/ui/editor_ui.gd`](src/view/ui/editor_ui.gd) assemble les vues (`set_view` : Carte, Races, Joueurs) ; rail `tool_rail.gd`, réglages `tool_settings.gd`, tuiles `tile_choice.gd`, segments `segments.gd`, dock `menu_dock.gd`, menu du monde `world_menu.gd`, fenêtres `paper_dialog.gd`, messages `notices.gd` / `notice_stack.gd` / `bell_chip.gd`, barre d'état `status_line.gd`, verre flouté `glass_panel.gd`, icônes `icons.gd` (Keyline, `assets/icons/keyline/`). Un seul thème : `SimTheme.build()`.
   - Point mineur connu : sous environ 1 350 px de large, le registre des joueurs passe sous le panneau de debug quand les deux sont ouverts.
-- **Fondu de brume** en bordure de carte : petit palier à spécifier (les blocs verrouillés se fondent au noir avec une brume froide, au lieu de la grille ; maquette `docs/maquettes/bordure-brume.html`).
+- **Palier Bordure du monde (fondu de brume)** (branche `palier-brume`, partie de `main`, développée en parallèle du palier 2) :
+  - **Fait** : maquettes validées le 2026-12-09 ([toile](https://claude.ai/artifact/4StjARsMgcjeE72u1KQvds), sources dans `docs/maquettes/brume/`), spec [`docs/specs/bordure/README.md`](docs/specs/bordure/README.md), ADR-0021, plan `docs/plans/2026-12-09-palier-brume.md`, implémentation en TDD.
+  - **Décisions de l'utilisateur** (ne pas les redemander) : brume sombre ; des points pâles partout dans le vide à la place de la grille ; sans survol, quelques points proches du terrain s'allument très discrètement ; dans ce palier, en plus : ombres de nuages, anneau du pinceau assorti, aventuriers et décor qui se fondent dans la brume (les aventuriers ne quittent jamais les blocs débloqués).
+  - **À faire** : faire **valider** le palier (`--demo-brume`, `--demo-brume --tool=1` pour le contour de déblocage), puis corriger les retours. ADR-0021 passe alors « Accepté ».
+  - Où est le code : `src/view/border/` (`BorderMask`, `BorderLayer`, `EdgeFog`, `CloudShadows`, `UnlockHover`), shaders `border_void`, `border_fog`, `cloud_shadows` et `border_common.gdshaderinc` ; branchés dans `WorldView` (`set_pointer`, `set_border_enabled`).
+  - À la fusion avec le palier 2 : `world_view.gd`, `main.gd`, `editor_ui.gd` et ce fichier sont modifiés des deux côtés.
 - Puis la suite de la feuille de route (palier 2 · eau et chemins, etc.) et, un jour, les **versions des cartes** (idée de l'utilisateur : faire des versions d'une carte, les revoir, les publier).
 
 ## Fichiers locaux non versionnés
