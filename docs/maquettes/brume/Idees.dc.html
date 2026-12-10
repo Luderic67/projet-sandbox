@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Idées pour le palier brume</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1280px; min-height: 980px; box-sizing: border-box; padding: 56px 64px; background: #f4f3ef; color: #1c1d1f; font-family: Inter, 'Segoe UI', system-ui, sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 760px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em">Autres éléments à rendre plus beaux</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4a4b4f">Tous restent dans le même esprit : lignes fines et lumineuses, brume qui bouge lentement, rien de dur ni de carré au bord du monde. Les quatre premiers sont dans les maquettes ci-dessus.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; row-gap: 14px">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="14">
+<div style="display: flex; gap: 16px; padding: 14px 16px; border-radius: 12px; background: #fbfaf6; box-shadow: 0 1px 2px rgba(30,30,30,.06), 0 4px 14px rgba(30,30,30,.05)">
+<div style="flex: 0 0 28px; height: 28px; border-radius: 999px; background: #22262b; color: #f4f3ef; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums">{{it.n}}</div>
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="font-size: 15px; font-weight: 600">{{it.t}}</span>
+<span style="font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: {{it.tagBg}}; color: {{it.tagFg}}">{{it.tag}}</span>
+</div>
+<div style="font-size: 13px; line-height: 1.45; color: #4a4b4f">{{it.d}}</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tags = {
+      maquette: ['Dans les maquettes', '#dde7f0', '#23415c'],
+      petit: ['Petit', '#e3ebdc', '#2f4a22'],
+      moyen: ['Moyen', '#f1e6d3', '#5a3d12']
+    };
+    const raw = [
+      ['Grille révélée au survol', 'La grille du vide reste à peine visible et s’allume en halo autour de la souris, comme sur votre image.', 'maquette'],
+      ['Aperçu du bloc à débloquer', 'Avec l’outil Débloquer, le bloc sous la souris se dessine en lignes lumineuses aux coins arrondis, s’il touche le monde.', 'maquette'],
+      ['Bord du terrain effiloché', 'Le terrain ne s’arrête plus au carré des blocs : son bord devient irrégulier et plonge dans la brume.', 'maquette'],
+      ['Brume en plusieurs nappes', 'Des nappes derrière et devant le bord, qui dérivent à des vitesses différentes : c’est ce qui donne le volume.', 'maquette'],
+      ['La brume s’ouvre au déblocage', 'Quand on débloque un bloc, la brume se retire en volutes pendant une seconde, au lieu d’un changement net.', 'petit'],
+      ['La brume s’écarte de la souris', 'Un léger remous autour du curseur quand on survole le bord du monde.', 'petit'],
+      ['La brume suit l’heure', 'Bleutée la nuit, dorée au crépuscule, grise le jour, réglée sur l’horloge du jeu.', 'petit'],
+      ['Ombres de nuages', 'De grandes ombres douces passent lentement sur le terrain. On peut les couper dans les réglages.', 'moyen'],
+      ['Lucioles dans la brume', 'La nuit, quelques points de lumière flottent au bord du monde.', 'petit'],
+      ['Grille de repère (G) au même style', 'Fine et lumineuse, en halo autour de la souris, au lieu d’un quadrillage partout sur le terrain.', 'petit'],
+      ['Curseur du pinceau assorti', 'Un anneau fin et lumineux, avec la même lueur que la grille.', 'petit'],
+      ['Ardoise des blocs vierges', 'Même famille de grille, un ton plus clair que le vide : on distingue « à moi, vierge » de « hors du monde ».', 'petit'],
+      ['Vignette au dézoom', 'En dézoomant, le monde entier se détache sur un fond qui s’assombrit vers les bords de l’écran.', 'petit'],
+      ['Décor et aventuriers dans la brume', 'Un arbre ou un aventurier au bord du monde se fond dans la brume au lieu d’être coupé net.', 'moyen']
+    ];
+    return {
+      items: raw.map((r, i) => ({ n: i + 1, t: r[0], d: r[1], tag: tags[r[2]][0], tagBg: tags[r[2]][1], tagFg: tags[r[2]][2] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 *Fichier : `2026-12-09-0020-eau-chemins-et-sentiers-naturels.md`*
 
-- **Statut :** Proposé le 2026-12-09
+- **Statut :** Accepté le 2026-12-10 (proposé le 2026-12-09)
 - **Décidé le :** 2026-12-09
 - **Spec liée :** [le monde, palier 2](../specs/world/README.md#eau-et-chemins-palier-2), [les aventuriers](../specs/aventuriers/README.md#se-déplacer)
 

@@ -9,7 +9,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | 1b · Calques et détails (petites herbes, fleurs, cailloux) | [Le monde](../world/README.md#calques-et-détails-palier-1b) | **En vérification** |
 | | 1c · Sols et détails enrichis (11 sols, 22 détails, traces qui s'adaptent au sol) | [Le monde](../world/README.md#sols-et-détails-enrichis-palier-1c) | **En vérification** |
 | | 3 · Décor (20 types, pose au clic et au pinceau, couleur, sélection) ² | [Le monde](../world/README.md#décor-palier-3) | **En vérification** |
-| | 2 · Eau et chemins (rivières, lacs, routes, sentiers, ponts, sentiers naturels nés du passage) ⁷ | [Le monde](../world/README.md#eau-et-chemins-palier-2) | **En vérification** |
+| | 2 · Eau et chemins (rivières, lacs, routes, sentiers, ponts, sentiers naturels nés du passage) ⁷ | [Le monde](../world/README.md#eau-et-chemins-palier-2) | Fait |
 | | Bâtiments | — | Reporté |
 | | Zones (régions, villes, points d'apparition) | — | Reporté |
 | **B. La vie** | Aventuriers (apparition, déplacements, journée type, bulles, fiche, registre) | [Les aventuriers](../aventuriers/README.md) | **En vérification** |
@@ -36,7 +36,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Crises (bots, inflation, déséquilibres) | — | Plus tard |
 | | Groupes et guildes | — | Plus tard |
 | **Interface** | Charte et refonte (rail d'outils, dock des menus, fenêtres, pile de messages) ⁵ | [L'interface](../interface/README.md) | **En vérification** |
-| | Fondu de brume en bordure de carte | — | À spécifier |
+| | Fondu de brume en bordure de carte (brume, points du vide, ombres de nuages, pinceau assorti) | [La bordure du monde](../bordure/README.md) | Fait |
 | | Versions des cartes (faire des versions, les revoir, les publier) ⁶ | — | Plus tard |
 | Hors phase | Relief sculptable (collines, falaises) | — | Repoussé |
 

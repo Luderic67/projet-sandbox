@@ -800,6 +800,7 @@ func set_view(v: int) -> void:
 		_world_view.set_mannequin_ghost(Vector2.ZERO, -1, false)
 		_world_view.set_brush_cursor(Vector2.ZERO, 0.0, false)
 		_world_view.set_hover_chunk(Vector2i.ZERO, false)
+		_world_view.set_pointer(Vector2.ZERO, false)
 
 
 func current_view() -> int:
@@ -1444,6 +1445,7 @@ func _process(_delta: float) -> void:
 	if _view == View.RACES:
 		_status.text = _status_message if Time.get_ticks_msec() / 1000.0 < _status_message_until else ""
 		return
+	_world_view.set_pointer(mouse, _view == View.CARTE and get_viewport().gui_get_hovered_control() == null)
 	if _tool == Tool.UNLOCK:
 		_world_view.set_hover_chunk(c, true)
 	var brush_tool := _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH

@@ -14,7 +14,7 @@ Maquettes validées (2026-12-06) : la toile « Refonte de l'interface » ([lien]
 
 ## Hors périmètre du palier
 
-- **Le fondu de brume** en bordure de carte : un petit palier à part, avec sa maquette (`docs/maquettes/bordure-brume.html`). Ici, les blocs verrouillés gardent leur aspect actuel.
+- **Le fondu de brume** en bordure de carte : un palier à part, spécifié dans [La bordure du monde](../bordure/README.md).
 - **Les versions des cartes** (faire des versions, les revoir, les publier) : un palier à part, à concevoir.
 - **Le contenu** de la fiche d'un aventurier, du journal et du registre : il ne change pas (voir [Les aventuriers](../aventuriers/README.md)). Seule leur place à l'écran change.
 - **Le contenu** de l'éditeur des races : mêmes réglages, mêmes pièces (voir [Les races](../races/README.md)). Seule sa mise en page change.

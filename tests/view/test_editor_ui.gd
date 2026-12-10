@@ -304,3 +304,30 @@ func test_suppr_supprime_la_selection():
 	key.keycode = KEY_ESCAPE
 	ui._unhandled_input(key)
 	assert_eq(s.selection.size(), 0)
+
+
+func test_souris_sur_la_carte_allume_le_halo():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui._process(0.0)
+	assert_true(ui._world_view.background_material().get_shader_parameter("pointer_on"))
+
+
+func test_vue_races_eteint_le_halo():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui._process(0.0)
+	ui.set_view(EditorUI.View.RACES)
+	ui._process(0.0)
+	assert_false(ui._world_view.background_material().get_shader_parameter("pointer_on"))
+
+
+func test_vue_joueurs_eteint_le_halo():
+	var s := WorldSession.new(tmp_dir())
+	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	var ui := _make_ui(s)
+	ui.set_view(EditorUI.View.JOUEURS)
+	ui._process(0.0)
+	assert_false(ui._world_view.background_material().get_shader_parameter("pointer_on"))

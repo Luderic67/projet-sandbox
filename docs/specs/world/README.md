@@ -35,7 +35,7 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible sur
 
 - **Taille :** un monde fait au plus **16 × 16 blocs**. Un bloc est assez grand pour contenir un village, ses abords et un bout de forêt.
 - **Au départ**, **4 × 4 blocs** sont débloqués, au centre. Ce sont des espaces de jeu vierges.
-- **Les blocs verrouillés ne contiennent rien.** Ils s'affichent comme un **fond sombre et neutre**, sans terrain, parcouru d'une **fine grille gris clair**. Cette grille **respire doucement** et quelques intersections **s'allument puis s'éteignent** au hasard. On ne peut pas les modifier. On voit ainsi les limites du monde et l'espace qui reste à conquérir.
+- **Les blocs verrouillés ne contiennent rien.** Ils s'affichent comme un **vide sombre**, sans terrain, semé de **points pâles**, et le terrain se perd dans une **brume froide** : voir [La bordure du monde](../bordure/README.md). On ne peut pas les modifier. On voit ainsi les limites du monde et l'espace qui reste à conquérir.
 - **Débloquer un bloc** passe par un outil dédié, gratuit en phase A. Plus tard, agrandir le monde coûtera de l'argent et deviendra une décision de gestion.
 - **Au déblocage**, le joueur choisit ce que devient le bloc :
   - **un terrain généré** avec sa graine, qui se raccorde naturellement aux blocs voisins, même s'il les a déjà retouchés ;

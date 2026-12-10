@@ -1,6 +1,6 @@
 # Guide de reprise du projet
 
-Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-09** (palier 2 · eau et chemins implémenté, en vérification).
+Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-10** (palier 2 · eau et chemins et bordure du monde validés et fusionnés dans `main`).
 
 ## Le jeu
 
@@ -38,6 +38,8 @@ Options de debug (builds de debug seulement, décrites en tête de [`src/main.gd
 | `--advance-sim=<n>` | fait avancer les aventuriers avant la capture (n × 2 pas de 0,5 s ; environ n minutes de jeu) |
 | `--focus=x,y,zoom` | place la caméra (unités du monde, facteur de zoom) |
 | `--demo-adventurers` | forêt autour du point d'arrivée, 12 aventuriers à 18:00, la caméra suit le premier |
+| `--demo-brume` | une lisière de forêt au bord du terrain, 8 aventuriers, la caméra sur un coin : pour la bordure du monde (brume, points, nuages) |
+| `--bench-brume` | mesures de l'ADR-0021 §7 (bordure avec et sans, 16 puis 256 blocs, dézoom maximum), puis quitte |
 | `--bench-adventurers` | mesures de l'ADR-0017 §7 (12 puis 300 aventuriers), puis quitte |
 | `--demo-water` | une rivière, un lac, une route et un sentier avec leurs ponts, des arbres ; avec `--tool=11` la rivière est choisie et ses poignées visibles |
 | `--demo-trails` | prairie, quatre lieux, 12 aventuriers : avec `--advance-sim=<n>` pour voir l'usure ; `--wear-heat` la montre en couleurs |
@@ -50,7 +52,7 @@ Options de debug (builds de debug seulement, décrites en tête de [`src/main.gd
 ## Tester
 
 ```
-./run_tests.sh                       # toute la suite (environ 3 min, 766 tests au 2026-12-09)
+./run_tests.sh                       # toute la suite (environ 3 min, environ 790 tests au 2026-12-10)
 TEST_FILTER=player_registry ./run_tests.sh   # seulement les fichiers dont le nom contient ce texte
 ```
 
@@ -104,9 +106,9 @@ Direction artistique :
 - Désactivés dans `.claude/settings.json` car contraires à ces conventions : `godot-testing`, `godot-grill`, `godot-brainstorming`, `csharp-godot`, `csharp-signals`.
 - Le plugin n'existe que dans Claude Code sur ce PC ; les sessions dans le cloud ne l'ont pas.
 
-## État actuel (2026-12-09)
+## État actuel (2026-12-10)
 
-Les branches sont **empilées** : chacune part de la précédente et contient tout ce qui la précède. **`main` ne contient que le palier 0** ; aucune branche de palier n'a encore été fusionnée, en attendant la validation de l'utilisateur.
+Les branches de palier étaient **empilées** (chacune part de la précédente). **`main` contient aujourd'hui tous les paliers** du tableau ci-dessous, plus la bordure du monde (`palier-brume`) : c'est de `main` qu'on part pour le palier suivant. Les statuts « En vérification » restent à faire valider par l'utilisateur.
 
 | Branche | Contenu | Statut |
 |---|---|---|
@@ -119,12 +121,13 @@ Les branches sont **empilées** : chacune part de la précédente et contient to
 | `palier-aventuriers` | aventuriers (phase B) | En vérification |
 | `palier-debug` | outils de debug (mode dev : bouton « Debug », connecter des aventuriers au hasard) | En vérification |
 | `palier-interface` | interface · charte et refonte (icônes Keyline, rail d'outils, dock des menus, fenêtres blanc cassé, messages sous l'horloge) | En vérification |
-| **`palier-2-eau-chemins`** | **2 · eau et chemins** (rivières, lacs, routes, sentiers, ponts, sentiers naturels nés du passage), **à partir duquel continuer** | En vérification |
+| `palier-2-eau-chemins` | 2 · eau et chemins (rivières, lacs, routes, sentiers, ponts, sentiers naturels nés du passage) | Validé, fusionné le 2026-12-10 |
+| `palier-brume` | bordure du monde (brume, points du vide, ombres de nuages) | Validé, fusionné le 2026-12-10 |
 
-Toutes ces branches sont poussées sur `origin` (GitHub `Luderic67/projet-sandbox`) ; `palier-2-eau-chemins` ne l'est qu'en partie (les derniers commits attendent l'accord de l'utilisateur). Une correction d'un palier se fait sur sa branche, puis les branches au-dessus sont rebasées dessus (avec l'accord de l'utilisateur pour pousser). L'ADR de la refonte de l'interface prend le numéro **0019** (0018 est pris par les outils de debug).
+Toutes ces branches sont poussées sur `origin` (GitHub `Luderic67/projet-sandbox`). Une correction d'un palier se fait sur sa branche, puis les branches au-dessus sont rebasées dessus (avec l'accord de l'utilisateur pour pousser). L'ADR de la refonte de l'interface prend le numéro **0019** (0018 est pris par les outils de debug).
 
 ADR à faire évoluer :
-- **ADR-0014, 0016, 0017, 0018, 0019, 0020** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug, interface, eau et chemins).
+- **ADR-0014, 0016, 0017, 0018, 0019** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug, interface). ADR-0020 et 0021 sont acceptés.
 
 ## Ce qui vient ensuite
 
@@ -140,13 +143,15 @@ ADR à faire évoluer :
   - **Implémenté** le 2026-12-09 en TDD (ADR-0019, plan `docs/plans/2026-12-07-palier-interface.md`). **À faire** : faire **valider** le palier par l'utilisateur (`--demo-adventurers`, `--tab=races`, `--dialog=nouveau|charger`, `--menu=monde`, `--notice=<texte>`), puis corriger ses retours.
   - Où est le code : [`src/view/ui/editor_ui.gd`](src/view/ui/editor_ui.gd) assemble les vues (`set_view` : Carte, Races, Joueurs) ; rail `tool_rail.gd`, réglages `tool_settings.gd`, tuiles `tile_choice.gd`, segments `segments.gd`, dock `menu_dock.gd`, menu du monde `world_menu.gd`, fenêtres `paper_dialog.gd`, messages `notices.gd` / `notice_stack.gd` / `bell_chip.gd`, barre d'état `status_line.gd`, verre flouté `glass_panel.gd`, icônes `icons.gd` (Keyline, `assets/icons/keyline/`). Un seul thème : `SimTheme.build()`.
   - Point mineur connu : sous environ 1 350 px de large, le registre des joueurs passe sous le panneau de debug quand les deux sont ouverts.
-- **Fondu de brume** en bordure de carte : petit palier à spécifier (les blocs verrouillés se fondent au noir avec une brume froide, au lieu de la grille ; maquette `docs/maquettes/bordure-brume.html`).
-- **Palier 2 · eau et chemins** (branche `palier-2-eau-chemins`, partant de `palier-interface`) :
-  - **Fait** : maquettes validées le 2026-12-09 ([toile](https://claude.ai/artifact/DZrvwmPgPpuqA7hsScSH2P), sources dans `docs/maquettes/eau-chemins/`), spec dans [`docs/specs/world/README.md`](docs/specs/world/README.md#eau-et-chemins-palier-2), ADR-0020, plan `docs/plans/2026-12-09-palier-2-eau-chemins.md`, implémentation en TDD.
-  - **Décisions de l'utilisateur** (ne pas les redemander) : l'eau arrête les aventuriers, qui passent par les ponts ; les sentiers naturels font partie de ce palier ; ils attirent les marcheurs, mais **sans file indienne** et sans que tout le monde marche au milieu (chacun garde un écart, les marcheurs s'écartent les uns des autres).
-  - **À faire** : faire **valider** le palier (`--demo-water --tool=11`, `--tool=12`, `--tool=13`, `--demo-trails --advance-sim=600 --wear-heat`), puis corriger les retours.
+- **Palier 2 · eau et chemins** : **validé** par l'utilisateur et fusionné dans `main` le 2026-12-10 (ADR-0020 accepté).
+  - Maquettes ([toile](https://claude.ai/artifact/DZrvwmPgPpuqA7hsScSH2P), sources dans `docs/maquettes/eau-chemins/`), spec dans [`docs/specs/world/README.md`](docs/specs/world/README.md#eau-et-chemins-palier-2), plan `docs/plans/2026-12-09-palier-2-eau-chemins.md`.
+  - **Décisions de l'utilisateur** (ne pas les redemander) : l'eau arrête les aventuriers, qui passent par les ponts ; les sentiers naturels attirent les marcheurs, mais **sans file indienne** et sans que tout le monde marche au milieu (chacun garde un écart, les marcheurs s'écartent les uns des autres).
   - Où est le code : données dans `src/core/traces/` (`Trace`, `TraceSet`, `TraceSpace`, `WaterChunk`, `WaterBrush`, `WearMap`), navigation `src/core/sim/nav_grid.gd`, marche `simulation.gd` ; affichage dans `src/view/traces/` et les shaders `water`, `path`, `wear` ; outils `src/view/ui/trace_panel.gd` et `trace_handles.gd`.
-  - Suites connues : la rastérisation de l'eau pendant un glissement reste lente (environ 80 ms quand une longue rivière traverse quatre blocs, ADR-0020, mesures) ; les sentiers naturels se voient peu tant que les aventuriers n'ont pas de lieux où revenir (buts d'exploration au hasard).
+  - Suites connues : glisser une longue rivière redessine l'eau lentement (environ 80 ms par pas, ADR-0020) ; les sentiers naturels se voient peu tant que les aventuriers n'ont pas de lieux où revenir (buts d'exploration au hasard) ; petits points de la relecture notés dans le registre (un point de tracé peut être ajouté sur un bloc verrouillé).
+- **Palier Bordure du monde (fondu de brume)** : **validé** et fusionné dans `main` le 2026-12-10 (ADR-0021 accepté).
+  - Maquettes ([toile](https://claude.ai/artifact/4StjARsMgcjeE72u1KQvds), sources dans `docs/maquettes/brume/`), spec [`docs/specs/bordure/README.md`](docs/specs/bordure/README.md), plan `docs/plans/2026-12-09-palier-brume.md`.
+  - **Décisions de l'utilisateur** (ne pas les redemander) : brume sombre ; des points pâles partout dans le vide à la place de la grille ; sans survol, quelques points proches du terrain s'allument très discrètement ; ombres de nuages, anneau du pinceau assorti, aventuriers et décor qui se fondent dans la brume (les aventuriers ne quittent jamais les blocs débloqués).
+  - Où est le code : `src/view/border/` (`BorderMask`, `BorderLayer`, `EdgeFog`, `CloudShadows`, `UnlockHover`), shaders `border_void`, `border_fog`, `cloud_shadows` et `border_common.gdshaderinc` ; branchés dans `WorldView` (`set_pointer`, `set_border_enabled`).
 - Puis la suite de la feuille de route et, un jour, les **versions des cartes** (idée de l'utilisateur : faire des versions d'une carte, les revoir, les publier).
 
 ## Fichiers locaux non versionnés

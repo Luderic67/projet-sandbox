@@ -39,3 +39,5 @@ La grille doit rester nette à tous les niveaux de zoom (12 % à 400 %) et ne ri
 - La grille de l'espace de jeu s'affiche aussi sur les sols peints. Il faudra sans doute pouvoir l'afficher ou la masquer quand le terrain sera peint (palier 1).
 - Les sauvegardes déjà faites gardent leurs blocs en `herbe`, toujours valide : rien à migrer.
 - Mesure : 236 i/s avec les 256 blocs débloqués et le dézoom maximum, en 1080p, sur RTX 3070.
+
+*Mise à jour (2026-12-09, palier brume) : la partie « fond verrouillé » (grille qui respire, intersections qui scintillent) est remplacée par l'[ADR-0021](2026-12-09-0021-bordure-du-monde-brume-et-points.md) : points, brume et halo de la souris. L'espace de jeu vierge et sa grille ne changent pas.*
