@@ -93,6 +93,10 @@ L'utilisateur est développeur ; il construit le jeu avec une IA, sans compéten
 4. **Implémentation en TDD** : un test qui échoue, le code, la suite verte, un commit par tâche. Les écarts au plan sont notés comme décisions et rapportés à la fin.
 5. Captures d'écran pour vérifier l'aspect ; le palier passe « **En vérification** » dans la feuille de route et l'index des specs. L'utilisateur le teste et le valide.
 6. **Ne jamais pousser, fusionner ni supprimer une branche sans l'accord explicite de l'utilisateur.**
+7. **Tenir à jour le kanban des paliers** dans Notion : base « Paliers » de la page [Projet Sandbox](https://app.notion.com/p/Projet-Sandbox-431431e6d5da80d2ab53fbb656cfd177) (une carte par palier ou fonctionnalité, avec Statut, Phase, Spec ou lien, Branche, Notes). C'est là que l'utilisateur ajoute ses idées et qu'on choisit les prochains développements.
+   - Dès qu'on travaille sur un palier ou une fonctionnalité, **mettre à jour le statut de sa carte** à chaque étape (Idée, À spécifier, En conception, En cours, En vérification, Fait, Reporté), ainsi que sa branche, son lien de spec et ses notes.
+   - Une fonctionnalité ou un palier qui **n'a pas encore de carte** en reçoit une, créée au moment où on commence à en parler. Une idée écartée en route devient une carte « Reporté ».
+   - Si Notion n'est pas accessible depuis la session, le dire à l'utilisateur et lister les changements de cartes à faire.
 
 Direction artistique :
 - **Monde** : 2D peinte, couleurs sourdes et terreuses, vue de dessus façon RimWorld (maquette `docs/maquettes/direction-artistique-v2.html`). Icônes d'objets en pixel art 16 px.
