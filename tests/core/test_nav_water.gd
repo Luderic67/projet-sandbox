@@ -191,3 +191,55 @@ func test_glisser_une_riviere_parmi_30_traces_reste_rapide():
 	var mid := TraceGeometry.sample(t)
 	var p := mid.pos[mid.pos.size() / 2]
 	assert_false(n.is_free(p))
+
+
+func _thirty_traces(s: WorldSession) -> Array[int]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var ids: Array[int] = []
+	for i in 30:
+		var type := "riviere" if i % 2 == 0 else ("route" if i % 4 == 1 else "sentier")
+		var p := Vector2(rng.randf_range(6300, 9900), rng.randf_range(6300, 9900))
+		var id := s.new_trace(type, p)
+		for k in 4:
+			p = (p + Vector2.from_angle(rng.randf() * TAU) * 400.0).clamp(Vector2(6200, 6200), Vector2(10000, 10000))
+			s.add_trace_point(id, p)
+		ids.append(id)
+	return ids
+
+
+# The regrowth, once per game hour, does not read the traces again (review: a 0.46 s hitch per hour).
+func test_repousse_horaire_rapide_avec_beaucoup_de_chemins():
+	var s := _session()
+	_thirty_traces(s)
+	var n := _nav(s)
+	var t0 := Time.get_ticks_usec()
+	n.refresh_wear(s.world.sim.clock.minutes + 60.0)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	assert_true(ms < 40.0, "repousse en %.0f ms" % ms)
+
+
+# The grid kept up to date edit by edit, and after an hour of regrowth, is the grid a full rebuild gives.
+func test_grille_mise_a_jour_egale_grille_reconstruite():
+	var s := _session()
+	var ids := _thirty_traces(s)
+	var live := _nav(s)
+	for i in 3:
+		var t := s.active_layer().traces.get_trace(ids[i])
+		s.begin_trace_drag(ids[i], 1, TraceDrag.POINT)
+		s.trace_drag_to(t.points[1].pos + Vector2(90, -60))
+		s.end_trace_drag()
+		t = s.active_layer().traces.get_trace(ids[i + 3])
+		s.begin_trace_drag(ids[i + 3], 2, TraceDrag.WIDTH)
+		s.trace_drag_to(t.points[2].pos + Vector2(40, 0))
+		s.end_trace_drag()
+	live.refresh_wear(s.world.sim.clock.minutes + 60.0)
+	var fresh := _nav(s)
+	var diff := 0
+	var r := live.region()
+	for cy in range(r.position.y, r.end.y):
+		for cx in range(r.position.x, r.end.x):
+			var p := live.cell_center(Vector2i(cx, cy))
+			if live.is_free(p) != fresh.is_free(p) or not is_equal_approx(live.weight_at(p), fresh.weight_at(p)):
+				diff += 1
+	assert_eq(diff, 0)

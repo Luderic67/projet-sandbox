@@ -28,6 +28,8 @@ var _wear: WearMap
 var _water := {} # Vector2i cell -> true, cells filled by water
 var _weighted := {} # Vector2i cell -> true, cells whose weight is not 1
 var _trace_w := {} # Vector2i cell -> weight of the path or bridge on it (below 1)
+var _worn := {} # Vector2i cell -> true, cells whose wear lowers their weight
+var _bridge_rects: Array[Rect2] = [] # the bridge decks the grid last saw
 
 
 func bind(world: WorldData, registry: DecorTypeRegistry, space: TraceSpace = null, wear: WearMap = null) -> void:
@@ -57,6 +59,7 @@ func rebuild() -> void:
 	_water.clear()
 	_weighted.clear()
 	_trace_w.clear()
+	_worn.clear()
 	_region = Rect2i()
 	var per := int(WorldData.CHUNK_SIZE / CELL)
 	for c in _world.unlocked_coords():
@@ -83,6 +86,9 @@ func rebuild() -> void:
 			for it in l.decor.all():
 				_stamp(it)
 		if _space != null:
+			_bridge_rects.clear()
+			for br in _space.bridges():
+				_bridge_rects.append(br.rect())
 			var r := _space.all_bounds()
 			if r.size != Vector2.ZERO:
 				_refresh_rect(r)
@@ -215,7 +221,10 @@ func wear_stepped(p: Vector2, now: float) -> void:
 	var c := cell_of(p)
 	if _wear == null or not _region.has_point(c) or _water.has(c) or _occupants.has(c):
 		return
-	var w := minf(float(_trace_w.get(c, 1.0)), _wear_weight(c, now))
+	var worn := _wear_weight(c, now)
+	if worn < 1.0:
+		_worn[c] = true
+	var w := minf(float(_trace_w.get(c, 1.0)), worn)
 	if w < 1.0:
 		_weighted[c] = true
 	_astar.set_point_weight_scale(c, w / W_MIN)
@@ -229,20 +238,37 @@ func _wear_weight(c: Vector2i, now: float) -> float:
 	return 1.0 - 0.5 * smoothstep(0.1, 0.7, u)
 
 
-## Recomputes the cells of the worn ground (the trails regrow); once per game hour.
+## Recomputes the cells of the worn ground (the trails regrow); once per game hour. The traces have not changed:
+## their cost is read from _trace_w, and only the cells worn now or before are visited.
 func refresh_wear(now: float) -> void:
 	if _wear == null:
 		return
-	var cells := {}
+	var cells := _worn.duplicate()
 	var per := int(CELL / WearMap.CELL)
 	for wc in _wear.worn_cells(now):
 		cells[Vector2i(floori(float(wc.x) / per), floori(float(wc.y) / per))] = true
-	for c in _weighted.keys():
-		cells[c] = true
 	for c in cells:
 		if _region.has_point(c):
-			_refresh_cell(c, now)
+			_apply_weight(c, now)
 	revision += 1
+
+
+## The weight of a cell from its path cost and its wear (not on water nor under decor, which are solid anyway).
+func _apply_weight(c: Vector2i, now: float) -> void:
+	var w := float(_trace_w.get(c, 1.0))
+	var worn := 1.0
+	if _wear != null and not _water.has(c):
+		worn = _wear_weight(c, now)
+	if worn < 1.0:
+		_worn[c] = true
+	else:
+		_worn.erase(c)
+	w = minf(w, worn)
+	if w < 1.0:
+		_weighted[c] = true
+	else:
+		_weighted.erase(c)
+	_astar.set_point_weight_scale(c, w / W_MIN)
 
 
 func _segment_ok(a: Vector2, b: Vector2, ok: Callable) -> bool:
@@ -297,14 +323,30 @@ func _weight(c: Vector2i) -> float:
 	return _astar.get_point_weight_scale(c) * W_MIN
 
 
+## A bridge can reach beyond the traces that changed (a shallow crossing makes a long deck): the decks touching the
+## box, before and after, are refreshed too.
 func _on_space_changed(r: Rect2) -> void:
-	_refresh_rect(r)
+	var boxes: Array[Rect2] = [r]
+	var near := r.grow(CELL)
+	var now_rects: Array[Rect2] = []
+	if _space != null:
+		for br in _space.bridges():
+			var b := br.rect()
+			now_rects.append(b)
+			if b.intersects(near) and not r.encloses(b):
+				boxes.append(b)
+	for b in _bridge_rects:
+		if b.intersects(near) and not r.encloses(b):
+			boxes.append(b)
+	_bridge_rects = now_rects
+	for b in boxes:
+		_refresh_rect(b)
 	revision += 1
 
 
 func _refresh_rect(r: Rect2) -> void:
-	var lo := cell_of(r.position - Vector2.ONE * AGENT_RADIUS)
-	var hi := cell_of(r.end + Vector2.ONE * AGENT_RADIUS)
+	var lo := cell_of(r.position - Vector2.ONE * CELL) # the path margin is half a cell, the water one AGENT_RADIUS
+	var hi := cell_of(r.end + Vector2.ONE * CELL)
 	lo = Vector2i(maxi(lo.x, _region.position.x), maxi(lo.y, _region.position.y))
 	hi = Vector2i(mini(hi.x, _region.end.x - 1), mini(hi.y, _region.end.y - 1))
 	if hi.x < lo.x or hi.y < lo.y:
@@ -375,7 +417,7 @@ func _stamp_traces(box: Rect2i) -> Dictionary:
 
 
 ## Water and weight of one cell, from the traces, the lakes and the wear. marks: _stamp_traces() of a box holding
-## the cell (else the traces are asked for this cell alone).
+## the cell (else the cell is stamped alone, so that a cell has one definition).
 func _refresh_cell(c: Vector2i, now := -1.0, marks := {}) -> void:
 	if now < 0.0:
 		now = _world.sim.clock.minutes if _world.sim != null else 0.0
@@ -384,37 +426,23 @@ func _refresh_cell(c: Vector2i, now := -1.0, marks := {}) -> void:
 	var locked := not _world.is_unlocked(Vector2i(floori(float(c.x) / per), floori(float(c.y) / per)))
 	var wet := false
 	var w := 1.0
-	if _space != null and not locked and not marks.is_empty():
+	if marks.is_empty():
+		marks = _stamp_traces(Rect2i(c, Vector2i.ONE))
+	if _space != null and not locked:
 		if marks["bridge"].has(c):
 			w = marks["bridge"][c]
 		else:
 			wet = marks["wet"].has(c) or _space.lake_at(p) > 0.5
 			w = marks["path"].get(c, 1.0)
-	elif _space != null and not locked:
-		var bridge := _space.on_bridge(p)
-		if bridge != null:
-			w = bridge.cout
-		else:
-			wet = _space.water_at(p, AGENT_RADIUS)
-			# Half a cell of margin: a narrow footpath still marks the cells it runs through.
-			var path := _space.path_at(p, CELL * 0.5)
-			if path != null:
-				w = path.cout
 	if w < 1.0:
 		_trace_w[c] = w
 	else:
 		_trace_w.erase(c)
-	if _wear != null and not wet:
-		w = minf(w, _wear_weight(c, now))
 	if wet:
 		_water[c] = true
 	else:
 		_water.erase(c)
-	if w < 1.0:
-		_weighted[c] = true
-	else:
-		_weighted.erase(c)
-	_astar.set_point_weight_scale(c, w / W_MIN)
+	_apply_weight(c, now)
 	_astar.set_point_solid(c, locked or wet or _occupants.has(c))
 
 
