@@ -8,6 +8,9 @@ uniform vec4 bord : source_color = vec4(0.42, 0.39, 0.25, 1.0);
 uniform vec4 coeur : source_color = vec4(0.49, 0.42, 0.32, 1.0);
 uniform vec4 usure : source_color = vec4(0.53, 0.45, 0.35, 1.0);
 uniform vec4 orniere : source_color = vec4(0.37, 0.31, 0.23, 1.0);
+// One texel per chunk, white where unlocked: nothing is drawn on a locked chunk.
+uniform sampler2D open_chunks : filter_nearest, repeat_disable;
+uniform float world_size = 16384.0;
 
 varying vec2 world;
 
@@ -27,6 +30,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (texture(open_chunks, world / world_size).r < 0.5) {
+		discard;
+	}
 	float end_fade = COLOR.a; // vertex colour: the two ends of the trace fade out
 	float x = abs(UV.x);
 	float n = noise(world * 0.09) * 0.6 + noise(world * 0.35) * 0.4;

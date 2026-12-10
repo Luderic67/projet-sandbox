@@ -10,6 +10,10 @@ var edges := Node2D.new()
 var cores := Node2D.new()
 ## Meshes built (tests, debugging).
 var build_count := 0
+## One texel per chunk of the world, white where it is unlocked: the path shader draws nothing elsewhere (spec: a
+## trace's part on a locked chunk is not drawn).
+var open_image := Image.create_empty(WorldData.MAX_CHUNKS, WorldData.MAX_CHUNKS, false, Image.FORMAT_L8)
+var open_mask := ImageTexture.create_from_image(open_image)
 
 var _world: WorldData
 var _space: TraceSpace
@@ -48,6 +52,7 @@ func flush() -> void:
 	_dirty = false
 	if _world == null:
 		return
+	_update_mask()
 	var want := {}
 	for l in _world.layers:
 		if not l.visible:
@@ -89,6 +94,14 @@ func _drop(k: Vector2i) -> void:
 		n.queue_free()
 
 
+func _update_mask() -> void:
+	open_image.fill(Color.BLACK)
+	for c in _world.unlocked_coords():
+		if c.x >= 0 and c.y >= 0 and c.x < WorldData.MAX_CHUNKS and c.y < WorldData.MAX_CHUNKS:
+			open_image.set_pixelv(c, Color.WHITE)
+	open_mask.update(open_image)
+
+
 func _material(def: TraceTypeDef, edge: bool) -> ShaderMaterial:
 	var key := "%s|%s" % [def.id, edge]
 	if _materials.has(key):
@@ -97,6 +110,8 @@ func _material(def: TraceTypeDef, edge: bool) -> ShaderMaterial:
 	m.shader = SHADER
 	m.set_shader_parameter("edge_pass", edge)
 	m.set_shader_parameter("ruts", def.ornieres)
+	m.set_shader_parameter("open_chunks", open_mask)
+	m.set_shader_parameter("world_size", float(WorldData.MAX_CHUNKS * WorldData.CHUNK_SIZE))
 	for k in ["bord", "coeur", "usure", "orniere"]:
 		if def.couleurs.has(k):
 			m.set_shader_parameter(k, def.couleurs[k])

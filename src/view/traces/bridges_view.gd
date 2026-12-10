@@ -35,7 +35,8 @@ func refresh() -> void:
 	if _world != null:
 		for b in _space.bridges():
 			var l := _world.layer_by_id(b.path_key.x)
-			if l != null and l.visible:
+			# Not on a locked chunk (spec): it shows when the chunk is unlocked.
+			if l != null and l.visible and _world.is_unlocked(WorldData.chunk_coord_at(b.pos)):
 				shown.append(b)
 	queue_redraw()
 

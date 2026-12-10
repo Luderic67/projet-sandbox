@@ -139,3 +139,10 @@ Les constantes (`τ`, `USURE_PAR_UNITE`, seuils) vont dans `SimTuning`. Valeurs 
 | 300 aventuriers en ligne parmi les tracés | — | 43 i/s, simulation 2,1 ms/image |
 
 **Suite** : la rastérisation de l'eau en GDScript reste au-dessus du budget d'une image pendant un glissement (environ 12 images par seconde quand une rivière longue traverse quatre blocs). La passer sur le GPU (un `SubViewport` par bloc, ou la bande de la rivière dessinée directement pendant le glissement) fera l'objet d'une prochaine mise à jour. Le coût d'A* vient surtout des longs trajets à travers toute la carte ouverte ; il est payé une fois par trajet, pas par image.
+
+## Mise à jour (2026-12-10, relecture de la branche)
+
+- **Une seule définition d'une case** : la grille de navigation lit toujours les tracés par le tampon (`_stamp_traces`), même pour une case seule ; la boîte rafraîchie est agrandie d'une case (la marge des chemins) et couvre les tabliers des ponts touchés, avant et après la modification. Une grille tenue à jour modification par modification est identique à une grille reconstruite (test).
+- **Repousse horaire** : elle ne relit plus les tracés ; elle repart du coût des chemins gardé par case et ne visite que les cases usées (avant : 0,46 s par heure de jeu sur une carte de 30 tracés).
+- **Grands lacs** : quand la spirale de `nearest_free` ne trouve rien, la recherche continue en inondation sur toute la grille ; un aventurier au milieu d'un lac rejoint la rive.
+- **Blocs verrouillés** : le shader des chemins lit un masque d'un texel par bloc et n'écrit rien sur un bloc verrouillé ; un pont dont le croisement est sur un bloc verrouillé n'est pas dessiné. Tout apparaît au déblocage.

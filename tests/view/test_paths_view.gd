@@ -94,3 +94,28 @@ func test_trace_modifie_seul_reconstruit():
 	s.delete_trace(a)
 	_paths.flush()
 	assert_eq(_paths.cores.get_child_count(), 1)
+
+
+# Spec: a trace's part on a locked chunk is not drawn; it appears when the chunk is unlocked (review).
+func test_rien_ne_se_dessine_sur_un_bloc_verrouille():
+	var s := _session()
+	_trace(s, "riviere", Vector2(9800, 7400), Vector2(10900, 7400))
+	_trace(s, "route", Vector2(10000, 7000), Vector2(10600, 7800))
+	_paths = PathsView.new()
+	_paths.bind(s.world, s.trace_space)
+	_bridges = BridgesView.new()
+	_bridges.bind(s.world, s.trace_space)
+	_bridges.refresh()
+	var locked := Vector2i(10, 7)
+	assert_false(s.world.is_unlocked(locked))
+	assert_eq(_bridges.shown.size(), 0) # the crossing is on the locked chunk
+	var mask := _paths.open_image
+	assert_eq(mask.get_pixelv(locked).r, 0.0)
+	assert_eq(mask.get_pixelv(Vector2i(9, 7)).r, 1.0)
+	for m in _paths.edges.get_children() + _paths.cores.get_children():
+		assert_eq(((m as MeshInstance2D).material as ShaderMaterial).get_shader_parameter("open_chunks"), _paths.open_mask)
+	s.execute(UnlockChunkCommand.new(s.world, locked))
+	_paths.flush()
+	_bridges.refresh()
+	assert_eq(_paths.open_image.get_pixelv(locked).r, 1.0)
+	assert_eq(_bridges.shown.size(), 1)
