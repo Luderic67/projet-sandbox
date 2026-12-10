@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>B · Le type peint au pinceau</title>
+<script src="./support.js"></script>
+<script src="/_blob/d0031c54fe1ff06378117a0d4019f908"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #e9eef3;outline-offset:2px}
+</style>
+</helmet>
+<div ref="{{setRoot}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerLeave="{{leave}}" style="width: 1600px; height: 900px; position: relative; overflow: hidden; background: #0b0f14; color: #e9eef3; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif; user-select: none; touch-action: none">
+  <canvas ref="{{setCanvas}}" width="1600" height="900" onPointerDown="{{down}}" aria-label="Carte : une île, un lac et un marais" style="position: absolute; inset: 0; width: 1600px; height: 900px; cursor: crosshair"></canvas>
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 70% 72% at 58% 50%, transparent 60%, rgba(11,15,20,.4) 84%, rgba(11,15,20,.8) 100%)"></div>
+  <svg aria-hidden="true" width="1600" height="900" style="position: absolute; inset: 0; pointer-events: none">
+    <sc-if value="{{ring.show}}" hint-placeholder-val="{{ false }}">
+      <circle cx="{{ring.x}}" cy="{{ring.y}}" r="{{ring.r}}" fill="rgba(244,241,234,.05)" stroke="rgba(244,241,234,.8)" stroke-width="1.5"></circle>
+    </sc-if>
+  </svg>
+
+  <div style="position: absolute; left: 20px; top: 20px; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 14px; border-radius: 16px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10)">
+    <span style="font-size: 14px; font-weight: 650">Archipel des Brumes</span>
+    <span style="font-size: 12px; color: #a9b4bf">B · une zone peinte</span>
+  </div>
+
+  <nav aria-label="Outils de la carte" style="position: absolute; left: 20px; top: 86px; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 18px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10)">
+    <sc-for list="{{rail}}" as="t" hint-placeholder-count="5">
+      <button title="{{t.label}}" aria-label="{{t.label}}" aria-pressed="{{t.on}}" style="{{t.style}}">
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+      </button>
+    </sc-for>
+  </nav>
+
+  <section aria-label="Réglages de l'outil Eau" style="position: absolute; left: 92px; top: 86px; width: 300px; box-sizing: border-box; padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 16px; border-radius: 20px; background: rgba(16,21,28,.84); backdrop-filter: blur(18px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 18px 50px rgba(0,0,0,.45)">
+    <div>
+      <h3 style="margin: 0; font-size: 15px; font-weight: 650; color: #fff">Eau</h3>
+      <p style="margin: 3px 0 0; font-size: 12px; line-height: 1.45; color: #a9b4bf">{{hint}}</p>
+    </div>
+    <div style="display: flex; padding: 3px; border-radius: 11px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10)">
+      <sc-for list="{{modes}}" as="o" hint-placeholder-count="2">
+        <button aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{picked}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 5px">
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>Taille</span><span style="color: #a9b4bf; font-variant-numeric: tabular-nums">{{size.val}}</span></div>
+          <button aria-label="Taille du pinceau" onPointerDown="{{size.set}}" style="position: relative; height: 18px; width: 100%">
+            <span style="position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: rgba(233,238,243,.14)"></span>
+            <span style="{{size.fill}}"></span><span style="{{size.knob}}"></span>
+          </button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">Type</span>
+          <div style="display: flex; padding: 3px; border-radius: 11px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10)">
+            <sc-for list="{{types}}" as="o" hint-placeholder-count="3">
+              <button aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+            </sc-for>
+          </div>
+          <span style="font-size: 12px; line-height: 1.45; color: #a9b4bf">{{typeHint}}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">Couleur</span>
+          <sc-for list="{{colours}}" as="c" hint-placeholder-count="5">
+            <button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}"><span style="{{c.dot}}"></span>{{c.name}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{noPick}}" hint-placeholder-val="{{ true }}">
+      <p style="margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10); font-size: 12px; line-height: 1.5; color: #c4ccd4">{{emptyHint}}</p>
+    </sc-if>
+  </section>
+
+  <div style="position: absolute; left: 50%; top: 24px; transform: translateX(-50%); height: 38px; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 13px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); font-size: 12px; color: #a9b4bf; white-space: nowrap">
+    <span style="display: flex; align-items: center; gap: 6px"><span style="padding: 2px 7px; border-radius: 6px; background: rgba(233,238,243,.10); color: #e9eef3; font-size: 11.5px; font-weight: 600">Glisser</span>peindre le type sur l'eau</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span style="padding: 2px 7px; border-radius: 6px; background: rgba(233,238,243,.10); color: #e9eef3; font-size: 11.5px; font-weight: 600">Ctrl+Z</span>annuler</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { mode: 'paint', type: 'marais', colour: 'marais', size: 60, mouse: null };
+    this.setRoot = el => { this.root = el; };
+    this.setCanvas = el => { this.cv = el; };
+  }
+  componentDidMount() { this.boot(); }
+  componentWillUnmount() { this.dead = true; if (this.stop) this.stop(); }
+  boot() {
+    if (this.dead) return;
+    if (!window.Ile || !this.cv) { setTimeout(() => this.boot(), 60); return; }
+    const w = new Ile.World({ gw: 400, gh: 225, rw: 800, rh: 450, bw: 1600, bh: 900, seed: 23 });
+    w.island(980, 470, 320, .6, 0, .14);
+    w.island(1330, 260, 90, .6, 2, .35);
+    w.pond(900, 410, 95, 68, .2);
+    w.pond(1060, 580, 64, 40, .07);
+    w.band([[1180, 470], [1300, 500], [1560, 540]], 70, .14);
+    w.autoType();
+    this.w = w; this.forceUpdate();
+    this.stop = Ile.loop((t, dt) => this.step(t, dt));
+  }
+  step(t, dt) {
+    const w = this.w, m = this.state.mouse, s = this.state;
+    if (this.held && m) {
+      if (s.mode === 'dig') { w.dig(m.x, m.y, s.size, dt * .3); if (w.changed) w.autoType(); }
+      else w.paintWater(m.x, m.y, s.size, s.type, s.colour, dt * 6);
+    }
+    w.render(this.cv.getContext('2d'), t);
+  }
+  world(e) {
+    const r = this.root.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * 1600 / r.width, y: (e.clientY - r.top) * 900 / r.height };
+  }
+  renderVals() {
+    const { mode, type, colour, size, mouse } = this.state;
+    const seg = on => 'flex: 1; height: 30px; border-radius: 8px; font-size: 12.5px; transition: background .2s; ' + (on ? 'background: #e9eef3; color: #0b0f14; font-weight: 600' : 'color: #a9b4bf');
+    const I = window.Ile;
+    const rail = [['Navigation', 'M10 2.5v15M2.5 10h15M7.5 5 10 2.5 12.5 5M7.5 15 10 17.5 12.5 15M5 7.5 2.5 10 5 12.5M15 7.5 17.5 10 15 12.5', 0],
+      ['Pinceau de sol', 'M16 3.5 9.5 10M9.5 10c-2.2-.6-4.4.6-4.8 3.2-.2 1.6-.9 2.6-2.2 3.3 3.2.6 6.4-.3 7.3-2.9.4-1.2.2-2.5-.3-3.6z', 0],
+      ['Eau', 'M10 2.8c2.6 3.4 5 6 5 8.9a5 5 0 0 1-10 0c0-2.9 2.4-5.5 5-8.9zM7.6 12.2c.3 1.2 1.2 2 2.4 2.2', 1],
+      ['Rivière', 'M4.5 2.5c2.5 2.5 0 5 2 8s5.5 3 6 7M10.5 2.5c2.5 2.5 0 5 2 8s3 3.5 3.5 7', 0],
+      ['Chemin', 'M3 17.5c1.5-4 5-4 5.5-7.5S11.5 4.5 13 2.5M8 17.5c1.5-4 5-4 5.5-7.5S16 5 17.5 3.5', 0]].map(([label, d, on]) => ({ label, d, on: !!on,
+      style: 'width: 44px; height: 40px; border-radius: 12px; display: grid; place-items: center; ' + (on ? 'background: #e9eef3; color: #0b0f14' : 'color: #a9b4bf') }));
+    const types = ['mer', 'lac', 'marais'].map(k => ({ label: I ? I.TYPES[k].name : k, on: type === k, style: seg(type === k),
+      pick: () => this.setState({ type: k, colour: I.TYPES[k].colour }) }));
+    const colours = I ? Object.keys(I.COLOURS).map(k => {
+      const C = I.COLOURS[k], on = colour === k;
+      return { name: C.name, on, pick: () => this.setState({ colour: k }),
+        style: 'height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 10px; font-size: 12.5px; text-align: left; ' + (on ? 'background: rgba(233,238,243,.14); border: 1px solid rgba(226,234,242,.30); color: #fff' : 'border: 1px solid transparent; color: #c4ccd4'),
+        dot: 'flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); background: linear-gradient(135deg, rgb(' + C.shallow.join(',') + '), rgb(' + C.deep.join(',') + '))' };
+    }) : [];
+    const typeHints = { mer: 'Houle, vagues qui roulent vers la plage, écume, éclats de soleil au large.', lac: 'Eau lisse : les rives s’y reflètent, le vent y pousse des risées, ronds dans l’eau.', marais: 'Eau trouble et presque immobile, algues qui dérivent, nénuphars et roseaux.' };
+    const f = Math.max(0, Math.min(1, (size - 20) / 140));
+    return {
+      setRoot: this.setRoot, setCanvas: this.setCanvas, rail, types, colours,
+      modes: [['dig', 'Creuser'], ['paint', 'Peindre le type']].map(([k, label]) => ({ label, on: mode === k, style: seg(mode === k), pick: () => this.setState({ mode: k }) })),
+      hint: mode === 'paint' ? 'Promenez le pinceau sur l’eau : elle prend le type et la couleur choisis, en fondu avec l’eau autour.' : 'Maintenez le clic pour creuser. Plus vous restez appuyé, plus l’eau est profonde.',
+      picked: mode === 'paint', noPick: mode !== 'paint',
+      emptyHint: 'Une eau creusée prend le type de l’eau qu’elle rejoint ; fermée, elle devient un lac.',
+      size: { val: Math.round(size) + ' px',
+        fill: 'position: absolute; left: 0; top: 7px; height: 4px; border-radius: 2px; background: #e9eef3; width: ' + (f * 100) + '%',
+        knob: 'position: absolute; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); left: calc(' + (f * 100) + '% - 7px)',
+        set: e => { const r = e.currentTarget.getBoundingClientRect(); this.setState({ size: 20 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 140 }); } },
+      typeHint: typeHints[type],
+      ring: { show: !!mouse, x: mouse ? mouse.x : 0, y: mouse ? mouse.y : 0, r: size },
+      down: e => { this.held = true; this.setState({ mouse: this.world(e) }); },
+      move: e => this.setState({ mouse: this.world(e) }),
+      up: () => { this.held = false; },
+      leave: () => { this.held = false; this.setState({ mouse: null }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

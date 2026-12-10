@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Les types et les couleurs d'eau</title>
+<script src="./support.js"></script>
+<script src="/_blob/d0031c54fe1ff06378117a0d4019f908"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1600px; height: 820px; box-sizing: border-box; padding: 48px 72px; display: flex; flex-direction: column; gap: 28px; background: #0f141a; color: #e9eef3; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 26px; font-weight: 650">Les types et les couleurs d'eau</h1>
+    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #a9b4bf; max-width: 900px">Le type règle le mouvement de l'eau et ce qui pousse sur ses bords. La couleur se choisit à part, parmi des teintes réalistes. Chaque type a sa couleur par défaut.</p>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <span style="font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #8d98a3">Types</span>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{types}}" as="t" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <canvas ref="{{t.ref}}" width="352" height="240" aria-label="{{t.name}}" style="width: 100%; aspect-ratio: 352 / 240; border-radius: 14px; background: #1a2630; box-shadow: 0 10px 30px rgba(0,0,0,.35)"></canvas>
+          <span style="font-size: 14px; font-weight: 600">{{t.name}}</span>
+          <span style="font-size: 12.5px; line-height: 1.45; color: #a9b4bf">{{t.text}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <span style="font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #8d98a3">Couleurs</span>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{colours}}" as="c" hint-placeholder-count="5">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <canvas ref="{{c.ref}}" width="278" height="150" aria-label="{{c.name}}" style="width: 100%; aspect-ratio: 278 / 150; border-radius: 14px; background: #1a2630; box-shadow: 0 10px 30px rgba(0,0,0,.35)"></canvas>
+          <span style="font-size: 13.5px; font-weight: 600">{{c.name}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":820}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.cvs = {};
+    this.tileRefs = {};
+    ['mer', 'lac', 'marais', 'riviere', 'c_mer', 'c_claire', 'c_calme', 'c_sale', 'c_marais'].forEach(k => { this.tileRefs[k] = el => { this.cvs[k] = el; }; });
+  }
+  componentDidMount() { this.boot(); }
+  componentWillUnmount() { this.dead = true; if (this.stop) this.stop(); }
+  boot() {
+    if (this.dead) return;
+    if (!window.Ile || Object.keys(this.cvs).length < 9) { setTimeout(() => this.boot(), 60); return; }
+    const big = (seed, land) => new Ile.World({ gw: 88, gh: 60, rw: 176, rh: 120, bw: 352, bh: 240, seed, land });
+    const small = (seed) => new Ile.World({ gw: 70, gh: 38, rw: 139, rh: 75, bw: 278, bh: 150, seed, land: true });
+    const W = {};
+    W.mer = big(3); W.mer.island(-30, -20, 230, .6, 0, .15); W.mer.setAll('mer', 'mer');
+    W.lac = big(4, true); W.lac.pond(176, 120, 135, 82, .24); W.lac.setAll('lac', 'calme');
+    W.marais = big(5, true); [[110, 90, 80, 50], [230, 150, 90, 55], [150, 175, 60, 35], [270, 70, 50, 32]].forEach(([x, y, a, b]) => W.marais.pond(x, y, a, b, .075)); W.marais.setAll('marais', 'marais');
+    W.riviere = big(6, true); W.riviere.band([[-20, 60], [120, 110], [230, 120], [380, 200]], 64, .16); W.riviere.setAll('riviere', 'claire');
+    ['mer', 'claire', 'calme', 'sale', 'marais'].forEach((k, i) => { const w = small(10 + i); w.pond(139, 75, 112, 52, .24); w.setAll('lac', k); W['c_' + k] = w; });
+    this.W = W; this.forceUpdate();
+    this.stop = Ile.loop(t => { for (const k in W) W[k].render(this.cvs[k].getContext('2d'), t); });
+  }
+  renderVals() {
+    const C = window.Ile ? Ile.COLOURS : {};
+    return {
+      types: [
+        ['mer', 'Mer', 'Houle, vagues qui roulent vers la plage, écume et éclats de soleil. Toute eau reliée au bord du monde.'],
+        ['lac', 'Lac', 'Eau lisse : les rives s’y reflètent, le vent y pousse des risées, ronds dans l’eau. Une eau fermée par la terre.'],
+        ['marais', 'Marais', 'Eau trouble et immobile, algues qui dérivent, nénuphars et roseaux.'],
+        ['riviere', 'Rivière', 'Toujours tracée au trait. Le courant étire l’eau, emporte écume et feuilles, eau vive le long des berges.']
+      ].map(([k, name, text]) => ({ name, text, ref: this.tileRefs[k] })),
+      colours: ['mer', 'claire', 'calme', 'sale', 'marais'].map(k => ({ name: C[k] ? C[k].name : k, ref: this.tileRefs['c_' + k] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

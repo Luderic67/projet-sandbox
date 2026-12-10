@@ -10,6 +10,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | 1c · Sols et détails enrichis (11 sols, 22 détails, traces qui s'adaptent au sol) | [Le monde](../world/README.md#sols-et-détails-enrichis-palier-1c) | **En vérification** |
 | | 3 · Décor (20 types, pose au clic et au pinceau, couleur, sélection) ² | [Le monde](../world/README.md#décor-palier-3) | **En vérification** |
 | | 2 · Eau et chemins (rivières, lacs, routes, sentiers, ponts, sentiers naturels nés du passage) ⁷ | [Le monde](../world/README.md#eau-et-chemins-palier-2) | Fait |
+| | Eau et îles (l'océan remplace l'ardoise, la terre sort de l'eau, mer, lac, marais, types et couleurs d'eau) ⁸ | [Le monde](../world/README.md#eau-et-îles) | **En conception** |
 | | Bâtiments | — | Reporté |
 | | Zones (régions, villes, points d'apparition) | — | Reporté |
 | **B. La vie** | Aventuriers (apparition, déplacements, journée type, bulles, fiche, registre) | [Les aventuriers](../aventuriers/README.md) | **En vérification** |
@@ -53,3 +54,5 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 ⁶ Idée de l'utilisateur (2026-12-06), à concevoir comme un palier à part.
 
 ⁷ Le palier vient après la phase B : l'eau arrête les aventuriers, qui passent par les ponts. Les sentiers naturels (idée de l'utilisateur, 2026-12-09) font partie du même palier, à sa demande.
+
+⁸ Idée de l'utilisateur (carte « Water System and Island » du kanban, 2026-12-09), choisie comme palier suivant le 2026-12-10, avant les zones.

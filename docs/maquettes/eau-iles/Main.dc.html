@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>L'île qui sort de l'eau</title>
+<script src="./support.js"></script>
+<script src="/_blob/d0031c54fe1ff06378117a0d4019f908"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #e9eef3;outline-offset:2px}
+nav button[aria-pressed=false]:hover{background:rgba(233,238,243,.08)!important;color:#fff!important}
+</style>
+</helmet>
+<div ref="{{setRoot}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerLeave="{{leave}}" style="width: 1600px; height: 900px; position: relative; overflow: hidden; background: #0b0f14; color: #e9eef3; font-family: 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif; user-select: none; touch-action: none">
+  <canvas ref="{{setCanvas}}" width="1600" height="900" onPointerDown="{{down}}" aria-label="Carte du monde : un océan et une île" style="position: absolute; inset: 0; width: 1600px; height: 900px; cursor: crosshair"></canvas>
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 70% 72% at 58% 50%, transparent 60%, rgba(11,15,20,.4) 84%, rgba(11,15,20,.8) 100%)"></div>
+
+  <svg aria-hidden="true" width="1600" height="900" style="position: absolute; inset: 0; pointer-events: none">
+    <sc-if value="{{ring.show}}" hint-placeholder-val="{{ false }}">
+      <circle cx="{{ring.x}}" cy="{{ring.y}}" r="{{ring.r}}" fill="rgba(244,241,234,.05)" stroke="rgba(244,241,234,.8)" stroke-width="1.5"></circle>
+      <circle cx="{{ring.x}}" cy="{{ring.y}}" r="{{ring.inner}}" fill="none" stroke="rgba(244,241,234,.35)" stroke-width="1" stroke-dasharray="3 5"></circle>
+    </sc-if>
+  </svg>
+
+  <div style="position: absolute; left: 20px; top: 20px; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 14px; border-radius: 16px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 10px 30px rgba(0,0,0,.35)">
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="#a9b4bf" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17.5s5.5-4.6 5.5-9a5.5 5.5 0 0 0-11 0c0 4.4 5.5 9 5.5 9zM10 10.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"></path></svg>
+    <span style="font-size: 14px; font-weight: 650">Archipel des Brumes</span>
+    <span style="font-size: 12px; color: #a9b4bf">Nouveau monde</span>
+  </div>
+
+  <nav aria-label="Outils de la carte" style="position: absolute; left: 20px; top: 86px; display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 18px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 10px 30px rgba(0,0,0,.35)">
+    <sc-for list="{{tools}}" as="t" hint-placeholder-count="9">
+      <sc-if value="{{t.sep}}" hint-placeholder-val="{{ false }}">
+        <span style="height: 11px; width: 28px; display: flex; align-items: center"><span style="height: 1px; width: 100%; background: rgba(226,234,242,.14)"></span></span>
+      </sc-if>
+      <span style="height: 44px; display: flex; align-items: center">
+        <button title="{{t.label}}" aria-label="{{t.label}}" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.style}}">
+          <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+        </button>
+      </span>
+    </sc-for>
+  </nav>
+
+  <section aria-label="Réglages de l'outil" style="position: absolute; left: 92px; top: 86px; width: 300px; box-sizing: border-box; padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 18px; border-radius: 20px; background: rgba(16,21,28,.84); backdrop-filter: blur(18px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 18px 50px rgba(0,0,0,.45)">
+    <div>
+      <h3 style="margin: 0; font-size: 15px; font-weight: 650; color: #fff">{{title}}</h3>
+      <p style="margin: 3px 0 0; font-size: 12px; line-height: 1.45; color: #a9b4bf">{{hint}}</p>
+    </div>
+
+    <sc-if value="{{isPaint}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">Sol</span>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{soils}}" as="s" hint-placeholder-count="4">
+            <button aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}"><span style="{{s.dot}}"></span>{{s.name}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isActive}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 5px">
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>Taille</span><span style="color: #a9b4bf; font-variant-numeric: tabular-nums">{{size.val}}</span></div>
+          <button aria-label="Taille du pinceau" onPointerDown="{{size.set}}" style="position: relative; height: 18px; width: 100%">
+            <span style="position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: rgba(233,238,243,.14)"></span>
+            <span style="{{size.fill}}"></span><span style="{{size.knob}}"></span>
+          </button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 5px">
+          <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>{{rateName}}</span><span style="color: #a9b4bf">{{rateVal}}</span></div>
+          <button aria-label="{{rateName}}" onPointerDown="{{rate.set}}" style="position: relative; height: 18px; width: 100%">
+            <span style="position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: rgba(233,238,243,.14)"></span>
+            <span style="{{rate.fill}}"></span><span style="{{rate.knob}}"></span>
+          </button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isPaint}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 7px">
+        <span style="font-size: 11.5px; font-weight: 600; color: #8d98a3">En restant appuyé</span>
+        <span aria-hidden="true" style="height: 10px; border-radius: 5px; background: linear-gradient(90deg, #12283a 0%, #36646a 26%, #7e7a5c 46%, #b09d74 64%, #b09d74 74%, #607043 88%, #6a7a46 100%)"></span>
+        <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: #a9b4bf"><span>Océan</span><span>Haut-fond</span><span>Sable</span><span>Plage</span><span>Sol</span></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isWater}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(233,238,243,.06); border: 1px solid rgba(226,234,242,.10); font-size: 12px; line-height: 1.5; color: #c4ccd4">Une eau fermée par la terre devient un lac. Une eau reliée à la mer reste la mer. On change ensuite son type et sa couleur : voir les maquettes A et B.</p>
+    </sc-if>
+
+    <sc-if value="{{isOther}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #a9b4bf">Cet outil ne change pas dans ce palier. Essayez le Pinceau ou l'Eau.</p>
+    </sc-if>
+
+    <button onClick="{{reset}}" style="height: 32px; border-radius: 10px; border: 1px solid rgba(226,234,242,.16); color: #e9eef3; font-size: 12.5px">Remettre la carte de départ</button>
+  </section>
+
+  <div style="position: absolute; left: 50%; top: 24px; transform: translateX(-50%); height: 38px; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 13px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); font-size: 12px; color: #a9b4bf; white-space: nowrap">
+    <sc-for list="{{keys}}" as="k" hint-placeholder-count="2">
+      <span style="display: flex; align-items: center; gap: 6px"><span style="padding: 2px 7px; border-radius: 6px; background: rgba(233,238,243,.10); color: #e9eef3; font-size: 11.5px; font-weight: 600">{{k.k}}</span>{{k.t}}</span>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 16px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); box-shadow: 0 10px 30px rgba(0,0,0,.35)">
+    <button aria-pressed="true" style="height: 36px; padding: 0 16px; border-radius: 11px; background: #e9eef3; color: #0b0f14; font-size: 13px; font-weight: 600">Carte</button>
+    <button aria-pressed="false" style="height: 36px; padding: 0 16px; border-radius: 11px; color: #a9b4bf; font-size: 13px">Races</button>
+    <button aria-pressed="false" style="height: 36px; padding: 0 16px; border-radius: 11px; color: #a9b4bf; font-size: 13px">Joueurs</button>
+  </div>
+
+  <div style="position: absolute; right: 20px; bottom: 20px; height: 38px; display: flex; align-items: center; padding: 0 14px; border-radius: 13px; background: rgba(16,21,28,.80); backdrop-filter: blur(14px); border: 1px solid rgba(226,234,242,.10); font-size: 12px; color: #a9b4bf; font-variant-numeric: tabular-nums">{{status}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tool: 'paint', soil: 0, size: 80, rate: .45, mouse: null };
+    this.setRoot = el => { this.root = el; };
+    this.setCanvas = el => { this.cv = el; };
+  }
+  componentDidMount() { this.boot(); }
+  componentWillUnmount() { this.dead = true; if (this.stop) this.stop(); }
+  boot() {
+    if (this.dead) return;
+    if (!window.Ile || !this.cv) { setTimeout(() => this.boot(), 60); return; }
+    this.make(); this.forceUpdate();
+    this.stop = Ile.loop((t, dt) => this.step(t, dt));
+  }
+  make() {
+    const w = new Ile.World({ gw: 400, gh: 225, rw: 800, rh: 450, bw: 1600, bh: 900, seed: 11 });
+    w.island(960, 490, 195, .6, 0, .2);
+    w.island(1190, 330, 75, .6, 2, .4);
+    w.island(1330, 700, 45, .53, 3, .5);
+    w.autoType();
+    this.w = w; this.n = 0;
+  }
+  step(t, dt) {
+    const w = this.w, m = this.state.mouse;
+    if (this.held && m) {
+      const { tool, size, rate, soil } = this.state, k = dt * (.08 + .5 * rate);
+      if (tool === 'paint') w.raise(m.x, m.y, size, k, soil);
+      if (tool === 'eau') w.dig(m.x, m.y, size, k);
+    }
+    if (w.changed && ++this.n % 6 === 0) w.autoType();
+    w.render(this.cv.getContext('2d'), t);
+  }
+  world(e) {
+    const r = this.root.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * 1600 / r.width, y: (e.clientY - r.top) * 900 / r.height };
+  }
+  renderVals() {
+    const { tool, soil, size, rate, mouse } = this.state;
+    const ICON = {
+      nav: 'M10 2.5v15M2.5 10h15M7.5 5 10 2.5 12.5 5M7.5 15 10 17.5 12.5 15M5 7.5 2.5 10 5 12.5M15 7.5 17.5 10 15 12.5',
+      unlock: 'M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13M10 7v6M7 10h6',
+      paint: 'M16 3.5 9.5 10M9.5 10c-2.2-.6-4.4.6-4.8 3.2-.2 1.6-.9 2.6-2.2 3.3 3.2.6 6.4-.3 7.3-2.9.4-1.2.2-2.5-.3-3.6z',
+      erase: 'M8 16.5h8.5M4.2 12.3 11.5 5a1.6 1.6 0 0 1 2.3 0l2.2 2.2a1.6 1.6 0 0 1 0 2.3L9 16.5H6.6l-2.4-2.4a1.3 1.3 0 0 1 0-1.8zM8 8.5l4.5 4.5',
+      eau: 'M10 2.8c2.6 3.4 5 6 5 8.9a5 5 0 0 1-10 0c0-2.9 2.4-5.5 5-8.9zM7.6 12.2c.3 1.2 1.2 2 2.4 2.2',
+      river: 'M4.5 2.5c2.5 2.5 0 5 2 8s5.5 3 6 7M10.5 2.5c2.5 2.5 0 5 2 8s3 3.5 3.5 7',
+      path: 'M3 17.5c1.5-4 5-4 5.5-7.5S11.5 4.5 13 2.5M8 17.5c1.5-4 5-4 5.5-7.5S16 5 17.5 3.5',
+      place: 'M10 17v-4M10 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM6.5 17h7',
+      layers: 'M10 3l7 4-7 4-7-4zM3 10.5l7 4 7-4M3 14l7 4 7-4'
+    };
+    const T = [['nav', 'Navigation', 0], ['unlock', 'Débloquer un bloc', 1], ['paint', 'Pinceau de sol', 1], ['erase', 'Gomme', 0], ['eau', 'Eau', 1], ['river', 'Rivière', 0], ['path', 'Chemin', 0], ['place', 'Poser un décor', 1], ['layers', 'Calques', 1]];
+    const tools = T.map(([k, label, s]) => {
+      const on = k === tool;
+      return { sep: !!s, label, d: ICON[k], pressed: on,
+        style: 'width: 44px; height: 40px; border-radius: 12px; display: grid; place-items: center; transition: background .2s, color .2s; ' + (on ? 'background: #e9eef3; color: #0b0f14' : 'color: #a9b4bf'),
+        pick: () => this.setState({ tool: k }) };
+    });
+    const slider = (v, lo, hi, set) => {
+      const f = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+      return {
+        fill: 'position: absolute; left: 0; top: 7px; height: 4px; border-radius: 2px; background: #e9eef3; width: ' + (f * 100) + '%',
+        knob: 'position: absolute; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); left: calc(' + (f * 100) + '% - 7px)',
+        set: e => { const r = e.currentTarget.getBoundingClientRect(); set(lo + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (hi - lo)); }
+      };
+    };
+    const isPaint = tool === 'paint', isWater = tool === 'eau', isActive = isPaint || isWater;
+    const soils = (window.Ile ? Ile.SOILS : [{ name: 'Herbe', swatch: '#5f6f3f' }]).map((s, i) => ({
+      name: s.name, on: i === soil, pick: () => this.setState({ soil: i }),
+      style: 'height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 10px; font-size: 12.5px; text-align: left; transition: background .2s; ' + (i === soil ? 'background: rgba(233,238,243,.14); border: 1px solid rgba(226,234,242,.30); color: #fff' : 'border: 1px solid rgba(226,234,242,.08); color: #c4ccd4'),
+      dot: 'flex: none; width: 14px; height: 14px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); background: ' + s.swatch
+    }));
+    return {
+      setRoot: this.setRoot, setCanvas: this.setCanvas, tools, soils, isPaint, isWater, isActive, isOther: !isActive,
+      title: isPaint ? 'Pinceau de sol' : isWater ? 'Eau' : T.find(x => x[0] === tool)[1],
+      hint: isPaint ? 'Maintenez le clic sur la mer : la terre sort de l’eau. Plus vous restez appuyé, plus elle monte, jusqu’au sol choisi.'
+        : isWater ? 'Maintenez le clic pour creuser. Plus vous restez appuyé, plus l’eau est profonde. Un seul outil pour toutes les eaux.'
+        : 'Outil existant.',
+      size: { val: Math.round(size) + ' px', ...slider(size, 30, 180, v => this.setState({ size: v })) },
+      rateName: isPaint ? 'Vitesse de montée' : 'Vitesse de creusement',
+      rateVal: rate < .33 ? 'Lente' : rate < .66 ? 'Moyenne' : 'Rapide',
+      rate: slider(rate, 0, 1, v => this.setState({ rate: v })),
+      ring: { show: isActive && !!mouse, x: mouse ? mouse.x : 0, y: mouse ? mouse.y : 0, r: size, inner: size * .5 },
+      keys: isPaint ? [{ k: 'Maintenir', t: 'faire monter la terre' }, { k: 'Ctrl+Z', t: 'annuler' }]
+        : isWater ? [{ k: 'Maintenir', t: 'creuser' }, { k: 'Ctrl+Z', t: 'annuler' }] : [{ k: 'Molette', t: 'zoomer' }],
+      status: mouse ? 'x ' + Math.round(mouse.x) + ' · y ' + Math.round(mouse.y) + ' · zoom 100 %' : 'zoom 100 %',
+      reset: () => { if (window.Ile) this.make(); },
+      down: e => { if (!isActive) return; this.held = true; this.setState({ mouse: this.world(e) }); },
+      move: e => this.setState({ mouse: this.world(e) }),
+      up: () => { this.held = false; if (this.w) this.w.autoType(); },
+      leave: () => { this.held = false; if (this.w) this.w.autoType(); this.setState({ mouse: null }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

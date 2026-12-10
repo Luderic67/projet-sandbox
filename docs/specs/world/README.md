@@ -33,6 +33,8 @@ L'édition est **libre, comme de la peinture** : aucune grille n'est visible sur
 
 ## Monde et blocs (palier 0)
 
+*Depuis le palier eau et îles, un bloc vierge n'est plus une ardoise mais un océan profond : voir [L'océan remplace l'ardoise](#locéan-remplace-lardoise).*
+
 - **Taille :** un monde fait au plus **16 × 16 blocs**. Un bloc est assez grand pour contenir un village, ses abords et un bout de forêt.
 - **Au départ**, **4 × 4 blocs** sont débloqués, au centre. Ce sont des espaces de jeu vierges.
 - **Les blocs verrouillés ne contiennent rien.** Ils s'affichent comme un **vide sombre**, sans terrain, semé de **points pâles**, et le terrain se perd dans une **brume froide** : voir [La bordure du monde](../bordure/README.md). On ne peut pas les modifier. On voit ainsi les limites du monde et l'espace qui reste à conquérir.
@@ -287,6 +289,8 @@ Ils se rangent dans le rail entre les outils des sols et ceux du décor : **Rivi
 
 ### Peindre un lac
 
+*Au palier eau et îles, l'outil Lac devient l'outil **Eau**, qui creuse le sol : voir [L'outil Eau](#loutil-eau).*
+
 - Le **pinceau du lac** peint l'eau ; **« Retirer »** la retire. Un seul réglage : la **taille** du pinceau.
 - L'eau d'un lac est plus **profonde loin de ses rives**. Deux coups de pinceau qui se touchent forment un seul lac.
 
@@ -333,6 +337,104 @@ Un monde rechargé garde ses rivières, ses lacs, ses chemins, leurs ponts et l'
 - les aventuriers ne traversent jamais l'eau, passent par les ponts, préfèrent les chemins sans y marcher en file ;
 - après quelques jours de jeu accéléré, des sentiers naturels relient les lieux fréquentés, et ils repoussent quand plus personne n'y passe ;
 - l'affichage reste aussi fluide qu'avant, avec des dizaines de tracés et des aventuriers en marche.
+
+## Eau et îles
+
+*Maquettes validées le 2026-12-10 : [toile « Palier · eau et îles »](https://claude.ai/artifact/WNyn6cimyf9EWhGwi4EskB), sources dans `docs/maquettes/eau-iles/`. Elles font référence pour l'aspect de l'océan, des plages, de l'île qui émerge et des types d'eau.*
+
+Ce palier prolonge l'eau du palier 2. Le monde n'est plus posé sur une ardoise : **il sort d'un océan**. Le joueur fait émerger ses îles en peignant le sol, creuse ses lacs avec un seul outil d'eau, puis donne à chaque eau un **type** (mer, lac, marais) et une **couleur**.
+
+### Ce qui ferait échouer le palier
+
+- **Une eau de dessin animé** : bleu vif, vagues dessinées en traits épais, écume en boudins blancs. Le style reste celui du monde : sourd, peint, sobre.
+- **Une côte en escalier** ou en carreaux, ou qui se coupe à la frontière d'un bloc.
+- **Des types d'eau qui se ressemblent** : on doit reconnaître une mer, un lac, un marais et une rivière sans lire leur nom.
+- **Une terre qui apparaît d'un coup** au lieu de monter peu à peu.
+
+### L'océan remplace l'ardoise
+
+- **Un bloc débloqué en « Vierge » est un océan profond.** Il n'y a plus d'ardoise ni de grille fine sur l'espace de jeu. L'outil Débloquer propose **Océan** ou **Généré**.
+- **Le vide autour du monde ne change pas** ([La bordure du monde](../bordure/README.md)) : l'océan se perd dans la brume au bord des blocs débloqués, comme le terrain aujourd'hui.
+- **La touche G** montre toujours la grille de repère par-dessus tout, eau comprise.
+
+### Faire sortir la terre
+
+- **Le pinceau de sol fait monter la terre.** Tant que le joueur maintient le clic, le sol monte sous le pinceau, plus vite au centre qu'au bord :
+  1. l'eau profonde devient un **haut-fond** plus clair ;
+  2. on voit le **sable sous l'eau** ;
+  3. une **plage mouillée**, puis une **plage** sortent de l'eau ;
+  4. enfin le **sol choisi** (herbe, roche…) recouvre la plage.
+- **Plus on reste appuyé, plus la terre monte**, jusqu'au sol plein. Au-delà, rien ne change : la terre reste plate (le relief sculptable reste repoussé).
+- **Réglages du pinceau** en plus de ceux d'aujourd'hui : la **vitesse de montée** (lente, moyenne, rapide). Le bandeau « En restant appuyé » rappelle les étapes, de l'océan au sol.
+- **Repeindre un sol sur la terre ferme** le change sans rien faire monter, comme aujourd'hui.
+- **Une plage se forme toute seule** entre l'eau et le sol peint ; ses bords sont irréguliers et la plage mouillée suit la ligne de l'eau.
+
+### L'outil Eau
+
+- **Un seul outil pour toutes les eaux** remplace l'outil Lac du palier 2. On dessine la forme sans choisir d'avance ce que sera l'eau.
+- **Creuser :** tant qu'on maintient le clic, le sol descend sous le pinceau : la terre devient plage, puis haut-fond, puis eau de plus en plus profonde. Un seul réglage en plus de la taille : la **vitesse**.
+- **Le jeu devine le type :**
+  - une eau **reliée au bord du monde** est la **mer** ;
+  - une eau **fermée par la terre** est un **lac**.
+- **Choisir le type :** dans l'outil Eau, le mode **« Choisir le type »** fait d'un clic le choix d'une **eau entière** (tout le lac, tout le marais ou toute la mer), qui s'éclaire doucement le long de ses rives. Le panneau propose alors :
+  - le **type** : **Mer**, **Lac** ou **Marais** ;
+  - la **couleur**, parmi cinq teintes : **Eau de mer**, **Eau claire**, **Eau calme**, **Eau sale**, **Eau marécageuse**. Chaque type a sa couleur par défaut (mer : eau de mer ; lac : eau calme ; marais : eau marécageuse), qu'on peut changer.
+  - **Échap** ne choisit plus rien.
+- Un type ou une couleur choisis par le joueur **restent** quand il retouche les rives. Le jeu ne devine que pour les eaux auxquelles le joueur n'a rien choisi.
+- Pour un marais au bord de la mer, on le sépare d'abord de la mer par une bande de terre.
+
+### Les rivières
+
+- Elles restent **tracées au trait**, comme au palier 2 (points, courbure, largeur, ponts).
+- Elles prennent aussi une **couleur** (eau claire par défaut), réglée dans les réglages de l'outil Rivière. Leur type est toujours Rivière.
+- Une rivière qui se jette dans la mer ou dans un lac rejoint sa rive sans joint, comme aujourd'hui pour les lacs.
+
+### L'aspect des types d'eau
+
+Toutes les eaux gardent les règles du palier 2 : plus sombres loin des rives, plus claires au bord, couleurs sourdes. Ce qui les distingue :
+
+| Type | Mouvement | Bords |
+|---|---|---|
+| **Mer** | houle en grandes bandes lentes ; des **vagues roulent vers la plage**, parallèles à la côte ; de petits **éclats de soleil** scintillent au large | l'**écume** se brise sur la plage, irrégulière |
+| **Lac** | eau lisse ; le vent y pousse des **risées** qui passent lentement ; de fines **rides** accrochent la lumière par endroits ; de temps en temps, des **ronds dans l'eau** là où un poisson remonte | les **rives se reflètent** en une bande sombre et verte |
+| **Marais** | eau **trouble et presque immobile** ; des **algues** dérivent très lentement | **nénuphars**, touffes de **roseaux** à massettes, herbes dans les hauts-fonds |
+| **Rivière** | le **courant étire l'eau** dans le sens du tracé, même dans les virages ; de l'**écume** et quelques **feuilles** descendent avec lui | chenal plus sombre au milieu, **eau vive** qui blanchit le long des berges |
+
+### Les aventuriers
+
+- **L'eau les arrête**, mer et marais compris, comme les lacs du palier 2. Ils passent les rivières par les ponts.
+- **Le point d'arrivée est toujours sur la terre ferme.**
+
+### Les blocs générés
+
+- **Un bloc généré est une terre** (prairie nuancée, plaques de terre, rochers, comme aujourd'hui) **qui descend en plage vers l'océan** là où son voisin est de l'océan ou verrouillé. Entre deux blocs générés jamais retouchés, aucune plage : la terre se prolonge.
+- Les autres règles de raccord du palier 1 restent.
+
+### Sauvegarde
+
+Un monde rechargé garde à l'identique ses terres, ses profondeurs, ses types et ses couleurs d'eau.
+
+### Choix faits sans maquette (à relire)
+
+- **Un monde neuf** (modèle Vierge) commence avec une **petite île au centre**, où se trouve le point d'arrivée, pour que les premiers aventuriers aient où marcher. Le modèle Exemple montre une île déjà peinte, avec un lac et une plage.
+- **Si le joueur noie le point d'arrivée**, il se replace de lui-même sur la terre la plus proche.
+- **La terre et l'eau appartiennent au monde, pas aux calques.** Faire monter ou creuser marche quel que soit le calque actif ; le sol choisi, lui, se peint sur le calque actif. Cacher un calque cache son sol (on voit le sable nu dessous), pas la terre.
+- **La gomme** garde son rôle : elle efface ce qui est peint sur le calque actif (on retrouve le sable nu), elle ne fait pas descendre la terre. Pour retrouver l'eau, on creuse avec l'outil Eau.
+- **Deux eaux qui se rejoignent** prennent le type et la couleur de la plus grande ; une eau coupée en deux garde son type et sa couleur des deux côtés.
+- **Le décor sous l'eau disparaît** quand on creuse, comme avec « Dégager le décor » ; un seul Ctrl+Z le remet avec la terre.
+- **Les sentiers naturels** et les chemins tracés qui passent sous l'eau ne se voient plus et n'existent plus pour les aventuriers ; ils reviennent si la terre remonte.
+- **Un monde des paliers précédents** s'ouvre ainsi : là où un calque porte un sol peint, c'est de la terre ferme ; l'ardoise restée nue devient de l'océan ; les lacs du palier 2 deviennent de l'eau creusée de même profondeur (type Lac, couleur Eau calme). Ses rivières, chemins et ponts ne changent pas.
+- **Annuler :** chaque coup de pinceau ou de l'outil Eau, du clic au lâcher, compte pour une étape ; un changement de type ou de couleur aussi.
+
+**Le palier est atteint quand :**
+
+- on peut faire sortir une île de l'océan comme dans la maquette, en voyant passer le haut-fond, le sable, la plage puis le sol ;
+- creuser un lac au milieu d'une île en fait un lac, et le relier à la mer en fait la mer ;
+- un clic choisit une eau entière et lui donne un type et une couleur ; on reconnaît chaque type sans lire son nom ;
+- les aventuriers ne marchent jamais sur l'eau et arrivent toujours sur la terre ;
+- aucune côte en escalier ni couture entre blocs, à aucun zoom ;
+- l'affichage reste aussi fluide qu'avant, eau animée comprise, sur tout le monde débloqué ;
+- un monde sauvegardé puis rechargé est identique, et un monde des paliers précédents s'ouvre comme décrit plus haut.
 
 ## Décor (palier 3)
 
