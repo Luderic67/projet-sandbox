@@ -1,16 +1,16 @@
 class_name WorldView
 extends Node2D
-## Draws the locked background (animated grey grid, ADR-0010) and one ChunkView per unlocked chunk.
+## Draws the void around the world (dots and fog, ADR-0021) and one ChunkView per unlocked chunk.
 ## A layer chunk that changed has its GPU slice re-sent once per frame, then the same layer's neighbours when its
 ## edges changed; the ChunkCompositor then re-renders the combined chunks (ADR-0013).
 
 ## A short message for the player (relayed by EditorUI to the status bar).
 signal notice(text: String)
 
-const LOCKED_SHADER := preload("res://src/view/shaders/locked_grid.gdshader")
+const VOID_SHADER := preload("res://src/view/shaders/border_void.gdshader")
 const GRID_CELLS_PER_CHUNK := 8
-const HOVER_COLOR := Color(0.85, 0.82, 0.75, 0.6)
-const BRUSH_COLOR := Color("#c8a86a")
+const BRUSH_COLOR := Color("#f0f4f8") # the brush ring, with the cold glow of the void (ADR-0021 §5)
+const BRUSH_GLOW := Color(0.745, 0.843, 0.941, 0.16)
 ## Individuals in a crowd of mannequins (spec « Le mannequin sur la carte »).
 const CROWD_SIZE := 50
 const GHOST_ALPHA := 0.55
@@ -24,9 +24,11 @@ var _details: DetailTypeRegistry
 var _views: Dictionary = {} # Vector2i -> ChunkView
 var _queue: Dictionary = {} # Vector3i(layer id, x, y) -> true: layer slices to re-send
 var _compositor: ChunkCompositor
-var _hover := Vector2i.ZERO
-var _hover_visible := false
+var _unlock_hover: UnlockHover
 var _background: LockedBackground
+var _mask := BorderMask.new()
+var _clouds: CloudShadows
+var _edge_fog: EdgeFog
 var _cursor: BrushCursor
 var _mannequins := Mannequins.new()
 var _race_parts: RacePartRegistry
@@ -61,9 +63,12 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	_ensure_compositor()
 	_compositor.directional = details.directional_ids() if details != null else PackedStringArray()
 	_compositor.bind(world)
+	_mask.bind(world)
 	_ensure_background()
 	_background.rect = _world.world_rect()
 	_background.queue_redraw()
+	_clouds.bind(_mask, _world.world_rect())
+	_edge_fog.bind(_mask, _world.world_rect())
 	_world.chunk_unlocked.connect(_on_chunk_unlocked)
 	_world.chunk_locked.connect(_on_chunk_locked)
 	_world.layer_chunk_changed.connect(_on_layer_chunk_changed)
@@ -81,18 +86,56 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	_adventurer_groups.clear()
 	clear_mannequins()
 	_on_races_changed()
-	_hover_visible = false
-	queue_redraw()
+	_ensure_background()
+	_unlock_hover.hide_chunk()
 
 
-## Outline of the locked chunk under the cursor (unlock tool).
+## Outline of the locked chunk under the cursor (unlock tool), if it can be unlocked.
 func set_hover_chunk(c: Vector2i, visible_flag: bool) -> void:
+	_ensure_background()
 	var show := visible_flag and _world != null and _world.can_unlock(c)
-	if show == _hover_visible and c == _hover:
-		return
-	_hover = c
-	_hover_visible = show
-	queue_redraw()
+	if not show:
+		_unlock_hover.hide_chunk()
+	elif not _unlock_hover.visible or _unlock_hover.chunk != c:
+		_unlock_hover.show_chunk(c)
+
+
+func unlock_hover() -> UnlockHover:
+	_ensure_background()
+	return _unlock_hover
+
+
+func brush_cursor() -> BrushCursor:
+	return _cursor
+
+
+## Where the mouse is, for the halo of lit dots in the void (on: false hides it).
+func set_pointer(world_pos: Vector2, on: bool) -> void:
+	_ensure_background()
+	var mat := _background.material as ShaderMaterial
+	mat.set_shader_parameter("pointer_world", world_pos)
+	mat.set_shader_parameter("pointer_on", on)
+
+
+func background_material() -> ShaderMaterial:
+	_ensure_background()
+	return _background.material as ShaderMaterial
+
+
+func border_mask() -> BorderMask:
+	return _mask
+
+
+func edge_fog() -> EdgeFog:
+	return _edge_fog
+
+
+func cloud_shadows() -> CloudShadows:
+	return _clouds
+
+
+func decor_z() -> int:
+	return _decor.z_index if _decor != null else 1
 
 
 ## Shows the reference grid over all the terrain (G key), not only on blank play space (ADR-0012).
@@ -106,12 +149,14 @@ func set_grid_everywhere(on: bool) -> void:
 func set_brush_cursor(world_pos: Vector2, diameter: float, visible_flag: bool) -> void:
 	if _cursor == null:
 		_cursor = BrushCursor.new()
-		_cursor.z_index = 10
+		_cursor.z_index = 12 # above the front fog (10)
 		add_child(_cursor)
 	_cursor.visible = visible_flag
 	_cursor.position = world_pos
-	if _cursor.radius != diameter * 0.5:
+	var zoom := get_viewport().get_canvas_transform().get_scale().x if is_inside_tree() else 1.0
+	if _cursor.radius != diameter * 0.5 or _cursor.zoom != zoom:
 		_cursor.radius = diameter * 0.5
+		_cursor.zoom = zoom
 		_cursor.queue_redraw()
 
 
@@ -271,14 +316,6 @@ func _process(_delta: float) -> void:
 					todo.append(nk)
 
 
-func _draw() -> void:
-	if _world == null:
-		return
-	if _hover_visible:
-		var size := float(WorldData.CHUNK_SIZE)
-		draw_rect(Rect2(Vector2(_hover) * size, Vector2(size, size)), HOVER_COLOR, false, 2.0 / maxf(get_viewport().get_camera_2d().zoom.x, 0.001) if get_viewport().get_camera_2d() else 2.0)
-
-
 func _add_view(c: Vector2i) -> void:
 	var view := ChunkView.new()
 	view.setup(_world, c, _compositor, _registry, grid_everywhere, _details)
@@ -289,9 +326,8 @@ func _add_view(c: Vector2i) -> void:
 func _on_chunk_unlocked(c: Vector2i) -> void:
 	_add_view(c)
 	_request_neighbors(c)
-	if c == _hover:
-		_hover_visible = false
-		queue_redraw()
+	if _unlock_hover != null and c == _unlock_hover.chunk:
+		_unlock_hover.hide_chunk()
 
 
 func _on_chunk_locked(c: Vector2i) -> void:
@@ -350,13 +386,28 @@ func _ensure_background() -> void:
 	_background = LockedBackground.new()
 	_background.z_index = -1 # under this node's own drawing (hover) and the chunks
 	var mat := ShaderMaterial.new()
-	mat.shader = LOCKED_SHADER
+	mat.shader = VOID_SHADER
+	_set_border_params(mat)
+	mat.set_shader_parameter("pointer_on", false)
 	mat.set_shader_parameter("cell_size", float(WorldData.CHUNK_SIZE) / GRID_CELLS_PER_CHUNK)
 	_background.material = mat
 	add_child(_background)
+	# Above the decor and the characters (z 10), the clouds first so the front fog covers them (ADR-0021 §3, §4).
+	_clouds = CloudShadows.new()
+	add_child(_clouds)
+	_edge_fog = EdgeFog.new()
+	add_child(_edge_fog)
+	_unlock_hover = UnlockHover.new()
+	add_child(_unlock_hover)
 
 
-## The whole world rectangle, shaded by locked_grid.gdshader.
+func _set_border_params(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("mask", _mask.texture())
+	mat.set_shader_parameter("chunk_size", float(WorldData.CHUNK_SIZE))
+	mat.set_shader_parameter("max_chunks", WorldData.MAX_CHUNKS)
+
+
+## The whole world rectangle, shaded by border_void.gdshader (the fog and the clouds too, with their shaders).
 class LockedBackground extends Node2D:
 	var rect := Rect2()
 
@@ -364,12 +415,15 @@ class LockedBackground extends Node2D:
 		draw_rect(rect, Color.WHITE)
 
 
-## Brush outline, drawn above the chunks.
+## Brush ring, above the chunks and the fog: a wide faint glow, then a 1-pixel white ring (widths on screen).
 class BrushCursor extends Node2D:
 	var radius := 48.0
+	var zoom := 1.0
 
 	func _draw() -> void:
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 96, BRUSH_COLOR, -1.0)
+		var z := maxf(zoom, 0.001)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 128, BRUSH_GLOW, 5.0 / z, true)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 128, BRUSH_COLOR, -1.0, true)
 
 
 # --- Decor (ADR-0015 §4) ---------------------------------------------------------------------------------
