@@ -86,10 +86,10 @@ TEST_FILTER=player_registry ./run_tests.sh   # seulement les fichiers dont le no
 L'utilisateur est développeur ; il construit le jeu avec une IA, sans compétences en graphisme (les visuels sont produits par le code). Projet long, sans échéance.
 
 1. **On avance par petits paliers**, chacun testable de lui-même. On ne passe au suivant que lorsque le précédent tient.
-2. **Conception d'abord** : on discute le palier, on montre des **maquettes HTML** dans le navigateur, l'utilisateur choisit visuellement. Les choix tranchés sont écrits dans la spec : **ne pas les redemander**.
+2. **Conception d'abord** : on discute le palier (skill `grill-me` ou `grill-with-docs`, voir « Skills »), on montre des **maquettes HTML** dans le navigateur, l'utilisateur choisit visuellement. Les choix tranchés sont écrits dans la spec : **ne pas les redemander**.
    - Depuis la refonte de l'interface, les maquettes sont publiées comme **artefact Claude** (une toile), pour que l'utilisateur les voie et les commente depuis un autre ordinateur avec son compte Claude. Il y laisse parfois des **commentaires** : les lire avant de continuer.
    - Pour toute maquette d'interface, utiliser le skill **impeccable** afin de garder la direction artistique fixée (demande de l'utilisateur).
-3. Puis la **spec** (fonctionnel) et l'**ADR** (technique), puis le **plan**, que l'utilisateur relit.
+3. Puis la **spec** (fonctionnel) et l'**ADR** (technique), puis le **plan** (format ci-dessous, « Plans »), que l'utilisateur relit.
 4. **Implémentation en TDD** : un test qui échoue, le code, la suite verte, un commit par tâche. Les écarts au plan sont notés comme décisions et rapportés à la fin.
 5. Captures d'écran pour vérifier l'aspect ; le palier passe « **En vérification** » dans la feuille de route et l'index des specs. L'utilisateur le teste et le valide.
 6. **Ne jamais pousser, fusionner ni supprimer une branche sans l'accord explicite de l'utilisateur.**
@@ -103,11 +103,29 @@ Direction artistique :
 - **Interface** : épurée, moderne, simple. Références : **Tiny Glade** (icônes au trait blanc, poignées rondes, tuiles aux couleurs sourdes, panneaux translucides), **WareTrack** (cartes blanc cassé, ombres douces, typo sans empattement nette, pastilles de statut), **Northgard** (bord de carte en fondu au noir et brume froide).
 - **Rejeté** comme « cheap » : parchemin, ornements fantasy, polices à empattement, bulles de BD classiques, texte flottant, lavis d'encre.
 
+## Skills
+
+Les skills du projet sont versionnés dans [`.claude/skills/`](.claude/skills/README.md) (le README y dit d'où ils viennent). **superpowers n'est plus utilisé** depuis le 2026-12-11 : ne pas le réinstaller ni suivre ses skills (les anciens plans y renvoient encore, c'est historique).
+
+- `/grill-me` : se faire interroger sur un plan ou une idée jusqu'à ce que tout soit tranché. `/grill-with-docs` : pareil, en tenant à jour `GLOSSAIRE.md` et les ADR.
+- `diagnosing-bugs` : pour tout bug ou test qui échoue, d'abord une boucle qui reproduit le bug, puis les hypothèses.
+- `/handoff` : résumer la session pour la reprendre ailleurs.
+- `visual-companion` : page locale pour montrer des maquettes rapides et cliquer un choix (Node.js requis). Les maquettes de référence d'un palier restent des artefacts Claude.
+
+## Plans
+
+Un plan par palier dans `docs/plans/AAAA-MM-JJ-<palier>.md`, en français :
+
+- En tête : **Objectif** (ce que le joueur verra), **Architecture** (en quelques phrases), **Technologies**, **Spec** (liens vers la spec, l'ADR et les maquettes), **Branche**, puis « Contraintes globales » (couleurs, tailles, textes, règles de test reprises de la spec et des maquettes).
+- Puis les tâches, chacune sous un titre `### Task N: <titre>`, avec les **fichiers** touchés et des étapes à cocher (`- [ ]`) : le test qui échoue (avec son code), le lancer et le voir échouer, le code, la suite verte, le commit (message prévu).
+- Chaque tâche laisse la suite verte et se termine par un commit. Pas de tâche « à préciser » : un plan se suit sans deviner.
+- Exécution : tâche par tâche, dans l'ordre, en cochant les étapes. Un écart au plan est noté comme décision dans le plan et rapporté à la fin.
+
 ## GodotPrompter
 
 - Le plugin GodotPrompter (skills `godot-prompter:*`, Godot 4.x) est installé sur le PC de développement. Avant de construire un **nouveau** système Godot (navigation, génération procédurale, shaders, optimisation, multithreading, interface…), consulter le skill correspondant. Pour modifier ou étendre un système existant, suivre le code du projet.
 - Les conventions du projet passent avant les skills : séparation `src/core` / `src/view` (ADR-0002), GDScript uniquement, lanceur de tests maison (ADR-0009, pas de GUT ni de gdUnit4), toute décision technique dans un ADR, tout en français, ne pas redemander les choix déjà écrits dans les specs.
-- Désactivés dans `.claude/settings.json` car contraires à ces conventions : `godot-testing`, `godot-grill`, `godot-brainstorming`, `csharp-godot`, `csharp-signals`.
+- Désactivés dans `.claude/settings.json` car contraires à ces conventions : `godot-testing`, `godot-grill`, `godot-brainstorming`, `csharp-godot`, `csharp-signals`. `godot-grill` et `godot-brainstorming` doublonneraient `grilling` : les laisser désactivés.
 - Le plugin n'existe que dans Claude Code sur ce PC ; les sessions dans le cloud ne l'ont pas.
 
 ## État actuel (2026-12-10)
@@ -160,5 +178,6 @@ ADR à faire évoluer :
 
 ## Fichiers locaux non versionnés
 
-- `.superpowers/` : brouillons des maquettes de brainstorming et registres d'exécution des plans. Tout ce qui fait référence en a été copié dans `docs/` ; on peut s'en passer.
+- `.superpowers/` : anciens brouillons de maquettes et registres d'exécution des plans, du temps de superpowers. Tout ce qui fait référence en a été copié dans `docs/` ; on peut le supprimer.
+- `.visual-companion/` : écrans du compagnon visuel ; jetables.
 - `.godot/` : cache d'import de Godot, recréé automatiquement.
