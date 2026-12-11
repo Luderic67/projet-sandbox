@@ -4,6 +4,7 @@ export/
 
 # Brainstorming mockups (local only)
 .superpowers/
+.visual-companion/
 
 # Impeccable design tool: question logs (local only)
 .impeccable/questions/
