@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b5uicplaudmwu"
+path="res://.godot/imported/height.png-b8fc605c4dec2d1fd34ec0e63fcfc496.image"
+
+[deps]
+
+source_file="res://data/example_map/height.png"
+dest_files=["res://.godot/imported/height.png-b8fc605c4dec2d1fd34ec0e63fcfc496.image"]
+
+[params]
+
