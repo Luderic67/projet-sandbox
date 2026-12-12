@@ -208,7 +208,7 @@ func test_fenetres_nouveau_et_charger_comme_la_maquette():
 	var ui := _make_ui(s)
 	assert_eq(ui._new_seed.placeholder_text, "Vide : une graine au hasard")
 	assert_eq(ui._new_name.custom_minimum_size.y, 40.0)
-	assert_true(ui._new_template_cards[1].tooltip_text.contains("Aucun calque"))
+	assert_true(ui._new_template_cards[1].tooltip_text.contains("Un océan"))
 	assert_eq(ui._new_template_cards[0].find_children("*", "TextureRect", true, false).size(), 1, "une vignette au-dessus du nom")
 	ui._open_load_dialog()
 	assert_eq(ui._load_list.get_item_text(0).get_slice("\n", 0), "m")

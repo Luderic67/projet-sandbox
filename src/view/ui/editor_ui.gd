@@ -997,16 +997,16 @@ static func _template_thumb(blank: bool) -> ImageTexture:
 	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
 	for y in h:
 		for x in w:
-			var col: Color
-			if blank:
-				col = Color("#ece9e0") if (x + y) % 12 >= 6 else Color("#e5e2d9")
-			else:
-				col = Color("#2a3226")
-				for blob in [[0.40, 0.50, 0.40, 0.34, Color("#8a9a5a")], [0.66, 0.42, 0.30, 0.30, Color("#6f7f45")]]:
-					var dx: float = (x / float(w) - blob[0]) / blob[2]
-					var dy: float = (y / float(h) - blob[1]) / blob[3]
-					var d := sqrt(dx * dx + dy * dy)
-					col = col.lerp(blob[4], clampf(1.0 - d / 0.7, 0.0, 1.0))
+			# The ocean, and one island (two for the example): shallows, beach, then grass.
+			var land := -1.0
+			for blob in [[0.5, 0.5, 0.17]] if blank else [[0.47, 0.5, 0.62], [0.86, 0.72, 0.16]]:
+				var d := Vector2((x / float(w) - blob[0]) * w / h * (1.0 if blank else 0.62), y / float(h) - blob[1])
+				var a := d.angle()
+				var edge: float = blob[2] * (1.0 + 0.13 * sin(a * 3.0 + 1.0) + 0.08 * sin(a * 5.0 + 4.0) + 0.04 * sin(a * 9.0))
+				land = maxf(land, edge * 0.72 - d.length())
+			var col := Color("#12283a").lerp(Color("#36646a"), smoothstep(-0.14, -0.01, land))
+			col = col.lerp(Color("#b09d74"), smoothstep(-0.012, 0.004, land))
+			col = col.lerp(Color("#6a7a46").lerp(Color("#4f6038"), 0.5 + 0.5 * sin(x * 0.11) * cos(y * 0.17)), smoothstep(0.02, 0.045, land))
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(_round_corners(img, 9))
 
