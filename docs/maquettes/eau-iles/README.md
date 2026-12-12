@@ -15,3 +15,5 @@ Ils ne s'ouvrent pas seuls dans un navigateur : ils ont besoin du support de la 
 | `TypeZone.dc.html` | B, écartée : le type peint au pinceau |
 | `TypesEtCouleurs.dc.html` | Les quatre types (Mer, Lac, Marais, Rivière) en mouvement et les cinq couleurs |
 | `ile.js` | Hauteur du sol, plages, eau par type (houle, risées, courant, algues), nénuphars, roseaux, écume |
+| `carte-par-defaut.png` | **Retenue le 2026-12-12** : la nouvelle carte par défaut (modèle « Exemple ») |
+| `carte.js` | Le générateur de cette image (`node carte.js sortie.png 7`) : relief, écoulement de l'eau, humidité, puis sols fondus |

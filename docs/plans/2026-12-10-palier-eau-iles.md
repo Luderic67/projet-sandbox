@@ -1,6 +1,6 @@
 # Palier Eau et îles : plan d'implémentation
 
-> **Pour les agents :** sous-skill requis : superpowers:executing-plans, tâche par tâche. Les étapes utilisent des cases à cocher (`- [ ]`).
+> **Exécution :** tâche par tâche, dans l'ordre, en cochant les étapes (AGENTS.md, « Plans »). Plan validé par l'utilisateur le 2026-12-12, avec la carte par défaut `docs/maquettes/eau-iles/carte-par-defaut.png`.
 
 **Objectif :** le monde sort d'un océan. Le pinceau de sol fait monter la terre tant qu'on appuie (haut-fond, sable sous l'eau, plage mouillée, plage, sol), l'outil Eau creuse, le jeu devine mer ou lac, et un clic choisit une étendue entière pour lui donner un type (mer, lac, marais) et une couleur. Chaque type a son animation.
 
@@ -103,7 +103,7 @@ Cas que la spec implique et qu'aucun test « naturel » ne couvre ; chacun a son
 
 ### Task 7: Blocs générés et monde neuf
 
-**Fichiers :** modifier `src/core/ground/terrain_generator.gd`, `src/core/world_session.gd` (`UnlockMode.VIERGE` devient `OCEAN`, libellé « Océan » ; `new_world` pose l'île), `src/core/templates/example_template.gd` (une île avec un lac et une plage) ; test `tests/core/test_island_generation.gd`.
+**Fichiers :** modifier `src/core/ground/terrain_generator.gd`, `src/core/world_session.gd` (`UnlockMode.VIERGE` devient `OCEAN`, libellé « Océan » ; `new_world` pose l'île), `src/core/templates/example_template.gd` (la carte retenue, `carte-par-defaut.png`, par la méthode de `carte.js` : relief, écoulement, humidité, sols fondus, décor, rivières, route, sentiers, marais) ; test `tests/core/test_island_generation.gd`.
 
 **Interfaces :** `TerrainGenerator.height_for(world, c) -> HeightChunk` : `LAND`, descente bruitée vers `OCEAN` sur 160 unités le long des côtés dont le voisin est un océan jamais retouché ou verrouillé ; quand un voisin se fait générer, la bande commune est refaite des deux côtés. Île du monde neuf : disque bruité de 220 unités de rayon au centre de la zone de départ, à `LAND`, herbe sur « Calque 1 ».
 
