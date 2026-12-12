@@ -2,7 +2,7 @@
 
 *Fichier : `2026-12-10-0022-ocean-hauteur-du-sol-et-etendues-d-eau.md`*
 
-- **Statut :** Proposé le 2026-12-10
+- **Statut :** Accepté le 2026-12-12 (proposé le 2026-12-10)
 - **Décidé le :** 2026-12-10
 - **Spec liée :** [le monde, eau et îles](../specs/world/README.md#eau-et-îles), [les aventuriers](../specs/aventuriers/README.md#le-point-darrivée)
 
