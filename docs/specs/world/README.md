@@ -416,7 +416,7 @@ Un monde rechargé garde à l'identique ses terres, ses profondeurs, ses types e
 
 ### Choix faits sans maquette (à relire)
 
-- **Un monde neuf** (modèle Vierge) commence avec une **petite île au centre**, où se trouve le point d'arrivée, pour que les premiers aventuriers aient où marcher. Le modèle Exemple montre une île déjà peinte, avec un lac et une plage.
+- **Un monde neuf** (modèle Vierge) commence avec une **petite île au centre**, où se trouve le point d'arrivée, pour que les premiers aventuriers aient où marcher. Le modèle Exemple, la carte par défaut, montre une grande île naturelle et ses îlots : montagnes enneigées, forêts, lac, rivières, marais, chemins, ponts et plages (image validée : `docs/maquettes/eau-iles/carte-par-defaut.png`).
 - **Si le joueur noie le point d'arrivée**, il se replace de lui-même sur la terre la plus proche.
 - **La terre et l'eau appartiennent au monde, pas aux calques.** Faire monter ou creuser marche quel que soit le calque actif ; le sol choisi, lui, se peint sur le calque actif. Cacher un calque cache son sol (on voit le sable nu dessous), pas la terre.
 - **La gomme** garde son rôle : elle efface ce qui est peint sur le calque actif (on retrouve le sable nu), elle ne fait pas descendre la terre. Pour retrouver l'eau, on creuse avec l'outil Eau.

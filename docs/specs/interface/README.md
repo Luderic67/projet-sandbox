@@ -112,14 +112,14 @@ Un rail vertical sur le bord gauche, sous la barre des chiffres. Les outils sont
 | Outil | Phrase d'aide | Réglages |
 |---|---|---|
 | Navigation | Faites glisser la carte pour vous déplacer, molette pour zoomer. | interrupteur **Déplacement par les bords** |
-| Débloquer un bloc | Cliquez un bloc verrouillé au bord du monde pour l'ouvrir. | segments « Un bloc débloqué s'ouvre » : **Vierge** / **Généré** |
+| Débloquer un bloc | Cliquez un bloc verrouillé au bord du monde pour l'ouvrir. | segments « Un bloc débloqué s'ouvre » : **Océan** / **Généré** |
 | Générer un bloc | Cliquez un bloc débloqué pour y générer un terrain. Cet outil n'a pas de réglage. | aucun |
-| Pinceau | Peint le sol et ses détails. | **Sol** : tuiles de couleur des sols, « Aucun sol » compris, avec le nom du sol choisi ; **Détails** : puces, avec le nombre de détails choisis ; **Répartition** : Naturelle / Uniforme ; curseurs **Taille**, **Dureté**, **Force** |
+| Pinceau | Peint le sol et ses détails. Sur l'eau, la terre monte tant que vous maintenez le clic. | **Sol** : tuiles de couleur des sols, « Aucun sol » compris, avec le nom du sol choisi ; **Détails** : puces, avec le nombre de détails choisis ; **Répartition** : Naturelle / Uniforme ; curseurs **Taille**, **Dureté**, **Force** ; **Vitesse de montée** (Lente, Moyenne, Rapide) et bandeau **En restant appuyé** |
 | Gomme | Retire ce qui est choisi sous le pinceau. | puces **Sol**, **Détails**, **Décors**, **Sentiers naturels** (palier 2) ; curseurs **Taille**, **Dureté**, **Force** |
 | Remplissage | Remplit une étendue de même sol. | **Sol** (sans « Aucun sol »), **Détails**, **Répartition** ; curseurs **Force**, **Seuil** |
 | Adoucir | Fond les bords entre deux sols. | curseurs **Taille**, **Dureté**, **Force** |
-| Rivière | Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours. | carte du **point choisi** (« Point 2 sur 4 ») : curseur **Largeur ici**, **Retirer ce point** ; interrupteur **Dégager le décor** ; **Nouvelle rivière**, **Supprimer la rivière** (rouge brique) |
-| Lac | Peignez l'eau au pinceau. Le lac se creuse loin de ses rives et se raccorde aux rivières. | segments **Peindre** / **Retirer** ; curseur **Taille** ; interrupteur **Dégager le décor** |
+| Rivière | Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours. | carte du **point choisi** (« Point 2 sur 4 ») : curseur **Largeur ici**, **Retirer ce point** ; **Couleur** de l'eau de la rivière choisie ; interrupteur **Dégager le décor** ; **Nouvelle rivière**, **Supprimer la rivière** (rouge brique) |
+| Eau | Maintenez le clic pour creuser. Plus vous restez appuyé, plus l'eau est profonde. | segments **Creuser** / **Choisir le type**. Creuser : curseur **Taille**, **Vitesse de creusement**, interrupteur **Dégager le décor**. Choisir : un clic choisit une eau entière, puis son **Type** (Mer, Lac, Marais) et sa **Couleur** (cinq teintes) ; Échap ne choisit plus rien |
 | Chemin | Cliquez pour poser des points, comme pour une rivière. Un pont apparaît là où le chemin croise une rivière. | segments **Sorte de chemin** : **Route** / **Sentier**, avec une phrase sur la sorte ; puis comme Rivière (**Nouveau chemin**, **Supprimer le chemin**) |
 | Poser un décor | Cliquez pour poser un décor. | **Décors** : une tuile par type, avec le nom du type choisi ; **Couleur** : pastille de couleur et **Couleur naturelle** ; curseurs **Taille**, **Variation** |
 | Pinceau de décor | Peint une étendue de décors. | comme Poser un décor, plus les curseurs **Taille du pinceau**, **Densité**, **Espacement** |
@@ -163,7 +163,7 @@ Un réglage d'aujourd'hui qui n'est pas dans ce tableau (par exemple la proporti
 - Les fenêtres sont des **cartes blanc cassé** posées au centre sur la carte assombrie : un titre, une croix pour fermer, le contenu, puis les boutons alignés à droite.
 - Boutons : **Annuler** au trait ; l'action principale **pleine, foncée** ; une action qui détruit **pleine, rouge brique**. **Entrée** valide l'action principale, **Échap** annule.
 - Les fenêtres du jeu :
-  - **Nouveau monde** : **Nom**, **Graine** (vide : une graine au hasard), **Modèle** en deux cartes à choisir : **Exemple** (quelques calques et une petite carte) et **Vierge** (aucun calque, tout est à faire). Boutons Annuler, **Créer le monde**.
+  - **Nouveau monde** : **Nom**, **Graine** (vide : une graine au hasard), **Modèle** en deux cartes à choisir : **Exemple** (une grande île déjà peinte) et **Vierge** (un océan et une petite île). Boutons Annuler, **Créer le monde**.
   - **Charger un monde** : la liste des mondes sauvegardés, chacun avec son nom et la date de sa dernière sauvegarde, le plus récent en haut. Double-clic pour charger tout de suite. Boutons Annuler, **Charger**.
   - **Modifications non sauvegardées** : « Des modifications ne sont pas sauvegardées. Continuer quand même ? » Boutons Annuler, **Continuer**.
   - **Supprimer une race jouée** : le texte actuel (« 12 joueurs jouent cette race : ils quitteront le jeu. »). Boutons Annuler, **Supprimer** en rouge brique.

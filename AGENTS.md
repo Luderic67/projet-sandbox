@@ -1,6 +1,6 @@
 # Guide de reprise du projet
 
-Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-10** (palier 2 · eau et chemins et bordure du monde validés et fusionnés dans `main`).
+Ce fichier dit à une IA (ou à un développeur) tout ce qu'il faut savoir pour continuer le projet : ce qu'est le jeu, comment le lancer et le tester, comment le travail est organisé, où il en est et ce qui vient ensuite. Il est à jour au **2026-12-12** (palier eau et îles en vérification sur `palier-eau-iles` ; tout le reste est dans `main`).
 
 ## Le jeu
 
@@ -39,20 +39,22 @@ Options de debug (builds de debug seulement, décrites en tête de [`src/main.gd
 | `--focus=x,y,zoom` | place la caméra (unités du monde, facteur de zoom) |
 | `--demo-adventurers` | forêt autour du point d'arrivée, 12 aventuriers à 18:00, la caméra suit le premier |
 | `--demo-brume` | une lisière de forêt au bord du terrain, 8 aventuriers, la caméra sur un coin : pour la bordure du monde (brume, points, nuages) |
+| `--demo-iles` | la carte par défaut (îles, mer, lac, marais, rivières) avec 8 aventuriers à 18:00 ; `--pick-water=x,y` y choisit une eau avec l'outil Eau |
+| `--bench-iles` | mesures de l'ADR-0022 §10 (eau animée, pinceau de hauteur, étendues), puis quitte |
 | `--bench-brume` | mesures de l'ADR-0021 §7 (bordure avec et sans, 16 puis 256 blocs, dézoom maximum), puis quitte |
 | `--bench-adventurers` | mesures de l'ADR-0017 §7 (12 puis 300 aventuriers), puis quitte |
 | `--demo-water` | une rivière, un lac, une route et un sentier avec leurs ponts, des arbres ; avec `--tool=11` la rivière est choisie et ses poignées visibles |
 | `--demo-trails` | prairie, quatre lieux, 12 aventuriers : avec `--advance-sim=<n>` pour voir l'usure ; `--wear-heat` la montre en couleurs |
 | `--bench-traces` | mesures de l'ADR-0020 (glisser un point parmi 50 tracés, A*, 300 aventuriers), puis quitte |
 | `--demo-*`, `--bench-*` | démos et mesures des paliers précédents (sols, calques, détails, décor, races) |
-| `--tab=races`, `--tool=<n>` | ouvre sur l'éditeur de races, ou sur un outil (numéro dans `EditorUI.Tool` : 11 Rivière, 12 Lac, 13 Chemin) |
+| `--tab=races`, `--tool=<n>` | ouvre sur l'éditeur de races, ou sur un outil (numéro dans `EditorUI.Tool` : 11 Rivière, 12 Eau, 13 Chemin) |
 | `--unlock-all` | débloque tous les blocs (comme F9) |
 | `--debug-panel` | ouvre le panneau de debug (bouton « Debug », mode dev seulement ; spec `docs/specs/debug/`) |
 
 ## Tester
 
 ```
-./run_tests.sh                       # toute la suite (environ 3 min, environ 790 tests au 2026-12-10)
+./run_tests.sh                       # toute la suite (environ 3 min, environ 850 tests au 2026-12-12)
 TEST_FILTER=player_registry ./run_tests.sh   # seulement les fichiers dont le nom contient ce texte
 ```
 
@@ -128,7 +130,7 @@ Un plan par palier dans `docs/plans/AAAA-MM-JJ-<palier>.md`, en français :
 - Désactivés dans `.claude/settings.json` car contraires à ces conventions : `godot-testing`, `godot-grill`, `godot-brainstorming`, `csharp-godot`, `csharp-signals`. `godot-grill` et `godot-brainstorming` doublonneraient `grilling` : les laisser désactivés.
 - Le plugin n'existe que dans Claude Code sur ce PC ; les sessions dans le cloud ne l'ont pas.
 
-## État actuel (2026-12-10)
+## État actuel (2026-12-12)
 
 Les branches de palier étaient **empilées** (chacune part de la précédente). **`main` contient aujourd'hui tous les paliers** du tableau ci-dessous, plus la bordure du monde (`palier-brume`) : c'est de `main` qu'on part pour le palier suivant. Les statuts « En vérification » restent à faire valider par l'utilisateur.
 
@@ -145,11 +147,12 @@ Les branches de palier étaient **empilées** (chacune part de la précédente).
 | `palier-interface` | interface · charte et refonte (icônes Keyline, rail d'outils, dock des menus, fenêtres blanc cassé, messages sous l'horloge) | En vérification |
 | `palier-2-eau-chemins` | 2 · eau et chemins (rivières, lacs, routes, sentiers, ponts, sentiers naturels nés du passage) | Validé, fusionné le 2026-12-10 |
 | `palier-brume` | bordure du monde (brume, points du vide, ombres de nuages) | Validé, fusionné le 2026-12-10 |
+| `palier-eau-iles` | eau et îles (océan, terre qui monte, mer, lac, marais, couleurs, nouvelle carte par défaut) | En vérification, pas encore dans `main` ni poussé |
 
 Toutes ces branches sont poussées sur `origin` (GitHub `Luderic67/projet-sandbox`). Une correction d'un palier se fait sur sa branche, puis les branches au-dessus sont rebasées dessus (avec l'accord de l'utilisateur pour pousser). L'ADR de la refonte de l'interface prend le numéro **0019** (0018 est pris par les outils de debug).
 
 ADR à faire évoluer :
-- **ADR-0014, 0016, 0017, 0018, 0019** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug, interface). ADR-0020 et 0021 sont acceptés.
+- **ADR-0014, 0016, 0017, 0018, 0019, 0022** sont « Proposé ». Ils passent « Accepté » (changement de statut daté) quand l'utilisateur valide le palier correspondant (sols enrichis, races, aventuriers, outils de debug, interface, eau et îles). ADR-0020 et 0021 sont acceptés.
 
 ## Ce qui vient ensuite
 
@@ -174,6 +177,11 @@ ADR à faire évoluer :
   - Maquettes ([toile](https://claude.ai/artifact/4StjARsMgcjeE72u1KQvds), sources dans `docs/maquettes/brume/`), spec [`docs/specs/bordure/README.md`](docs/specs/bordure/README.md), plan `docs/plans/2026-12-09-palier-brume.md`.
   - **Décisions de l'utilisateur** (ne pas les redemander) : brume sombre ; des points pâles partout dans le vide à la place de la grille ; sans survol, quelques points proches du terrain s'allument très discrètement ; ombres de nuages, anneau du pinceau assorti, aventuriers et décor qui se fondent dans la brume (les aventuriers ne quittent jamais les blocs débloqués).
   - Où est le code : `src/view/border/` (`BorderMask`, `BorderLayer`, `EdgeFog`, `CloudShadows`, `UnlockHover`), shaders `border_void`, `border_fog`, `cloud_shadows` et `border_common.gdshaderinc` ; branchés dans `WorldView` (`set_pointer`, `set_border_enabled`).
+- **Palier Eau et îles** (branche `palier-eau-iles`) : **implémenté** le 2026-12-12, à faire **valider** par l'utilisateur (le jeu s'ouvre sur la nouvelle carte ; `--demo-iles`).
+  - Maquettes ([toile](https://claude.ai/artifact/WNyn6cimyf9EWhGwi4EskB), sources dans `docs/maquettes/eau-iles/`), spec [`docs/specs/world/README.md`](docs/specs/world/README.md#eau-et-îles), ADR-0022, plan `docs/plans/2026-12-10-palier-eau-iles.md` (écarts à la fin).
+  - **Décisions de l'utilisateur** (ne pas les redemander) : l'océan remplace l'ardoise ; un seul outil Eau pour la forme, le type et la couleur se choisissent après, par un clic sur une eau entière ; effets des quatre types validés ; carte par défaut naturelle validée (`carte-par-defaut.png`).
+  - Où est le code : hauteur `src/core/ground/` (`HeightMath`, `HeightBrush`, `Coast`, `Island`), eaux `src/core/water/` (`WaterBodies`, `WaterChoice`, `WaterCatalog`, `LegacyWater` pour les anciens mondes), affichage `src/view/water/` et shaders `water` et `ground`, interface `water_panel.gd`, `water_colour_list.gd`, `rise_steps.gd`.
+  - Carte par défaut : `node tools/example_map.js` l'écrit dans `data/example_map/` ; `ExampleTemplate` la charge. Dans les tests, `WorldSession.Template.TERRE` donne de la terre ferme sans calque.
 - Puis la suite de la feuille de route et, un jour, les **versions des cartes** (idée de l'utilisateur : faire des versions d'une carte, les revoir, les publier).
 
 ## Fichiers locaux non versionnés

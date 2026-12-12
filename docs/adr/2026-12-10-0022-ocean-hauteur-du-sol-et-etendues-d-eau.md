@@ -107,3 +107,29 @@ Contraintes : données et affichage séparés (ADR-0002), sauvegarde lisible (AD
 - Peindre un sol touche maintenant deux données (calque et hauteur) : la commande composite le cache à l'annulation, mais les tests de peinture existants doivent vérifier que la hauteur ne change pas sur la terre ferme.
 - Le shader de l'eau devient le plus lourd du jeu (plusieurs bruits par pixel) : à surveiller au dézoom maximum, où l'eau couvre tout l'écran. Si le banc le trouve trop cher, on coupera les effets fins (rides, ronds, flocons) en dessous d'un zoom donné.
 - Les étendues se recalculent à chaque coup : si un monde de 16 blocs dépasse le budget, on passera à un recalcul limité aux étendues touchées.
+
+## Mises à jour
+
+*Mise à jour (2026-12-12, réalisation du palier).* Ce qui a été fait autrement que prévu ci-dessus :
+
+- **Sable et masque des sols (§3)** : faits dans le **shader du sol**, pas dans le composite. `HeightTextures` (`src/view/water/height_textures.gd`) tient une texture L8 de 280² par bloc (256 + 12 texels de bordure prise aux voisins), partagée par le sol et l'eau ; `ground.gdshader` multiplie les poids peints par la fermeté (134 → 148, bruitée) et donne le reste au sable. Le composite et `LayerMath` ne changent pas.
+- **Rendu de l'eau (§5)** : au lieu d'une texture RG8 et d'une table 256×1, trois entrées séparées : la hauteur partagée, les étiquettes des étendues (64², élargies d'une case pour couvrir les rives) avec une table par bloc (type, couleur, choisie ; 63 eaux au plus), et une texture des rivières (`RiverRaster` : distance à la rive, place le long et en travers du cours, couleur). Un coup de pinceau ne refait que la texture touchée.
+- **Étendues (§4)** : étiquettes par bloc, reliées entre blocs par *union-find*. Un bloc changé est seul recalculé. Après un coup, une eau garde le choix de l'ancienne eau qu'elle recouvre le plus. La sélection éclaire la rive par un liseré pâle qui respire.
+- **Rives des marais** : boue sombre au lieu du sable.
+- **Blocs générés (§6)** : la plage regarde les huit voisins (`Coast`), pour que les coins soient justes.
+- **Modèles de monde** : `WorldSession.Template` a un troisième modèle, **`TERRE`** (terre ferme sans calque), pour les tests et les démos de debug ; il n'est pas proposé au joueur.
+- **Carte par défaut** : la carte validée n'est pas peinte par du code au lancement mais **cuite** par `tools/example_map.js` (Node.js, même algorithme que `docs/maquettes/eau-iles/carte.js`, 12 % de mer en plus autour) dans `data/example_map/` : hauteur, sols et détails en PNG, tracés, décors et point d'arrivée en JSON. `ExampleTemplate` les lit en environ 0,6 s. Pour changer la carte : modifier l'outil, `node tools/example_map.js`, puis réimporter.
+- **Icône** : l'outil Eau a des vagues ; la goutte de la maquette est déjà celle de « Adoucir ».
+
+**Mesures (§10, `--bench-iles`, 2026-12-12, sans synchronisation verticale)** :
+
+| Mesure | Résultat |
+|---|---|
+| 16 blocs de mer au dézoom maximum, avec l'eau | 298 i/s (pire image 7,6 ms) |
+| même vue, eau masquée | 258 i/s (pire 8,1 ms) : l'écart est dans le bruit de mesure |
+| eau plein écran à 45 % | 254 i/s (pire 10,2 ms) |
+| un pas du pinceau de hauteur, taille 512 | 7,0 ms en moyenne, 11,0 ms au pire |
+| fin d'un grand coup (étendues, décor, annulation) | 112 ms |
+| recalcul complet des étendues de 16 blocs | 4 ms (visé : 2 ms ; un coup ne recalcule que les blocs touchés) |
+
+Les effets fins s'effacent au dézoom (entre 3 et 7 unités par pixel) ; rien d'autre n'a dû être coupé.
