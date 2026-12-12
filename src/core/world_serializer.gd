@@ -7,7 +7,9 @@ extends RefCounted
 ## (ADR-0016 §5); older worlds, or a format-5 world without races, open with the example races. Format 6 adds the
 ## "simulation" object (ADR-0017 §6); older worlds open with a server not yet opened.
 
-const FORMAT_VERSION := 7
+## Format 8 adds height/<x>_<y>.png, one per unlocked chunk, the player's "water_choices" and the colour of the
+## rivers (ADR-0022 §9); older worlds get their height from what is painted (LegacyWater).
+const FORMAT_VERSION := 8
 const WORLDS_ROOT := "user://worlds"
 const WORLD_FILE := "world.json"
 const CHUNKS_DIR := "chunks" # format 1
@@ -20,6 +22,7 @@ const WARN_UNKNOWN_GROUND := "Type de sol inconnu : %s"
 const WARN_UNKNOWN_DECOR := "Type de décor inconnu : %s"
 const WARN_UNKNOWN_TRACE := "Sorte de tracé inconnue : %s"
 const WEAR_DIR := "sim/wear"
+const HEIGHT_DIR := "height"
 const WARN_UNKNOWN_VARIANT := "Variante de race inconnue : %s"
 const MAX_DIR_NAME_LENGTH := 100
 const RESERVED_NAMES := ["CON", "PRN", "AUX", "NUL",
@@ -75,22 +78,15 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 				if err != OK:
 					return err
 			chunk_entries.append(entry)
-		# Lakes (format 7, ADR-0020 §7): one L8 image per chunk holding water.
-		var water := []
-		for c in l.water_coords():
-			if not world.is_unlocked(c):
-				continue
-			water.append([c.x, c.y])
-			expected_files[_water_file(c)] = true
-			err = l.get_water(c).image.save_png(lpath.path_join(_water_file(c)))
-			if err != OK:
-				return err
 		var traces := []
 		for t in l.traces.all():
-			traces.append({"id": t.id, "type": t.type_id, "points": t.to_array()})
+			var te := {"id": t.id, "type": t.type_id, "points": t.to_array()}
+			if not t.colour_id.is_empty():
+				te["couleur"] = t.colour_id
+			traces.append(te)
 		layer_entries.append({"id": l.id, "name": l.name, "visible": l.visible, "locked": l.locked,
 			"opacity": l.opacity, "folder": l.folder_id, "chunks": chunk_entries, "decors": _decor_entries(l),
-			"traces": traces, "water": water})
+			"traces": traces})
 		_remove_files_except(lpath, expected_files)
 	var data := {
 		"format_version": FORMAT_VERSION,
@@ -104,8 +100,13 @@ static func save_world(world: WorldData, dir_path: String, active_layer_id := -1
 		"races": world.races.map(func(r: RaceDef): return r.to_dict()),
 		"simulation": world.sim.to_dict(),
 		"next_trace_id": world.next_trace_id(),
+		"water_choices": world.water_choices.map(func(w: WaterChoice):
+			return {"ancre": [w.anchor.x, w.anchor.y], "type": w.type_id, "couleur": w.colour_id}),
 	}
 	err = _save_wear(world, dir_path)
+	if err != OK:
+		return err
+	err = _save_heights(world, dir_path)
 	if err != OK:
 		return err
 	var f := FileAccess.open(dir_path.path_join(WORLD_FILE), FileAccess.WRITE)
@@ -142,10 +143,18 @@ static func load_world(dir_path: String, registry: GroundTypeRegistry,
 	world.world_name = str(data["name"])
 	world.world_seed = str(data["seed"]).to_int() if typeof(data["seed"]) == TYPE_STRING else int(data["seed"])
 	var result: WorldLoadResult
+	var lakes := {} # Vector2i -> Image, the painted lakes of format 7
 	if version <= 1:
 		result = _load_v1(data, dir_path, world, registry)
 	else:
-		result = _load_v2(data, dir_path, world, registry, version, decor_registry, trace_registry)
+		result = _load_v2(data, dir_path, world, registry, version, decor_registry, trace_registry, lakes)
+	if result.world != null:
+		if version < 8:
+			LegacyWater.migrate(world, lakes, WaterCatalog.load_default())
+		else:
+			var err := _load_heights(data, dir_path, world)
+			if not err.is_empty():
+				return WorldLoadResult.failed(err)
 	if result.world != null and not _load_races(data, version, result, race_parts):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
 	if result.world != null:
@@ -223,7 +232,7 @@ static func _load_v1(data: Dictionary, dir_path: String, world: WorldData, regis
 
 
 static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, registry: GroundTypeRegistry,
-		version: int, decor_registry: DecorTypeRegistry, trace_registry: TraceTypeRegistry = null) -> WorldLoadResult:
+		version: int, decor_registry: DecorTypeRegistry, trace_registry: TraceTypeRegistry, lakes: Dictionary) -> WorldLoadResult:
 	if typeof(data.get("unlocked")) != TYPE_ARRAY or typeof(data.get("layers")) != TYPE_ARRAY \
 			or typeof(data.get("folders", [])) != TYPE_ARRAY or not _is_number(data.get("active_layer", -1)):
 		return WorldLoadResult.failed(ERR_UNREADABLE)
@@ -319,6 +328,7 @@ static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, regis
 			var err_traces := _load_traces(e, l, trace_registry, warned, result)
 			if not err_traces.is_empty():
 				return WorldLoadResult.failed(err_traces)
+		if version == 7:
 			var water = e.get("water", [])
 			if typeof(water) != TYPE_ARRAY:
 				return WorldLoadResult.failed(ERR_UNREADABLE)
@@ -329,10 +339,7 @@ static func _load_v2(data: Dictionary, dir_path: String, world: WorldData, regis
 				var img := _load_l8(lpath.path_join(_water_file(wc)), WorldData.TEXELS_PER_CHUNK)
 				if img == null or not world.is_unlocked(wc):
 					return WorldLoadResult.failed(ERR_CHUNK % [wc.x, wc.y])
-				var w := WaterChunk.new()
-				w.coord = wc
-				w.image = img
-				l.set_water(wc, w)
+				lakes[wc] = img if not lakes.has(wc) else _lighter(lakes[wc], img)
 		layers.append(l)
 		max_layer = maxi(max_layer, id)
 	world.reserve_ids(max_layer, max_folder)
@@ -549,6 +556,7 @@ static func _load_traces(e: Dictionary, l: LayerData, trace_registry: TraceTypeR
 		var t := Trace.from_array(int(te["id"]), te["type"], te["points"])
 		if t == null or t.id < 1 or l.traces.has(t.id):
 			return ERR_UNREADABLE
+		t.colour_id = str(te.get("couleur", ""))
 		if trace_registry != null and not trace_registry.has(t.type_id):
 			if not warned.has("trace:" + t.type_id):
 				warned["trace:" + t.type_id] = true
@@ -560,6 +568,52 @@ static func _load_traces(e: Dictionary, l: LayerData, trace_registry: TraceTypeR
 
 static func _water_file(c: Vector2i) -> String:
 	return "%d_%d_water.png" % [c.x, c.y]
+
+
+## The highest of two lake coverages.
+static func _lighter(a: Image, b: Image) -> Image:
+	var da := a.get_data()
+	var db := b.get_data()
+	for i in da.size():
+		da[i] = maxi(da[i], db[i])
+	return Image.create_from_data(a.get_width(), a.get_height(), false, Image.FORMAT_L8, da)
+
+
+static func _save_heights(world: WorldData, dir_path: String) -> Error:
+	var hpath := dir_path.path_join(HEIGHT_DIR)
+	var err := DirAccess.make_dir_recursive_absolute(hpath)
+	if err != OK:
+		return err
+	var expected := {}
+	for c in world.unlocked_coords():
+		var name := "%d_%d.png" % [c.x, c.y]
+		expected[name] = true
+		err = world.get_height(c).image().save_png(hpath.path_join(name))
+		if err != OK:
+			return err
+	_remove_files_except(hpath, expected)
+	return OK
+
+
+## Returns the error, "" when fine.
+static func _load_heights(data: Dictionary, dir_path: String, world: WorldData) -> String:
+	for c in world.unlocked_coords():
+		var img := _load_l8(dir_path.path_join(HEIGHT_DIR).path_join("%d_%d.png" % [c.x, c.y]), HeightChunk.N)
+		if img == null:
+			return ERR_CHUNK % [c.x, c.y]
+		world.set_height(c, HeightChunk.from_bytes(c, img.get_data()))
+	var list = data.get("water_choices", [])
+	if typeof(list) != TYPE_ARRAY:
+		return ERR_UNREADABLE
+	var choices: Array[WaterChoice] = []
+	for e in list:
+		if typeof(e) != TYPE_DICTIONARY or typeof(e.get("ancre")) != TYPE_ARRAY or e["ancre"].size() != 2 \
+				or not (e["ancre"] as Array).all(_is_number):
+			return ERR_UNREADABLE
+		choices.append(WaterChoice.make(Vector2(float(e["ancre"][0]), float(e["ancre"][1])),
+				str(e.get("type", "")), str(e.get("couleur", ""))))
+	world.water_choices = choices
+	return ""
 
 
 ## The wear baked at the current game minute, one L8 image per chunk under sim/wear (ADR-0020 §7).

@@ -8,6 +8,8 @@ var ground_id := ""
 var diameter := 96.0
 var hardness := 0.3
 var strength := 0.45
+## How fast the ground rises out of the water under the brush: index of HeightBrush.SPEEDS (ADR-0022).
+var rise_speed := 1
 ## Detail kinds to paint (ids of data/detail_types.json).
 var detail_ids := PackedStringArray()
 ## Distribution of the painted details: regular instead of natural.

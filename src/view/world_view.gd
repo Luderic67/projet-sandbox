@@ -24,6 +24,7 @@ var _details: DetailTypeRegistry
 var _views: Dictionary = {} # Vector2i -> ChunkView
 var _queue: Dictionary = {} # Vector3i(layer id, x, y) -> true: layer slices to re-send
 var _compositor: ChunkCompositor
+var heights: HeightTextures
 var _unlock_hover: UnlockHover
 var _background: LockedBackground
 var _mask := BorderMask.new()
@@ -45,6 +46,7 @@ var _traces_root: Node2D
 ## The handles of the chosen river or path (the River and Path tools).
 var trace_handles: TraceHandles
 var _space: TraceSpace
+var _bodies: WaterBodies
 var water: WaterView
 var wear: WearView
 var paths: PathsView
@@ -72,6 +74,11 @@ func bind_world(world: WorldData, registry: GroundTypeRegistry, details: DetailT
 	_ensure_compositor()
 	_compositor.directional = details.directional_ids() if details != null else PackedStringArray()
 	_compositor.bind(world)
+	if heights == null:
+		heights = HeightTextures.new()
+		heights.name = "Heights"
+		add_child(heights)
+	heights.bind(world)
 	_mask.bind(world)
 	_ensure_background()
 	_background.rect = _world.world_rect()
@@ -160,6 +167,8 @@ func set_grid_everywhere(on: bool) -> void:
 	grid_everywhere = on
 	for v in _views.values():
 		v.set_grid_everywhere(on)
+	if water != null:
+		water.set_grid(on)
 
 
 ## 1-pixel circle showing the brush size under the cursor.
@@ -295,6 +304,7 @@ func bind_session(session: WorldSession) -> void:
 	if adventurers != null:
 		adventurers.bind(session, _characters)
 	_space = session.trace_space
+	_bodies = session.water_bodies
 	_bind_traces()
 
 
@@ -308,12 +318,12 @@ func _bind_traces() -> void:
 		wear = WearView.new()
 		wear.name = "Wear"
 		_traces_root.add_child(wear)
-		paths = PathsView.new()
-		paths.name = "Paths"
-		_traces_root.add_child(paths)
 		water = WaterView.new()
 		water.name = "Water"
 		_traces_root.add_child(water)
+		paths = PathsView.new()
+		paths.name = "Paths"
+		_traces_root.add_child(paths)
 		bridges = BridgesView.new()
 		bridges.name = "Bridges"
 		_traces_root.add_child(bridges)
@@ -324,7 +334,7 @@ func _bind_traces() -> void:
 	_keep_traces_above_chunks()
 	wear.bind(_world)
 	paths.bind(_world, _space)
-	water.bind(_world, _space)
+	water.bind(_world, _space, _bodies, heights)
 	bridges.bind(_world, _space)
 
 
@@ -373,7 +383,7 @@ func _process(_delta: float) -> void:
 
 func _add_view(c: Vector2i) -> void:
 	var view := ChunkView.new()
-	view.setup(_world, c, _compositor, _registry, grid_everywhere, _details)
+	view.setup(_world, c, _compositor, _registry, grid_everywhere, _details, heights)
 	add_child(view)
 	_views[c] = view
 	_keep_traces_above_chunks()

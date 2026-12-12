@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbwg5uo3lm0yq"
-path="res://.godot/imported/lake.svg-6984dec3f9f73f427e028c8fb67c78bf.ctex"
+uid="uid://bhjc68undfj2n"
+path="res://.godot/imported/water.svg-a75721f0d5c508a638de2c69516ccf0e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/traces/lake.svg"
-dest_files=["res://.godot/imported/lake.svg-6984dec3f9f73f427e028c8fb67c78bf.ctex"]
+source_file="res://assets/icons/traces/water.svg"
+dest_files=["res://.godot/imported/water.svg-a75721f0d5c508a638de2c69516ccf0e.ctex"]
 
 [params]
 

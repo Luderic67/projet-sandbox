@@ -13,14 +13,14 @@ signal layer_chunk_changed(layer_id: int, coord: Vector2i)
 signal layer_decor_changed(layer_id: int, id: int)
 ## A trace of a layer was added, changed or removed (relay of LayerData.trace_changed).
 signal layer_trace_changed(layer_id: int, id: int)
-## The lakes of a layer chunk changed (relay of LayerData.chunk_water_changed).
-signal layer_water_changed(layer_id: int, c: Vector2i, area: Rect2)
 ## The races of the world changed: added, removed, renamed or edited (ADR-0016).
 signal races_changed
 ## The height of the ground changed inside the rectangle (ADR-0022), also while a stroke is in progress (the view).
 signal height_changed(area: Rect2)
 ## Same, once the stroke is over, or after an undo: what follows the ground (navigation, arrival) updates here.
 signal height_settled(area: Rect2)
+## The player chose a type or a colour for a water body, or an undo did.
+signal water_choices_changed
 
 const CHUNK_SIZE := 1024
 const TEXELS_PER_CHUNK := 256
@@ -37,6 +37,8 @@ var folders: Array[LayerFolder] = []
 var races: Array[RaceDef] = []
 ## The adventurers and the game clock (ADR-0017).
 var sim := SimState.new()
+## What the player chose for his waters (ADR-0022 §4). Change through set_water_choices.
+var water_choices: Array[WaterChoice] = []
 
 var _unlocked: Dictionary = {} # Vector2i -> true
 var _heights := {} # Vector2i -> HeightChunk, one per unlocked chunk
@@ -45,7 +47,6 @@ var _next_folder_id := 1
 var _next_decor_id := 1
 var _next_trace_id := 1
 var _trace_relays := {} # LayerData -> Callable
-var _water_relays := {} # LayerData -> Callable
 var _next_race_id := 1
 var _relays: Dictionary = {} # LayerData -> Callable
 var _decor_relays: Dictionary = {} # LayerData -> Callable
@@ -133,6 +134,11 @@ func get_height(c: Vector2i) -> HeightChunk:
 func set_height(c: Vector2i, h: HeightChunk) -> void:
 	if _unlocked.has(c):
 		_heights[c] = h
+
+
+func set_water_choices(choices: Array[WaterChoice]) -> void:
+	water_choices = choices
+	water_choices_changed.emit()
 
 
 func notify_height(area: Rect2) -> void:
@@ -251,10 +257,6 @@ func set_stack(p_layers: Array[LayerData], p_folders: Array[LayerFolder]) -> voi
 	_relays.clear()
 	_decor_relays.clear()
 	_trace_relays.clear()
-	for l in _water_relays:
-		if is_instance_valid(l) and l.chunk_water_changed.is_connected(_water_relays[l]):
-			l.chunk_water_changed.disconnect(_water_relays[l])
-	_water_relays.clear()
 	layers = p_layers.duplicate()
 	folders = p_folders.duplicate()
 	for l in layers:
@@ -267,9 +269,6 @@ func set_stack(p_layers: Array[LayerData], p_folders: Array[LayerFolder]) -> voi
 		var trace_relay := _relay_trace.bind(l.id)
 		l.trace_changed.connect(trace_relay)
 		_trace_relays[l] = trace_relay
-		var water_relay := _relay_water.bind(l.id)
-		l.chunk_water_changed.connect(water_relay)
-		_water_relays[l] = water_relay
 	layers_changed.emit()
 
 
@@ -305,10 +304,6 @@ func _relay_decor(id: int, layer_id: int) -> void:
 
 func _relay_trace(id: int, layer_id: int) -> void:
 	layer_trace_changed.emit(layer_id, id)
-
-
-func _relay_water(c: Vector2i, area: Rect2, layer_id: int) -> void:
-	layer_water_changed.emit(layer_id, c, area)
 
 
 # --- Races (ADR-0016) -----------------------------------------------------------------------------------

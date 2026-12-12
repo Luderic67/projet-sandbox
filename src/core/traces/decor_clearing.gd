@@ -21,15 +21,14 @@ static func for_samples(world: WorldData, registry: DecorTypeRegistry, s: TraceS
 	return out
 
 
-## layer id -> Array[DecorItem] standing on a lake (coverage above one half) in the given chunks.
-static func for_water(world: WorldData, space: TraceSpace, chunks: Array) -> Dictionary:
+## layer id -> Array[DecorItem] whose foot is under water in the area (ADR-0022 §2).
+static func for_water(world: WorldData, area: Rect2) -> Dictionary:
 	var out := {}
 	for l in world.layers:
 		var items: Array[DecorItem] = []
-		for c in chunks:
-			for it in l.decor.in_chunk(c):
-				if space.lake_at(it.pos) > 0.5:
-					items.append(it)
+		for it in l.decor.in_rect(area):
+			if world.is_unlocked(WorldData.chunk_coord_at(it.pos)) and HeightMath.is_water(world, it.pos):
+				items.append(it)
 		if not items.is_empty():
 			out[l.id] = items
 	return out

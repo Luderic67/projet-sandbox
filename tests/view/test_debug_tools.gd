@@ -12,7 +12,7 @@ func after_each():
 
 func _session(count: int) -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.world.sim.settings.opening_count = count
 	s.step_simulation(0.016)
 	for a in s.world.sim.adventurers:

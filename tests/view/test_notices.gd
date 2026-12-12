@@ -24,7 +24,7 @@ func _make_ui(session: WorldSession) -> EditorUI:
 
 func _ui() -> EditorUI:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	return _make_ui(s)
 
 
@@ -49,7 +49,7 @@ func test_echec_de_sauvegarde_donne_une_erreur():
 	f.store_string("x")
 	f.close()
 	var s := WorldSession.new(blocker)
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._save()
 	var it: Dictionary = ui.notices.items()[0]

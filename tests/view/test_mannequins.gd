@@ -11,7 +11,7 @@ func after_each():
 
 func _session() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	return s
 
 
@@ -95,7 +95,7 @@ func test_tout_retirer_et_changer_de_monde():
 	v.clear_mannequins()
 	assert_eq(v.mannequin_groups().size(), 0)
 	v.place_mannequin(Vector2(7000, 7000), 1, false)
-	s.new_world("n", "2", WorldSession.Template.VIERGE)
+	s.new_world("n", "2", WorldSession.Template.TERRE)
 	v.bind_world(s.world, s.registry, null, null, s.race_parts)
 	assert_eq(v.mannequin_groups().size(), 0)
 
@@ -131,7 +131,7 @@ func test_panneau_du_mannequin():
 	v.place_mannequin(Vector2(7000, 7000), 1, false)
 	p.clear_button().pressed.emit()
 	assert_eq(v.mannequin_groups().size(), 0)
-	s.new_world("n", "2", WorldSession.Template.VIERGE)
+	s.new_world("n", "2", WorldSession.Template.TERRE)
 	assert_eq(p.race_list().item_count, 4)
 	ui._set_tool(EditorUI.Tool.NAVIGATE)
 	assert_false(p.visible)

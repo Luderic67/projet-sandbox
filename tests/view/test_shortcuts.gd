@@ -11,7 +11,7 @@ func after_each():
 	_nodes.clear()
 
 
-func _session(template := WorldSession.Template.VIERGE) -> WorldSession:
+func _session(template := WorldSession.Template.TERRE) -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
 	s.new_world("m", "1", template)
 	return s

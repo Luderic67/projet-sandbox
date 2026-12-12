@@ -41,7 +41,7 @@ func _key(code: int) -> InputEventKey:
 func test_rail_sept_familles_dans_l_ordre_de_la_spec():
 	var r: ToolRail = _keep(ToolRail.new())
 	assert_eq(r.families(), [[T.NAVIGATE], [T.UNLOCK, T.GENERATE], [T.PAINT, T.ERASE, T.FILL, T.SMOOTH],
-			[T.RIVER, T.LAKE, T.PATH], [T.DECOR_PLACE, T.DECOR_BRUSH, T.SELECT], [T.MANNEQUIN], ["layers"]])
+			[T.RIVER, T.WATER, T.PATH], [T.DECOR_PLACE, T.DECOR_BRUSH, T.SELECT], [T.MANNEQUIN], ["layers"]])
 	assert_eq(r.separator_count(), 6)
 
 
@@ -71,7 +71,7 @@ func test_reglages_nom_et_phrase_d_aide():
 		T.NAVIGATE: "Faites glisser la carte pour vous déplacer, molette pour zoomer.",
 		T.UNLOCK: "Cliquez un bloc verrouillé au bord du monde pour l'ouvrir.",
 		T.GENERATE: "Cliquez un bloc débloqué pour y générer un terrain. Cet outil n'a pas de réglage.",
-		T.PAINT: "Peint le sol et ses détails.",
+		T.PAINT: "Peint le sol et ses détails. Sur l'eau, la terre monte tant que vous maintenez le clic.",
 		T.ERASE: "Retire ce qui est choisi sous le pinceau.",
 		T.FILL: "Remplit une étendue de même sol.",
 		T.SMOOTH: "Fond les bords entre deux sols.",
@@ -80,7 +80,7 @@ func test_reglages_nom_et_phrase_d_aide():
 		T.SELECT: "Glissez pour choisir des décors, Maj pour en ajouter.",
 		T.MANNEQUIN: "Cliquez sur la carte pour poser un mannequin de la race choisie.",
 		T.RIVER: "Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours.",
-		T.LAKE: "Peignez l'eau au pinceau. Le lac se creuse loin de ses rives et se raccorde aux rivières.",
+		T.WATER: "Maintenez le clic pour creuser. Plus vous restez appuyé, plus l'eau est profonde.",
 		T.PATH: "Cliquez pour poser des points, comme pour une rivière. Un pont apparaît là où le chemin croise une rivière.",
 	}
 	assert_eq(ToolSettings.HELP, help)
@@ -115,13 +115,13 @@ func test_reglages_qui_depassent_defilent():
 		EditorUI.tool_panel_height(ui._tool_panel.content.get_combined_minimum_size().y, ui.get_viewport_rect().size.y))
 
 
-func test_debloquer_segments_vierge_genere():
+func test_debloquer_segments_ocean_genere():
 	var ui := _ui()
 	ui._set_tool(T.UNLOCK)
 	assert_true(ui._unlock_box.visible)
 	var seg := ui._unlock_segments
 	assert_true(seg is Segments)
-	assert_eq(seg.get_button(0).text, "Vierge")
+	assert_eq(seg.get_button(0).text, "Océan")
 	assert_eq(seg.get_button(1).text, "Généré")
 	seg.get_button(1).pressed.emit()
 	assert_eq(ui._session.unlock_mode, WorldSession.UnlockMode.GENERE)

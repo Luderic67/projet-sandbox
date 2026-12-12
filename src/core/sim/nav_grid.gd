@@ -25,7 +25,8 @@ var _occupants := {} # Vector2i cell -> number of decor elements filling it
 var _footprints := {} # decor id -> Array[Vector2i] cells it fills
 var _space: TraceSpace
 var _wear: WearMap
-var _water := {} # Vector2i cell -> true, cells filled by water
+var _water := {} # Vector2i cell -> true, cells filled by a river
+var _decks := {} # Vector2i cell -> true, cells under a bridge: walked on whatever the ground
 var _weighted := {} # Vector2i cell -> true, cells whose weight is not 1
 var _trace_w := {} # Vector2i cell -> weight of the path or bridge on it (below 1)
 var _worn := {} # Vector2i cell -> true, cells whose wear lowers their weight
@@ -38,6 +39,7 @@ func bind(world: WorldData, registry: DecorTypeRegistry, space: TraceSpace = nul
 		_world.layers_changed.disconnect(rebuild)
 		_world.chunk_unlocked.disconnect(_on_unlocked)
 		_world.chunk_locked.disconnect(_on_unlocked)
+		_world.height_settled.disconnect(_on_height_settled)
 	if _space != null:
 		_space.changed.disconnect(_on_space_changed)
 	_world = world
@@ -50,6 +52,7 @@ func bind(world: WorldData, registry: DecorTypeRegistry, space: TraceSpace = nul
 	_world.layers_changed.connect(rebuild)
 	_world.chunk_unlocked.connect(_on_unlocked)
 	_world.chunk_locked.connect(_on_unlocked)
+	_world.height_settled.connect(_on_height_settled)
 	rebuild()
 
 
@@ -57,6 +60,7 @@ func rebuild() -> void:
 	_occupants.clear()
 	_footprints.clear()
 	_water.clear()
+	_decks.clear()
 	_weighted.clear()
 	_trace_w.clear()
 	_worn.clear()
@@ -80,8 +84,12 @@ func rebuild() -> void:
 		var last := Vector2i(_region.end.x / per, _region.end.y / per)
 		for cy in range(first.y, last.y):
 			for cx in range(first.x, last.x):
-				if not _world.is_unlocked(Vector2i(cx, cy)):
+				var h := _world.get_height(Vector2i(cx, cy))
+				if h == null:
 					_astar.fill_solid_region(Rect2i(Vector2i(cx, cy) * per, Vector2i(per, per)), true)
+					continue
+				for run in h.wet_runs(): # sea, lakes and marshes (ADR-0022 §7)
+					_astar.fill_solid_region(Rect2i(cx * per + run[1], cy * per + run[0], run[2] - run[1], 1), true)
 		for l in _world.layers:
 			for it in l.decor.all():
 				_stamp(it)
@@ -92,9 +100,6 @@ func rebuild() -> void:
 			var r := _space.all_bounds()
 			if r.size != Vector2.ZERO:
 				_refresh_rect(r)
-			for l in _world.layers:
-				for c in l.water_coords():
-					_refresh_rect(Rect2(Vector2(c) * WorldData.CHUNK_SIZE, Vector2.ONE * WorldData.CHUNK_SIZE))
 		if _wear != null:
 			refresh_wear(_world.sim.clock.minutes)
 	revision += 1
@@ -117,8 +122,8 @@ func is_free(p: Vector2) -> bool:
 
 
 ## The centre of the closest free cell (a spiral of at most SPIRAL cells, then a flood over the grid: the middle of
-## a big lake); p itself when its cell is free; p when none.
-func nearest_free(p: Vector2) -> Vector2:
+## a big lake; not when far is false); p itself when its cell is free; p when none.
+func nearest_free(p: Vector2, far := true) -> Vector2:
 	var c := cell_of(p)
 	if _cell_free(c):
 		return p
@@ -138,7 +143,7 @@ func nearest_free(p: Vector2) -> Vector2:
 						best = centre
 		if best != Vector2.INF:
 			return best
-	return _flood_free(c, p)
+	return _flood_free(c, p) if far else p
 
 
 ## Breadth-first over the region from c: the first free cell reached (closest in steps), p when none.
@@ -241,7 +246,7 @@ func is_path(p: Vector2) -> bool:
 ## A step left wear at p: its cell gets cheaper at once (only the wear is read again, not the traces).
 func wear_stepped(p: Vector2, now: float) -> void:
 	var c := cell_of(p)
-	if _wear == null or not _region.has_point(c) or _water.has(c) or _occupants.has(c):
+	if _wear == null or not _region.has_point(c) or _is_wet(c) or _occupants.has(c):
 		return
 	var worn := _wear_weight(c, now)
 	if worn < 1.0:
@@ -279,7 +284,7 @@ func refresh_wear(now: float) -> void:
 func _apply_weight(c: Vector2i, now: float) -> void:
 	var w := float(_trace_w.get(c, 1.0))
 	var worn := 1.0
-	if _wear != null and not _water.has(c):
+	if _wear != null and not _is_wet(c):
 		worn = _wear_weight(c, now)
 	if worn < 1.0:
 		_worn[c] = true
@@ -443,7 +448,6 @@ func _stamp_traces(box: Rect2i) -> Dictionary:
 func _refresh_cell(c: Vector2i, now := -1.0, marks := {}) -> void:
 	if now < 0.0:
 		now = _world.sim.clock.minutes if _world.sim != null else 0.0
-	var p := cell_center(c)
 	var per := int(WorldData.CHUNK_SIZE / CELL)
 	var locked := not _world.is_unlocked(Vector2i(floori(float(c.x) / per), floori(float(c.y) / per)))
 	var wet := false
@@ -453,9 +457,11 @@ func _refresh_cell(c: Vector2i, now := -1.0, marks := {}) -> void:
 	if _space != null and not locked:
 		if marks["bridge"].has(c):
 			w = marks["bridge"][c]
+			_decks[c] = true
 		else:
-			wet = marks["wet"].has(c) or _space.lake_at(p) > 0.5
+			wet = marks["wet"].has(c)
 			w = marks["path"].get(c, 1.0)
+			_decks.erase(c)
 	if w < 1.0:
 		_trace_w[c] = w
 	else:
@@ -465,7 +471,36 @@ func _refresh_cell(c: Vector2i, now := -1.0, marks := {}) -> void:
 	else:
 		_water.erase(c)
 	_apply_weight(c, now)
-	_astar.set_point_solid(c, locked or wet or _occupants.has(c))
+	_astar.set_point_solid(c, locked or _is_wet(c) or _occupants.has(c))
+
+
+## Under a river, or under the level of the sea, and not under a bridge.
+func _is_wet(c: Vector2i) -> bool:
+	if _water.has(c):
+		return true
+	if _decks.has(c):
+		return false
+	var per := HeightChunk.CELLS
+	var h := _world.get_height(Vector2i(floori(float(c.x) / per), floori(float(c.y) / per)))
+	return h != null and h.cells()[posmod(c.y, per) * per + posmod(c.x, per)] < HeightMath.SEA
+
+
+## The ground rose or was dug: only the cells that went from dry to wet, or back, change.
+func _on_height_settled(area: Rect2) -> void:
+	var lo := cell_of(area.position)
+	var hi := cell_of(area.end)
+	lo = Vector2i(maxi(lo.x, _region.position.x), maxi(lo.y, _region.position.y))
+	hi = Vector2i(mini(hi.x, _region.end.x - 1), mini(hi.y, _region.end.y - 1))
+	var per := HeightChunk.CELLS
+	for cy in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var c := Vector2i(cx, cy)
+			if not _world.is_unlocked(Vector2i(cx / per, cy / per)):
+				continue
+			var solid := _is_wet(c) or _occupants.has(c)
+			if solid != _astar.is_point_solid(c):
+				_astar.set_point_solid(c, solid)
+	revision += 1
 
 
 func _on_decor_changed(layer_id: int, id: int) -> void:
@@ -510,4 +545,4 @@ func _unstamp(id: int) -> void:
 		_occupants.erase(c)
 		if _region.has_point(c):
 			var chunk := Vector2i(floori(float(c.x) / per), floori(float(c.y) / per))
-			_astar.set_point_solid(c, not _world.is_unlocked(chunk) or _water.has(c))
+			_astar.set_point_solid(c, not _world.is_unlocked(chunk) or _is_wet(c))

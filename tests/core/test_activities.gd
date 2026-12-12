@@ -6,7 +6,7 @@ const MID := Vector2(8.5, 8.5) * 1024.0
 
 func _session(count := 1) -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.world.sim.settings.opening_count = count
 	return s
 

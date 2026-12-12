@@ -6,7 +6,7 @@ const MID := Vector2(8.5, 8.5) * 1024.0
 
 func _session() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	return s
 
 
@@ -132,6 +132,10 @@ func test_deblocage_garde_les_obstacles():
 	var west := Vector2(5.5, 8.5) * 1024.0
 	assert_false(n.is_free(west))
 	assert_true(s.unlock_at(west))
-	assert_true(n.is_free(west), "le nouveau bloc est praticable")
+	assert_false(n.is_free(west), "le nouveau bloc est un océan")
+	var c := WorldData.chunk_coord_at(west)
+	s.world.set_height(c, HeightChunk.create(c, HeightMath.LAND))
+	s.world.notify_height(WorldData.chunk_rect(c))
+	assert_true(n.is_free(west), "la terre montée est praticable")
 	assert_false(n.is_free(MID), "le chêne bloque toujours")
 	assert_true(n.find_path(MID + Vector2(0, 100), west).size() >= 1)

@@ -14,7 +14,7 @@ const HELP := {
 	T.NAVIGATE: "Faites glisser la carte pour vous déplacer, molette pour zoomer.",
 	T.UNLOCK: "Cliquez un bloc verrouillé au bord du monde pour l'ouvrir.",
 	T.GENERATE: "Cliquez un bloc débloqué pour y générer un terrain. Cet outil n'a pas de réglage.",
-	T.PAINT: "Peint le sol et ses détails.",
+	T.PAINT: "Peint le sol et ses détails. Sur l'eau, la terre monte tant que vous maintenez le clic.",
 	T.ERASE: "Retire ce qui est choisi sous le pinceau.",
 	T.FILL: "Remplit une étendue de même sol.",
 	T.SMOOTH: "Fond les bords entre deux sols.",
@@ -23,7 +23,7 @@ const HELP := {
 	T.SELECT: "Glissez pour choisir des décors, Maj pour en ajouter.",
 	T.MANNEQUIN: "Cliquez sur la carte pour poser un mannequin de la race choisie.",
 	T.RIVER: "Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours.",
-	T.LAKE: "Peignez l'eau au pinceau. Le lac se creuse loin de ses rives et se raccorde aux rivières.",
+	T.WATER: "Maintenez le clic pour creuser. Plus vous restez appuyé, plus l'eau est profonde.",
 	T.PATH: "Cliquez pour poser des points, comme pour une rivière. Un pont apparaît là où le chemin croise une rivière.",
 }
 ## The gestures of the tool (spec « Tracer une rivière ou un chemin »), under its help.
@@ -31,7 +31,8 @@ const TRACE_GESTURES := "Clic : poser un point · Glisser : déplacer · Suppr :
 const GESTURES := {
 	T.RIVER: TRACE_GESTURES,
 	T.PATH: TRACE_GESTURES,
-	T.LAKE: "Glisser : peindre · Ctrl+Z : annuler",
+	T.WATER: "Maintenir : creuser · Ctrl+Z : annuler",
+	T.PAINT: "Maintenir : faire monter la terre · Ctrl+Z : annuler",
 }
 
 ## Folded away by its button; reopened by choosing a tool.
@@ -111,6 +112,13 @@ func show_tool(t: int, tool_name: String) -> void:
 func set_shown(on: bool) -> void:
 	_shown = on
 	visible = on and not collapsed
+
+
+## The sentence and the gestures of the mode in use, when a tool has several.
+func set_texts(help: String, gestures: String) -> void:
+	_help.text = help
+	_gestures.text = gestures
+	_gestures.visible = not gestures.is_empty()
 
 
 func title_text() -> String:

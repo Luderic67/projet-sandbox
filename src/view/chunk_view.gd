@@ -5,6 +5,8 @@ extends Sprite2D
 
 const GROUND_SHADER := preload("res://src/view/shaders/ground.gdshader")
 
+const SAND := "sable_fin"
+
 static var _white: ImageTexture
 static var _default_details: DetailTypeRegistry
 
@@ -15,7 +17,7 @@ var _details: DetailTypeRegistry
 
 ## details: the detail catalogue (the default file when null).
 func setup(_world: WorldData, c: Vector2i, compositor: ChunkCompositor, registry: GroundTypeRegistry, grid_everywhere: bool,
-		details: DetailTypeRegistry = null) -> void:
+		details: DetailTypeRegistry = null, heights: HeightTextures = null) -> void:
 	coord = c
 	_compositor = compositor
 	centered = false
@@ -31,6 +33,8 @@ func setup(_world: WorldData, c: Vector2i, compositor: ChunkCompositor, registry
 	mat.set_shader_parameter("grid_cells", float(WorldView.GRID_CELLS_PER_CHUNK))
 	mat.set_shader_parameter("grid_everywhere", grid_everywhere)
 	mat.set_shader_parameter("result", compositor.result_texture(c))
+	if heights != null:
+		mat.set_shader_parameter("height_tex", heights.texture_of(c))
 	material = mat
 	if details == null:
 		if _default_details == null:
@@ -55,6 +59,8 @@ func refresh(registry: GroundTypeRegistry) -> void:
 	var shadows := PackedColorArray()
 	for i in ChunkData.MAX_PALETTE:
 		var id := palette[i] if i < palette.size() else ""
+		if id == GroundTypeRegistry.DEFAULT_GROUND_ID:
+			id = SAND # nothing painted: the bare sand (ADR-0022 §3)
 		var def := registry.get_def(id)
 		var tex: GroundTexture = def.texture if def != null else GroundTexture.new()
 		var m: GroundMarks = def.marks if def != null else GroundMarks.default_marks()

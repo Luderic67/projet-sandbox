@@ -77,7 +77,7 @@ func test_aujourd_hui_compte_les_departs_et_retours_du_jour():
 
 func test_la_simulation_releve_chaque_heure():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.world.sim.settings.opening_count = 2
 	s.step_simulation(0.016)
 	for i in 130:

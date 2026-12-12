@@ -23,7 +23,7 @@ func _details_at(s: WorldSession, tx: int, ty: int, kind, c := Vector2i(6, 6)) -
 
 func test_force_vise_une_quantite_sans_la_depasser():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	for i in 5:
 		s.begin_stroke(_settings("herbe", [1], 0.3))
 		s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
@@ -37,7 +37,7 @@ func test_force_vise_une_quantite_sans_la_depasser():
 
 func test_sol_seul_garde_les_details_du_calque():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.begin_stroke(_settings("herbe", [1], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
 	s.end_stroke()
@@ -49,7 +49,7 @@ func test_sol_seul_garde_les_details_du_calque():
 
 func test_details_sans_sol_et_repartition_uniforme():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var b := _settings("", [2], 1.0)
 	b.regular = true
 	s.begin_stroke(b)
@@ -63,7 +63,7 @@ func test_details_sans_sol_et_repartition_uniforme():
 
 func test_gomme_ciblee_et_annulation():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.begin_stroke(_settings("herbe", [0, 1], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
 	s.end_stroke()
@@ -86,7 +86,7 @@ func test_gomme_ciblee_et_annulation():
 
 func test_remplissage_applique_les_details_coches():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var b := _settings("herbe", [1], 0.5)
 	s.start_fill(Vector2(6600, 6600), b, 0.5)
 	while not s.process_fill(1_000_000):
@@ -96,7 +96,7 @@ func test_remplissage_applique_les_details_coches():
 
 func test_remplissage_sans_sol_ne_pose_que_les_details():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.start_fill(Vector2(6600, 6600), _settings("", [2], 1.0), 0.5)
 	while not s.process_fill(1_000_000):
 		pass
@@ -111,7 +111,7 @@ const HUIT := ["petites_herbes", "fleurs", "herbes_seches", "herbes_dunes", "mou
 
 func test_neuvieme_sorte_refusee_dans_le_bloc_seulement():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.begin_stroke(_settings("", HUIT, 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
 	s.end_stroke()
@@ -129,7 +129,7 @@ func test_neuvieme_sorte_refusee_dans_le_bloc_seulement():
 
 func test_annuler_retire_la_palette_creee():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.add_layer("Détails")
 	s.begin_stroke(_settings("", ["sabots", "flaques"], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
@@ -143,7 +143,7 @@ func test_annuler_retire_la_palette_creee():
 
 func test_sorte_entierement_gommee_libere_son_emplacement():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.begin_stroke(_settings("herbe", [0, 1, 2], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 512, 6 * 1024 + 512))
 	s.end_stroke()
@@ -171,7 +171,7 @@ func _trace_at(s: WorldSession, tx: int, ty: int, c := Vector2i(6, 6)) -> Color:
 
 func test_trace_du_trait_pour_les_pas():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.begin_stroke(_settings("", ["pas"], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 512))
 	s.stroke_to(Vector2(6 * 1024 + 700, 6 * 1024 + 512))
@@ -192,7 +192,7 @@ func test_trace_du_trait_pour_les_pas():
 
 func test_pas_de_trace_sans_detail_qui_suit_le_trait():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.begin_stroke(_settings("", ["fleurs"], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 512))
 	s.stroke_to(Vector2(6 * 1024 + 700, 6 * 1024 + 512))
@@ -202,7 +202,7 @@ func test_pas_de_trace_sans_detail_qui_suit_le_trait():
 
 func test_gomme_efface_la_trace_sans_pas():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.begin_stroke(_settings("", ["pas", "fleurs"], 1.0))
 	s.stroke_to(Vector2(6 * 1024 + 300, 6 * 1024 + 512))
 	s.stroke_to(Vector2(6 * 1024 + 700, 6 * 1024 + 512))
@@ -223,7 +223,7 @@ func test_gomme_efface_la_trace_sans_pas():
 
 func test_trace_du_pinceau_egale_strokemath_sur_un_trait_en_biais():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var o := Vector2(6 * 1024, 6 * 1024)
 	var pts := [o + Vector2(200, 300), o + Vector2(600, 700), o + Vector2(900, 500)]
 	s.begin_stroke(_settings("", ["sabots"], 1.0))

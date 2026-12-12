@@ -4,7 +4,7 @@ extends TestCase
 
 func _session() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.add_layer("A")
 	return s
 
@@ -52,9 +52,7 @@ func test_l_eau_d_une_riviere_est_pleine():
 
 func test_un_lac_est_plein_au_dessus_de_la_moitie():
 	var s := _session()
-	s.begin_water_stroke(200, false)
-	s.water_stroke_to(Vector2(8000, 8000))
-	s.end_water_stroke()
+	dig(s, [Vector2(8000, 8000)], 200)
 	var n := _nav(s)
 	assert_false(n.is_free(Vector2(8000, 8000)))
 	assert_true(n.is_free(Vector2(8120, 8000)))
@@ -248,13 +246,11 @@ func test_grille_mise_a_jour_egale_grille_reconstruite():
 # Someone in the middle of a big lake is taken to its shore (review: the spiral search was too short).
 func test_au_milieu_d_un_grand_lac_on_rejoint_la_rive():
 	var s := _session()
-	s.begin_water_stroke(480, false)
-	for y in range(7400, 8700, 120):
-		s.water_stroke_to(Vector2(7400, y))
-		s.water_stroke_to(Vector2(8700, y))
-	s.end_water_stroke()
+	var h := HeightChunk.create(Vector2i(7, 7), HeightMath.OCEAN)
+	s.world.set_height(Vector2i(7, 7), h)
+	s.world.notify_height(WorldData.chunk_rect(Vector2i(7, 7)))
 	var n := _nav(s)
-	var mid := Vector2(8050, 8050)
+	var mid := Vector2(7680, 7680)
 	assert_false(n.is_free(mid))
 	var shore := n.nearest_free(mid)
 	assert_true(n.is_free(shore))
@@ -266,12 +262,13 @@ func test_peindre_un_lac_reste_fluide():
 	var s := _session()
 	var areas: Array[Rect2] = []
 	s.trace_space.changed.connect(func(r: Rect2): areas.append(r))
-	s.begin_water_stroke(160, false)
+	s.begin_dig(320, 2)
 	var t0 := Time.get_ticks_usec()
 	for i in 20:
-		s.water_stroke_to(Vector2(7100 + i * 20, 7100 + i * 7))
+		s.dig_to(Vector2(7100 + i * 20, 7100 + i * 7))
+		s.hold_stroke(0.1)
 	var ms := (Time.get_ticks_usec() - t0) / 20000.0
-	s.end_water_stroke()
+	s.end_dig()
 	assert_true(ms < 15.0, "un pas de pinceau en %.1f ms" % ms)
 	for r in areas:
 		assert_true(r.size.x < WorldData.CHUNK_SIZE * 0.5, "zone rafraîchie %s" % r)

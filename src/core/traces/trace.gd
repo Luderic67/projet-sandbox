@@ -5,6 +5,8 @@ extends RefCounted
 ## Unique in the world (WorldData.new_trace_id), -1 before being added.
 var id := -1
 var type_id := ""
+## Colour of a river (data/water_colours.json, ADR-0022); "" is the default of its type.
+var colour_id := ""
 var points: Array[TracePoint] = []
 
 
@@ -12,13 +14,14 @@ func copy() -> Trace:
 	var c := Trace.new()
 	c.id = id
 	c.type_id = type_id
+	c.colour_id = colour_id
 	for p in points:
 		c.points.append(p.copy())
 	return c
 
 
 func is_equal(o: Trace) -> bool:
-	if o == null or o.id != id or o.type_id != type_id or o.points.size() != points.size():
+	if o == null or o.id != id or o.type_id != type_id or o.colour_id != colour_id or o.points.size() != points.size():
 		return false
 	for i in points.size():
 		if not points[i].is_equal(o.points[i]):

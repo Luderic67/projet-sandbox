@@ -22,6 +22,10 @@ extends Node
 ## and follows the first one who connects.
 ## `-- --demo-brume` (debug builds) plants a forest along the edge of the starting terrain, signs up 8 adventurers
 ## and places the camera on a corner, for the border of the world (ADR-0021 §7).
+## `-- --demo-iles` (debug builds) runs the default map (islands, sea, lake, marsh, rivers) with 8 adventurers from 18:00;
+## `-- --pick-water=x,y` then chooses the water at that place with the Eau tool (ADR-0022 §10).
+## `-- --bench-iles` (debug builds) measures 16 blocks of animated water at the maximum zoom out, a step of the height
+## brush at its largest and the search of the water bodies (ADR-0022 §10), then quits.
 ## `-- --bench-brume` (debug builds) measures the border of the world (void, fog, clouds) on 16 then 256 blocks, at the
 ## maximum zoom out, with and without it (ADR-0021 §7), then quits.
 ## `-- --bench-interface` (debug builds) measures the frame time with the glass panels, with and without blur (ADR-0019
@@ -57,11 +61,11 @@ func _ready() -> void:
 	# The debug demos and measures start from a world without layers.
 	var debug_args := ["--check-composite", "--bench-stroke", "--bench-layers", "--demo-paint", "--demo-layers", "--demo-grounds",
 			"--demo-details", "--bench-details", "--demo-decor", "--bench-decor", "--bench-races", "--demo-water", "--demo-trails", "--bench-traces",
-			"--bench-brume"]
+			"--bench-brume", "--bench-iles"]
 	var blank := false
 	for a in OS.get_cmdline_user_args():
 		blank = blank or a in debug_args
-	session.new_world("Nouveau monde", "", WorldSession.Template.VIERGE if blank else WorldSession.Template.EXEMPLE)
+	session.new_world("Nouveau monde", "", WorldSession.Template.TERRE if blank else WorldSession.Template.EXEMPLE)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var ui := EditorUI.new()
@@ -195,6 +199,11 @@ func _handle_screenshot_arg() -> void:
 		await _bench_brume()
 		get_tree().quit()
 		return
+	if OS.is_debug_build() and "--bench-iles" in args:
+		await get_tree().create_timer(1.0).timeout
+		await _bench_iles()
+		get_tree().quit()
+		return
 	if OS.is_debug_build() and "--bench-decor" in args:
 		await get_tree().create_timer(1.0).timeout
 		await _bench_decor()
@@ -252,6 +261,17 @@ func _handle_screenshot_arg() -> void:
 		_demo_trails()
 	if OS.is_debug_build() and "--demo-brume" in args:
 		_demo_brume()
+	if OS.is_debug_build() and "--demo-iles" in args:
+		session.world.sim.settings.opening_count = 8
+		session.world.sim.clock.minutes = GameClock.OPENING
+	for arg in args:
+		if arg.begins_with("--pick-water=") and OS.is_debug_build():
+			var at := arg.trim_prefix("--pick-water=").split(",")
+			if at.size() == 2:
+				_ui._set_tool(EditorUI.Tool.WATER)
+				_ui.water_panel().modes.get_button(1).button_pressed = true
+				_ui.water_panel().mode_changed.emit()
+				_ui._water_press(Vector2(at[0].to_float(), at[1].to_float()))
 	for arg in args:
 		if arg.begins_with("--advance-sim=") and OS.is_debug_build(): # debug: runs the adventurers ahead
 			for i in int(arg.trim_prefix("--advance-sim=").to_float() * 2.0):
@@ -548,10 +568,7 @@ func _demo_water() -> void:
 	var river := session.new_trace("riviere", g + Vector2(200, 700))
 	for p in [Vector2(900, 1000), Vector2(1500, 900), Vector2(2000, 1300), Vector2(2250, 1900)]:
 		session.add_trace_point(river, g + p)
-	session.begin_water_stroke(420, false)
-	for p in [Vector2(2250, 2000), Vector2(2450, 2150), Vector2(2300, 2350)]:
-		session.water_stroke_to(g + p)
-	session.end_water_stroke()
+	_dig([g + Vector2(2250, 2000), g + Vector2(2450, 2150), g + Vector2(2300, 2350)], 560)
 	var road := session.new_trace("route", g + Vector2(1200, 300))
 	for p in [Vector2(1300, 1000), Vector2(1150, 1700), Vector2(1400, 2600)]:
 		session.add_trace_point(road, g + p)
@@ -595,9 +612,7 @@ func _demo_trails() -> void:
 		for i in 26:
 			var p: Vector2 = centre + spot[0] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60, 330)
 			session.place_decor(session.next_decor(kinds), p)
-	session.begin_water_stroke(300, false)
-	session.water_stroke_to(centre + Vector2(150, 1350))
-	session.end_water_stroke()
+	_dig([centre + Vector2(150, 1350)], 420)
 	var sim := session.world.sim
 	sim.settings.opening_count = 12
 	sim.clock.minutes = GameClock.OPENING
@@ -606,6 +621,16 @@ func _demo_trails() -> void:
 		world_view.wear.show_heat = true
 	camera.position = centre
 	camera.zoom = Vector2.ONE * 0.45
+
+
+## Digs a lake through the points, deep whatever the speed of the machine.
+func _dig(points: Array, size: float) -> void:
+	session.begin_dig(size, 2)
+	for p in points:
+		session.dig_to(p)
+		for i in 10:
+			session.hold_stroke(0.1)
+	session.end_dig()
 
 
 func _demo_adventurers() -> void:
@@ -664,6 +689,52 @@ func _demo_brume() -> void:
 	sim.clock.minutes = GameClock.OPENING
 	camera.position = lo + Vector2(700, 450)
 	camera.zoom = Vector2.ONE * 0.6
+
+
+## Debug: 16 blocks of sea on screen with the water and without, then the cost of the height brush and of the search
+## of the water bodies (ADR-0022 §10).
+func _bench_iles() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_simulate = false
+	var o := float(WorldData.CHUNK_SIZE)
+	session.new_world("bench", "1", WorldSession.Template.VIERGE)
+	for y in 4:
+		for x in 4:
+			if not session.world.is_unlocked(Vector2i(6 + x, 6 + y)):
+				session.execute(UnlockChunkCommand.new(session.world, Vector2i(6 + x, 6 + y)))
+	camera.position = Vector2(8, 8) * o
+	camera.zoom = Vector2.ONE * CameraMath.ZOOM_MIN
+	var res := {}
+	for on: bool in [true, false]:
+		world_view.water.visible = on
+		await _bench_idle()
+		res[on] = await _bench_fps(3.0)
+	world_view.water.visible = true
+	camera.zoom = Vector2.ONE * 0.45
+	await _bench_idle()
+	var near := await _bench_fps(3.0)
+	print("bench-iles 16 blocs de mer, dézoom maximum : avec l'eau %.0f i/s (pire %.1f ms), sans %.0f i/s (pire %.1f ms) ; l'eau plein écran à 45 %% : %.0f i/s (pire %.1f ms)" % [
+		res[true][0], res[true][1], res[false][0], res[false][1], near[0], near[1]])
+	session.set_active_layer(session.add_layer("Sol"))
+	session.begin_stroke(BrushSettings.of(GroundBrush.Mode.PAINT, "herbe", GroundBrush.MAX_DIAMETER, 0.3, 0.9))
+	session.stroke_to(Vector2(7.5, 7.5) * o)
+	var steps: Array[float] = []
+	for i in 60:
+		await get_tree().process_frame
+		var t := Time.get_ticks_usec()
+		session.stroke_to(Vector2(7.5, 7.5) * o + Vector2(i * 16.0, i * 10.0))
+		session.hold_stroke(1.0 / 60.0)
+		steps.append((Time.get_ticks_usec() - t) / 1000.0)
+	var t1 := Time.get_ticks_usec()
+	session.end_stroke()
+	var end_ms := (Time.get_ticks_usec() - t1) / 1000.0
+	t1 = Time.get_ticks_usec()
+	var bodies := WaterBodies.new()
+	bodies.bind(session.world, session.water_catalog)
+	bodies.refresh()
+	var all_ms := (Time.get_ticks_usec() - t1) / 1000.0
+	print("bench-iles pinceau de hauteur %d : pas moyen %.1f ms, pire %.1f ms, fin du coup %.0f ms ; étendues de 16 blocs %.0f ms" % [
+		int(GroundBrush.MAX_DIAMETER), steps.reduce(func(a, b): return a + b) / steps.size(), steps.max(), end_ms, all_ms])
 
 
 ## Debug: frames per second at the maximum zoom out (12.5 %) with the border shaders on, then off, with a dense
@@ -1077,7 +1148,7 @@ func _bench_layers() -> void:
 	var o := float(WorldData.CHUNK_SIZE)
 	var grounds := ["herbe", "terre_battue", "roche", "sable_fin", "boue_retournee", "neige_poudreuse"]
 	# 4. Memory (first, from a fresh process): 10 full layers on the 16 × 16 chunks, 3 of them with details.
-	session.new_world("banc", "1", WorldSession.Template.VIERGE)
+	session.new_world("banc", "1", WorldSession.Template.TERRE)
 	session.execute(UnlockAllCommand.new(session.world))
 	var full := session.world.unlocked_coords()
 	for i in 10:
@@ -1099,7 +1170,7 @@ func _bench_layers() -> void:
 	print("bench-layers 4b cacher un des 10 calques (tranches libérées à reconstruire) : blocs à l'écran (%d) %.0f ms, toute la carte %.0f ms, tranches %.0f Mo" % [
 		t10[2], t10[0], t10[1], world_view._compositor.slice_bytes() / 1048576.0])
 	# 1. Painting on top of 20 visible layers covering the 4 × 4 starting chunks.
-	session.new_world("banc", "1", WorldSession.Template.VIERGE)
+	session.new_world("banc", "1", WorldSession.Template.TERRE)
 	var start := session.world.unlocked_coords()
 	var stack: Array[LayerData] = []
 	for i in 20:
@@ -1119,7 +1190,7 @@ func _bench_layers() -> void:
 	session.merge_layer_down(stack[-1].id)
 	print("bench-layers 5 fusionner vers le bas 2 calques qui se recouvrent sur 16 blocs : %d ms" % (Time.get_ticks_msec() - tm))
 	# 2. Hiding then showing a layer covering the 16 × 16 chunks.
-	session.new_world("banc", "1", WorldSession.Template.VIERGE)
+	session.new_world("banc", "1", WorldSession.Template.TERRE)
 	session.execute(UnlockAllCommand.new(session.world))
 	var all := session.world.unlocked_coords()
 	var big := _bench_layer("terre_battue", all, true)

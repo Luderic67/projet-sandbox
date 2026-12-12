@@ -24,7 +24,7 @@ func _make_ui(session: WorldSession) -> EditorUI:
 
 func test_fermer_avec_des_modifications_demande_confirmation():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	assert_false((Engine.get_main_loop() as SceneTree).auto_accept_quit)
 	ui.request_quit()
@@ -33,7 +33,7 @@ func test_fermer_avec_des_modifications_demande_confirmation():
 
 func test_vue_rafraichit_le_bloc_peint_et_ses_voisins():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var view := WorldView.new()
 	root.add_child(view)
@@ -61,7 +61,7 @@ func test_vue_rafraichit_le_bloc_peint_et_ses_voisins():
 
 func test_le_remplissage_desactive_la_sauvegarde():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	s.start_fill(Vector2(6600, 6600), BrushSettings.of(GroundBrush.Mode.PAINT, "terre"), 0.5)
 	ui._refresh()
@@ -74,7 +74,7 @@ func test_le_remplissage_desactive_la_sauvegarde():
 
 func test_g_bascule_la_grille():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._toggle_grid()
 	assert_true(ui._world_view.grid_everywhere)
@@ -84,10 +84,10 @@ func test_g_bascule_la_grille():
 
 func test_outils_et_reglages():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	assert_eq(ui._tool_names(), ["Navigation", "Débloquer un bloc", "Pinceau", "Gomme", "Remplissage", "Adoucir", "Générer un bloc",
-		"Poser un décor", "Pinceau de décor", "Sélection", "Mannequin", "Rivière", "Lac", "Chemin"])
+		"Poser un décor", "Pinceau de décor", "Sélection", "Mannequin", "Rivière", "Eau", "Chemin"])
 	assert_eq(ui._ground_ids, PackedStringArray(["herbe", "terre_battue", "terre_craquelee", "roche", "sable_ride", "sable_fin", "boue_retournee", "boue_argileuse", "neige_poudreuse", "neige_soufflee", "neige_tassee"]))
 	assert_eq(ui._size_slider.value, 96.0)
 	assert_eq(ui._hardness_slider.value, 30.0)
@@ -103,7 +103,7 @@ func test_outils_et_reglages():
 
 func test_notice_saffiche_dans_la_barre_detat():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	s.notice.emit("Bonjour")
 	ui._process(0.0)
@@ -112,7 +112,7 @@ func test_notice_saffiche_dans_la_barre_detat():
 
 func test_avertissements_des_types_de_sol_affiches():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.registry.warnings = PackedStringArray(["Type de sol « a » : motif inconnu « spirales », affiché en aplat."])
 	var ui := _make_ui(s)
 	var it: Dictionary = ui.notices.items()[0]
@@ -122,7 +122,7 @@ func test_avertissements_des_types_de_sol_affiches():
 
 func test_uniformes_de_details_chargees():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var view := WorldView.new()
 	root.add_child(view)
@@ -141,7 +141,7 @@ func test_uniformes_de_details_chargees():
 
 func test_reglages_de_details_et_gomme():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._set_tool(EditorUI.Tool.PAINT)
 	assert_eq(ui._ground_list.get_item_text(0), "Aucun sol")
@@ -173,7 +173,7 @@ func test_reglages_de_details_et_gomme():
 
 func test_details_groupes_par_famille():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._set_tool(EditorUI.Tool.PAINT)
 	assert_eq(ui._detail_ids[0], "petites_herbes", "famille après famille, sans titres")
@@ -188,7 +188,7 @@ func test_panneau_doutils_tient_entre_les_barres():
 	assert_almost_eq(EditorUI.tool_panel_height(382.0, 1080.0), 382.0) # fits: its own height
 	assert_almost_eq(EditorUI.tool_panel_height(1500.0, 100.0), 120.0)
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._set_tool(EditorUI.Tool.PAINT)
 	ui._fit_tool_panel()
@@ -200,7 +200,7 @@ func test_panneau_doutils_tient_entre_les_barres():
 
 func test_outils_de_decor_et_leurs_reglages():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._set_tool(EditorUI.Tool.DECOR_PLACE)
 	assert_true(ui._decor_panel.visible)
@@ -224,7 +224,7 @@ func test_outils_de_decor_et_leurs_reglages():
 
 func test_decor_settings_rend_les_types_coches():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	var panel: DecorPanel = ui._decor_panel
 	var d := ui.decor_settings()
@@ -252,7 +252,7 @@ func test_decor_settings_rend_les_types_coches():
 
 func test_gomme_rend_le_decor_a_retirer():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._set_tool(EditorUI.Tool.ERASE)
 	var b := ui.brush_settings()
@@ -266,7 +266,7 @@ func test_gomme_rend_le_decor_a_retirer():
 
 func test_pose_au_clic_puis_nouveau_fantome():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.add_layer("A")
 	var ui := _make_ui(s)
 	ui._set_tool(EditorUI.Tool.DECOR_PLACE)
@@ -281,7 +281,7 @@ func test_pose_au_clic_puis_nouveau_fantome():
 
 func test_suppr_supprime_la_selection():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.add_layer("A")
 	var it := DecorItem.new()
 	it.type_id = "chene"
@@ -308,7 +308,7 @@ func test_suppr_supprime_la_selection():
 
 func test_souris_sur_la_carte_allume_le_halo():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._process(0.0)
 	assert_true(ui._world_view.background_material().get_shader_parameter("pointer_on"))
@@ -316,7 +316,7 @@ func test_souris_sur_la_carte_allume_le_halo():
 
 func test_vue_races_eteint_le_halo():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._process(0.0)
 	ui.set_view(EditorUI.View.RACES)
@@ -326,7 +326,7 @@ func test_vue_races_eteint_le_halo():
 
 func test_vue_joueurs_eteint_le_halo():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui.set_view(EditorUI.View.JOUEURS)
 	ui._process(0.0)

@@ -111,7 +111,7 @@ func _make_ui(session: WorldSession) -> EditorUI:
 
 func test_nouveau_monde_nom_graine_modele():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	ui._open_new_dialog()
 	assert_true(ui._new_dialog.is_open())
@@ -122,17 +122,18 @@ func test_nouveau_monde_nom_graine_modele():
 	assert_eq(ui._new_dialog.primary().text, "Créer le monde")
 	ui._new_template_cards[1].button_pressed = true
 	ui._new_dialog.primary().pressed.emit()
-	assert_eq(s.world.layers.size(), 0)
+	assert_eq(s.world.layers.size(), 1)
+	assert_true(HeightMath.is_water(s.world, Vector2(6300, 6300)))
 	assert_false(ui._new_dialog.is_open())
 
 
 func test_charger_liste_du_plus_recent():
 	var root := tmp_dir()
 	var s := WorldSession.new(root)
-	s.new_world("Ancien", "1", WorldSession.Template.VIERGE)
+	s.new_world("Ancien", "1", WorldSession.Template.TERRE)
 	s.save()
 	var old := root.path_join("Ancien").path_join(WorldSerializer.WORLD_FILE)
-	s.new_world("Récent", "1", WorldSession.Template.VIERGE)
+	s.new_world("Récent", "1", WorldSession.Template.TERRE)
 	s.save()
 	var ui := _make_ui(s)
 	ui._world_dates = {"Ancien": 1000, "Récent": 2000} # file times have a one-second grain
@@ -148,7 +149,7 @@ func test_charger_liste_du_plus_recent():
 
 func test_modifications_non_sauvegardees_continuer():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	s.execute(UnlockChunkCommand.new(s.world, Vector2i(9, 8)))
 	var ran := []
@@ -173,7 +174,7 @@ func test_supprimer_race_jouee_bouton_rouge():
 
 func test_travail_en_cours_sur_verre_avec_pourcentage():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var ui := _make_ui(s)
 	assert_true(ui._progress_panel is GlassPanel)
 	ui._show_progress(0.42)
@@ -202,7 +203,7 @@ func test_mesures_de_la_maquette():
 
 func test_fenetres_nouveau_et_charger_comme_la_maquette():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.save()
 	var ui := _make_ui(s)
 	assert_eq(ui._new_seed.placeholder_text, "Vide : une graine au hasard")

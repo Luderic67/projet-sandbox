@@ -2,7 +2,7 @@ class_name EditorUI
 extends Control
 ## Editing interface: menu, tools and their settings, status bar, dialogs. Delegates every change to WorldSession.
 
-enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, DECOR_PLACE, DECOR_BRUSH, SELECT, MANNEQUIN, RIVER, LAKE,
+enum Tool { NAVIGATE, UNLOCK, PAINT, ERASE, FILL, SMOOTH, GENERATE, DECOR_PLACE, DECOR_BRUSH, SELECT, MANNEQUIN, RIVER, WATER,
 		PATH }
 ## The three views of the dock (ADR-0019 §3): the map, the race editor, the players (registry and sheet).
 enum View { CARTE, RACES, JOUEURS }
@@ -19,7 +19,7 @@ const UNDER_HUD := 86.0 # the left column (rail, races list) starts under the fi
 const TOOL_LABELS := [[Tool.NAVIGATE, "Navigation"], [Tool.UNLOCK, "Débloquer un bloc"], [Tool.PAINT, "Pinceau"],
 		[Tool.ERASE, "Gomme"], [Tool.FILL, "Remplissage"], [Tool.SMOOTH, "Adoucir"], [Tool.GENERATE, "Générer un bloc"],
 		[Tool.DECOR_PLACE, "Poser un décor"], [Tool.DECOR_BRUSH, "Pinceau de décor"], [Tool.SELECT, "Sélection"],
-		[Tool.MANNEQUIN, "Mannequin"], [Tool.RIVER, "Rivière"], [Tool.LAKE, "Lac"], [Tool.PATH, "Chemin"]]
+		[Tool.MANNEQUIN, "Mannequin"], [Tool.RIVER, "Rivière"], [Tool.WATER, "Eau"], [Tool.PATH, "Chemin"]]
 
 var _session: WorldSession
 var _world_view: WorldView
@@ -73,6 +73,11 @@ var _erase_details: CheckBox # « Détails »: off, no detail is erased
 var _erase_wear: CheckBox # « Sentiers naturels »: the eraser also wipes the wear of the ground
 ## River, Lake and Path (ADR-0020 §3).
 var _trace_panel: TracePanel
+var _water_panel: WaterPanel
+var _water_pick := Vector2.INF # a point of the chosen water
+var _water_shown := []
+var _rise_box: VBoxContainer
+var _rise_speed: Segments
 var _trace_dragging := false
 var _water_stroking := false
 ## A width change from the panel's slider, in progress (a trace drag on the WIDTH part).
@@ -262,8 +267,8 @@ func _build_settings(col: VBoxContainer) -> void:
 	col.add_child(_edge_switch)
 	# Unlock: blank or generated.
 	var unlock := _section("Un bloc débloqué s'ouvre")
-	var modes := [WorldSession.UnlockMode.VIERGE, WorldSession.UnlockMode.GENERE]
-	_unlock_segments = Segments.new(PackedStringArray(["Vierge", "Généré"]))
+	var modes := [WorldSession.UnlockMode.OCEAN, WorldSession.UnlockMode.GENERE]
+	_unlock_segments = Segments.new(PackedStringArray(["Océan", "Généré"]))
 	_unlock_segments.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_unlock_segments.selected = modes.find(_session.unlock_mode)
 	_unlock_segments.changed.connect(func(i): _session.unlock_mode = modes[i])
@@ -338,7 +343,7 @@ func _build_settings(col: VBoxContainer) -> void:
 	_decor_panel.setup(_session.decor_registry, _slider_row)
 	_decor_panel.changed.connect(func(): _ghost = null)
 	col.add_child(_decor_panel)
-	# River, Lake, Path (ADR-0020 §3).
+	# River, Path (ADR-0020 §3).
 	_trace_panel = TracePanel.new()
 	_trace_panel.setup(_session, _slider_row)
 	_trace_panel.kind_changed.connect(func(type_id):
@@ -356,7 +361,17 @@ func _build_settings(col: VBoxContainer) -> void:
 			_width_dragging = false
 			_session.end_trace_drag())
 	_session.trace_selection_changed.connect(func(): _trace_point = -1; _show_trace())
+	_trace_panel.colour_picked.connect(func(id):
+		if _chosen_trace() != null:
+			_session.set_trace_colour(_session.selected_trace_id, id))
 	col.add_child(_trace_panel)
+	# Water (ADR-0022 §4).
+	_water_panel = WaterPanel.new()
+	_water_panel.setup(_session, _slider_row)
+	_water_panel.mode_changed.connect(func(): _pick_water(Vector2.INF); _show_water_texts(); _fit_tool_panel.call_deferred())
+	_water_panel.type_picked.connect(func(id): _session.set_water_type(_water_pick, id); _show_water())
+	_water_panel.colour_picked.connect(func(id): _session.set_water_colour(_water_pick, id); _show_water())
+	col.add_child(_water_panel)
 	# Mannequins of the races (ADR-0016 §4).
 	_mannequin_panel = MannequinPanel.new()
 	_mannequin_panel.setup(_session)
@@ -418,6 +433,12 @@ func _build_settings(col: VBoxContainer) -> void:
 	_strength_slider = _slider_row(strength, "Force", 5.0, 100.0, 45.0, " %")
 	_strength_box = strength
 	col.add_child(strength)
+	# Raising the ground out of the water (ADR-0022 §2).
+	_rise_box = VBoxContainer.new()
+	_rise_box.add_theme_constant_override("separation", 16)
+	_rise_speed = WaterPanel.speed_segments(_rise_box, "Vitesse de montée")
+	_rise_box.add_child(RiseSteps.new())
+	col.add_child(_rise_box)
 	# Fill.
 	var fill := _slider_group()
 	_threshold_slider = _slider_row(fill, "Seuil", 5.0, 95.0, 50.0, " %")
@@ -520,6 +541,8 @@ func _update_settings_visibility() -> void:
 	_size_box.visible = _tool == Tool.PAINT or _tool == Tool.ERASE or _tool == Tool.SMOOTH
 	_strength_box.visible = _size_box.visible or _tool == Tool.FILL
 	_threshold_box.visible = _tool == Tool.FILL
+	_rise_box.visible = _tool == Tool.PAINT
+	_water_panel.visible = _tool == Tool.WATER
 	_decor_panel.visible = _tool == Tool.DECOR_PLACE or _tool == Tool.DECOR_BRUSH
 	_decor_panel.brush_box.visible = _tool == Tool.DECOR_BRUSH
 	_selection_box.visible = _tool == Tool.SELECT
@@ -828,7 +851,7 @@ func _build_dialogs() -> void:
 	cards.add_theme_constant_override("separation", 8)
 	form.add_child(_paper_field("Modèle", cards))
 	var group := ButtonGroup.new()
-	for t in [["Exemple", "Quelques calques et une petite carte"], ["Vierge", "Aucun calque, tout est à faire"]]:
+	for t in [["Exemple", "Une grande île déjà peinte"], ["Vierge", "Un océan et une petite île"]]:
 		var c := _template_card(t[0], t[1])
 		c.button_group = group
 		cards.add_child(c)
@@ -1126,9 +1149,12 @@ func _set_tool(t: int) -> void:
 		_tool_rail.set_tool(t)
 		_tool_panel.show_tool(t, TOOL_LABELS.filter(func(e): return e[0] == t)[0][1])
 	_update_settings_visibility()
+	_pick_water(Vector2.INF)
+	if t == Tool.WATER and _tool_panel != null:
+		_show_water_texts()
 
 
-## G key: reference grid over all the terrain, or only on blank play space.
+## G key: reference grid over everything, water included.
 func _toggle_grid() -> void:
 	_world_view.set_grid_everywhere(not _world_view.grid_everywhere)
 
@@ -1155,6 +1181,7 @@ func brush_settings() -> BrushSettings:
 	elif _tool == Tool.ERASE:
 		id = ChunkData.TRANSPARENT
 	var b := BrushSettings.of(mode, id, _size_slider.value, _hardness_slider.value / 100.0, _strength_slider.value / 100.0)
+	b.rise_speed = _rise_speed.selected
 	if _tool == Tool.PAINT or _tool == Tool.FILL:
 		for i in _detail_checks.size():
 			if _detail_checks[i].button_pressed:
@@ -1379,7 +1406,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			Tool.DECOR_BRUSH: _begin_decor_stroke(pos)
 			Tool.SELECT: _begin_select(pos, (event as InputEventMouseButton).shift_pressed)
 			Tool.MANNEQUIN: _world_view.place_mannequin(pos, _mannequin_panel.race_id(), _mannequin_panel.crowd())
-			Tool.RIVER, Tool.LAKE, Tool.PATH: _trace_press(pos)
+			Tool.RIVER, Tool.PATH: _trace_press(pos)
+			Tool.WATER: _water_press(pos)
 			_: return # Navigation: the camera drags; the map view opens no sheet (spec « Les aventuriers dans la vue Carte »)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_G \
@@ -1399,6 +1427,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_handled()
 		elif k.keycode == KEY_ESCAPE and _view == View.JOUEURS:
 			set_view(_prev_view)
+			_handled()
+		elif k.keycode == KEY_ESCAPE and _view == View.CARTE and _tool == Tool.WATER and _water_pick != Vector2.INF:
+			_pick_water(Vector2.INF)
 			_handled()
 		elif k.keycode == KEY_ESCAPE and _view == View.CARTE and _trace_tool() and _session.selected_trace_id >= 0 				and not _session.is_busy():
 			_session.select_trace(-1)
@@ -1459,8 +1490,10 @@ func _process(_delta: float) -> void:
 		var shown := [_session.selected_trace_id, _trace_point, t.get_instance_id() if t != null else 0, _camera.zoom.x]
 		if shown != _trace_shown:
 			_show_trace()
-	if _tool == Tool.LAKE:
-		_world_view.set_brush_cursor(mouse, _trace_panel.lake_size.value, true)
+	if _tool == Tool.WATER:
+		_world_view.set_brush_cursor(mouse, _water_panel.size_slider.value, not _water_panel.picking())
+		if _water_shown != _water_state():
+			_show_water()
 	if _tool == Tool.DECOR_PLACE:
 		# The ghost: the element the next click puts, already drawn (shape, colour, angle).
 		if _ghost == null and _decor_panel.has_checked_type():
@@ -1483,7 +1516,53 @@ func _process(_delta: float) -> void:
 	_status.text = text
 
 
-# --- River, Lake, Path ----------------------------------------------------------
+# --- Water ----------------------------------------------------------------------
+
+func water_panel() -> WaterPanel:
+	return _water_panel
+
+
+## A press with the Eau tool: digs, or chooses the whole water under it (nothing on the land).
+func _water_press(pos: Vector2) -> void:
+	if _water_panel.picking():
+		_pick_water(pos)
+		return
+	_session.begin_dig(_water_panel.size_slider.value, _water_panel.speed.selected)
+	if _session.is_busy():
+		_water_stroking = true
+		_session.dig_to(pos)
+
+
+func _pick_water(pos: Vector2) -> void:
+	_water_pick = pos if pos != Vector2.INF and _session.water_body_at(pos) >= 0 else Vector2.INF
+	_show_water()
+
+
+## [body, type, colour] of the chosen water, empty for none.
+func _water_state() -> Array:
+	var id := _session.water_body_at(_water_pick) if _water_pick != Vector2.INF else -1
+	return [id, _session.water_bodies.type_of(id), _session.water_bodies.colour_of(id)] if id >= 0 else []
+
+
+## The panel and the map show the chosen water (it may have dried up since).
+func _show_water() -> void:
+	_water_shown = _water_state()
+	if _water_shown.is_empty():
+		_water_pick = Vector2.INF
+		_water_panel.show_body("", "")
+	else:
+		_water_panel.show_body(_water_shown[1], _water_shown[2])
+	if _world_view.water != null:
+		_world_view.water.select(_water_pick)
+	_fit_tool_panel.call_deferred()
+
+
+func _show_water_texts() -> void:
+	var i := _water_panel.modes.selected
+	_tool_panel.set_texts(WaterPanel.HELP[i], WaterPanel.GESTURES[i])
+
+
+# --- River, Path ----------------------------------------------------------------
 
 ## Debug and tests: chooses a point of the chosen trace.
 func choose_trace_point(i: int) -> void:
@@ -1496,7 +1575,7 @@ func trace_panel() -> TracePanel:
 
 
 func _trace_tool() -> bool:
-	return _tool == Tool.RIVER or _tool == Tool.LAKE or _tool == Tool.PATH
+	return _tool == Tool.RIVER or _tool == Tool.PATH
 
 
 ## The chosen trace, on the active layer and of the tool's family (a river for Rivière, a path for Chemin), or null.
@@ -1545,15 +1624,9 @@ func _trace_at(p: Vector2) -> int:
 	return -1
 
 
-## A press with the River, Path or Lake tool: a handle of the chosen trace is dragged; a click on the chosen trace
+## A press with the River or Path tool: a handle of the chosen trace is dragged; a click on the chosen trace
 ## inserts a point; on another trace chooses it; elsewhere adds a point at the end (or starts a new trace).
 func _trace_press(pos: Vector2) -> void:
-	if _tool == Tool.LAKE:
-		_session.begin_water_stroke(_trace_panel.lake_size.value, _trace_panel.lake_segments.selected == 1)
-		if _session.is_busy():
-			_water_stroking = true
-			_session.water_stroke_to(pos)
-		return
 	_show_trace()
 	var t := _chosen_trace()
 	var id := _session.selected_trace_id
@@ -1585,7 +1658,7 @@ func _trace_press(pos: Vector2) -> void:
 
 func _trace_motion(pos: Vector2) -> void:
 	if _water_stroking:
-		_session.water_stroke_to(pos)
+		_session.dig_to(pos)
 	elif _trace_dragging:
 		_session.trace_drag_to(pos)
 		_show_trace()
@@ -1593,9 +1666,9 @@ func _trace_motion(pos: Vector2) -> void:
 
 func _trace_release(pos: Vector2) -> void:
 	if _water_stroking:
-		_session.water_stroke_to(pos)
+		_session.dig_to(pos)
 		_water_stroking = false
-		_session.end_water_stroke()
+		_session.end_dig()
 	elif _trace_dragging:
 		_session.trace_drag_to(pos)
 		_trace_dragging = false

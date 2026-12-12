@@ -92,7 +92,7 @@ static func explore_target(a: Adventurer, state: SimState, nav: NavGrid, world: 
 				var c := ch * per + Vector2i(x, y)
 				if c == here or not is_new_place(a, c, state):
 					continue
-				var p := nav.nearest_free(PlaceNamer.cell_center(c))
+				var p := nav.nearest_free(PlaceNamer.cell_center(c), false)
 				if not nav.is_free(p):
 					continue
 				found.append([p.distance_squared_to(a.pos), p])
@@ -105,7 +105,7 @@ static func explore_target(a: Adventurer, state: SimState, nav: NavGrid, world: 
 ## A free point 300 to 900 units away; INF when none is found in a few tries.
 static func seek_target(a: Adventurer, nav: NavGrid, rng: RandomNumberGenerator) -> Vector2:
 	for i in 8:
-		var p := nav.nearest_free(a.pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(SEEK_MIN, SEEK_MAX))
+		var p := nav.nearest_free(a.pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(SEEK_MIN, SEEK_MAX), false)
 		if nav.is_free(p) and p.distance_to(a.pos) > SEEK_MIN * 0.5:
 			return p
 	return Vector2.INF

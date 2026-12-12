@@ -1,8 +1,8 @@
 class_name TracePanel
 extends VBoxContainer
-## Settings of the River, Lake and Path tools (interface spec « Le panneau des réglages », maquette eau-chemins):
-## the sort of path (Route or Sentier, and a sentence), the lake brush (Peindre or Retirer, Taille), the chosen point
-## (« Point 2 sur 4 », its width, « Retirer ce point »), « Dégager le décor », and « Nouvelle rivière » with the bin.
+## Settings of the River and Path tools (interface spec « Le panneau des réglages », maquette eau-chemins): the sort of
+## path (Route or Sentier, and a sentence), the chosen point (« Point 2 sur 4 », its width, « Retirer ce point »), the
+## colour of the chosen river, « Dégager le décor », and « Nouvelle rivière » with the bin.
 ## The panel only shows and asks; EditorUI does the edits through these signals.
 
 signal kind_changed(type_id: String)
@@ -10,6 +10,7 @@ signal width_drag_started
 signal width_changed(width: float)
 signal width_drag_ended
 signal remove_point_pressed
+signal colour_picked(colour_id: String)
 signal new_pressed
 signal delete_pressed
 
@@ -19,17 +20,14 @@ const KIND_HINTS := {
 	"route": "Large, en terre, avec deux ornières. Pont de pierre sur les rivières.",
 	"sentier": "Étroit et tassé, sans ornières. Passerelle de bois sur les rivières.",
 }
-const LAKE_MIN := 32.0
-const LAKE_MAX := 480.0
 const NO_POINT_NEW := "Le prochain clic sur la carte commence un nouveau tracé."
 const NO_POINT_CHOSEN := "Cliquez sur un point du tracé pour régler sa largeur, ou sur la carte pour en ajouter un au bout."
 
 var kind_box: VBoxContainer
 var kind_segments: Segments
 var kind_hint: Label
-var lake_box: VBoxContainer
-var lake_segments: Segments
-var lake_size: HSlider
+var colour_box: VBoxContainer
+var colours: WaterColourList
 var point_box: VBoxContainer
 var point_title: Label
 var width_slider: HSlider
@@ -57,12 +55,6 @@ func setup(session: WorldSession, make_slider: Callable) -> void:
 	kind_hint = _hint(KIND_HINTS["route"])
 	kind_box.add_child(kind_hint)
 	add_child(kind_box)
-	# Lake brush.
-	lake_box = EditorUI._section("Pinceau")
-	lake_segments = Segments.new(PackedStringArray(["Peindre", "Retirer"]), true)
-	lake_box.add_child(lake_segments)
-	lake_size = make_slider.call(lake_box, "Taille", LAKE_MIN, LAKE_MAX, 160.0, "")
-	add_child(lake_box)
 	# The chosen point.
 	point_box = VBoxContainer.new()
 	point_box.add_theme_constant_override("separation", 10)
@@ -87,6 +79,12 @@ func setup(session: WorldSession, make_slider: Callable) -> void:
 	add_child(point_box)
 	no_point_label = _hint(NO_POINT_NEW)
 	add_child(no_point_label)
+	# The colour of the chosen river (ADR-0022 §5).
+	colour_box = EditorUI._section("Couleur")
+	colours = WaterColourList.new(session.water_catalog)
+	colours.picked.connect(func(id): colour_picked.emit(id))
+	colour_box.add_child(colours)
+	add_child(colour_box)
 	# Clearing the decor.
 	clear_switch = CheckButton.new()
 	clear_switch.text = "Dégager le décor"
@@ -95,6 +93,7 @@ func setup(session: WorldSession, make_slider: Callable) -> void:
 	clear_switch.add_theme_font_size_override("font_size", 13)
 	clear_switch.button_pressed = session.clear_decor
 	clear_switch.toggled.connect(func(on): session.clear_decor = on)
+	visibility_changed.connect(func(): clear_switch.set_pressed_no_signal(session.clear_decor))
 	add_child(clear_switch)
 	# New, delete.
 	var row := HBoxContainer.new()
@@ -143,14 +142,10 @@ static func _hint(text: String) -> Label:
 	return l
 
 
-## Which of the three tools the panel is for.
+## Which of the two tools the panel is for.
 func show_tool(t: int) -> void:
 	_tool = t
-	var lake := t == T.LAKE
 	kind_box.visible = t == T.PATH
-	lake_box.visible = lake
-	new_button.get_parent().visible = not lake
-	new_button.visible = not lake
 	new_button.text = "Nouveau chemin" if t == T.PATH else "Nouvelle rivière"
 	delete_button.tooltip_text = "Supprimer le chemin" if t == T.PATH else "Supprimer la rivière"
 	show_trace(null, -1, null)
@@ -164,12 +159,14 @@ func path_kind() -> String:
 ## The chosen trace (null: none) and its chosen point (-1: none); def bounds the width.
 func show_trace(t: Trace, index: int, def: TraceTypeDef) -> void:
 	point_index = index
-	var lake := _tool == T.LAKE
 	var has_point := t != null and index >= 0 and index < t.points.size()
-	point_box.visible = not lake and has_point
-	no_point_label.visible = not lake and not has_point
+	point_box.visible = has_point
+	no_point_label.visible = not has_point
 	no_point_label.text = NO_POINT_CHOSEN if t != null else NO_POINT_NEW
-	delete_button.visible = not lake and t != null
+	delete_button.visible = t != null
+	colour_box.visible = t != null and _tool == T.RIVER
+	if colour_box.visible:
+		colours.choose(t.colour_id if not t.colour_id.is_empty() else "eau_claire")
 	if t != null and _tool == T.PATH:
 		var k := KINDS.find(t.type_id)
 		if k >= 0 and kind_segments.selected != k:

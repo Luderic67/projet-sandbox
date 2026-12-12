@@ -1,1 +1,1 @@
-Icônes des outils Rivière, Lac et Chemin, tracées pour le projet (maquette du palier 2, docs/maquettes/eau-chemins/Main.dc.html), au style des icônes Keyline : trait blanc, bouts ronds.
+Icônes des outils Rivière, Eau et Chemin, tracées pour le projet (maquette du palier 2, docs/maquettes/eau-chemins/Main.dc.html ; Eau : des vagues, la goutte étant déjà celle de « Adoucir »), au style des icônes Keyline : trait blanc, bouts ronds.

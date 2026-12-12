@@ -6,7 +6,7 @@ const O := 1024.0
 
 func _session() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.decor_seed(11)
 	s.add_layer("A")
 	return s

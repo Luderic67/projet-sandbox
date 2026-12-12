@@ -16,8 +16,10 @@ signal active_layer_changed(id: int)
 ## The selected decor elements changed (ADR-0015 §2).
 signal selection_changed
 
-enum UnlockMode { VIERGE, GENERE }
-enum Template { EXEMPLE, VIERGE }
+enum UnlockMode { OCEAN, GENERE }
+## EXEMPLE: the painted default island. VIERGE: an ocean with a small island. TERRE: firm ground everywhere and no
+## layer (tests and debug demos, not offered to the player).
+enum Template { EXEMPLE, VIERGE, TERRE }
 
 const MSG_PALETTE_FULL := "Ce bloc contient déjà 8 types de sol. Retirez-en un pour en peindre un nouveau."
 const MSG_DETAILS_FULL := "Ce bloc contient déjà 8 sortes de détails sur ce calque. Gommez-en une pour en peindre une nouvelle."
@@ -39,6 +41,9 @@ var decor_registry := DecorTypeRegistry.new()
 var trace_registry := TraceTypeRegistry.new()
 ## Water, paths and bridges of every layer (ADR-0020), bound to the current world.
 var trace_space := TraceSpace.new()
+## Types and colours of water, and the water bodies of the current world (ADR-0022).
+var water_catalog := WaterCatalog.load_default()
+var water_bodies := WaterBodies.new()
 ## The catalogue of race parts (ADR-0016 §1).
 var race_parts := RacePartRegistry.new()
 var world: WorldData
@@ -46,7 +51,7 @@ var history := CommandHistory.new()
 var dir_name := ""
 var is_dirty := false
 var registry_errors: PackedStringArray = []
-var unlock_mode := UnlockMode.VIERGE
+var unlock_mode := UnlockMode.OCEAN
 var generation_rules: GenerationRules
 var generator: TerrainGenerator
 var decor_generator: DecorGenerator
@@ -66,7 +71,12 @@ var _active_index_hint := 0
 var _picker := DecorPicker.new(randi())
 var _decor_brush: DecorBrush
 var _decor_eraser: DecorEraser
-var _water_brush: WaterBrush
+## Raising (with the ground brush) or digging (the water tool) in progress, ADR-0022 §2.
+var _height_brush: HeightBrush
+var _digging := false
+var _height_at := Vector2.INF # where the button is held
+var _height_time := 0.0 # seconds, when the height last moved
+var _bodies_before: WaterBodies
 var _wear_eraser: WearEraser
 ## Rivers and paths (ADR-0020 §3): the trace chosen on the active layer (-1: none), and whether tracing clears decor.
 var selected_trace_id := -1
@@ -88,11 +98,12 @@ func _init(worlds_root := WorldSerializer.WORLDS_ROOT) -> void:
 	registry_errors.append_array(trace_registry.load_from_file(TraceTypeRegistry.DEFAULT_PATH))
 	generation_rules = GenerationRules.load_from_file()
 	registry_errors.append_array(generation_rules.errors)
+	registry_errors.append_array(water_catalog.errors)
 
 
 ## True while a stroke or a fill is in progress: other edits, undo and save are refused.
 func is_busy() -> bool:
-	return _brush != null or _fill != null or _decor_brush != null or not _move_before.is_empty() 			or _water_brush != null or not _drag.is_empty()
+	return _brush != null or _fill != null or _decor_brush != null or not _move_before.is_empty() 			or _digging or not _drag.is_empty()
 
 
 
@@ -103,11 +114,16 @@ func new_world(world_name: String, seed_text: String, template := Template.EXEMP
 		return
 	dir_name = WorldSerializer.unique_dir_name(
 		WorldSerializer.sanitize_dir_name(world_name), WorldSerializer.existing_dir_names(_worlds_root))
-	var w := WorldData.create_new(world_name, WorldData.parse_seed(seed_text))
+	var w := WorldData.create_new(world_name, WorldData.parse_seed(seed_text),
+			HeightMath.OCEAN if template == Template.VIERGE else HeightMath.LAND)
+	if template == Template.VIERGE:
+		var ground := LayerData.new(w, w.new_layer_id(), "Calque 1")
+		w.set_stack([ground] as Array[LayerData], [] as Array[LayerFolder])
+		Island.build(w, ground)
 	w.races = example_races()
 	for r in w.races:
 		w.reserve_race_ids(r.id)
-	_set_world(w, -1)
+	_set_world(w, -1 if w.layers.is_empty() else w.layers[0].id)
 	if template == Template.EXEMPLE:
 		ExampleTemplate.apply(self)
 	_set_dirty(true) # not on disk yet
@@ -440,23 +456,6 @@ func merge_layer_down(id: int) -> bool:
 		var trace_cmd := TraceEditCommand.new(lo, label, [] as Array[Trace], hi.traces.all())
 		trace_cmd.apply()
 		parts.append(trace_cmd)
-	# Lakes: the lower layer keeps the most water of both.
-	var water_before := {}
-	var water_after := {}
-	for c in hi.water_coords():
-		var hw := hi.get_water(c)
-		var lw := lo.get_water(c)
-		water_before[c] = lw.bytes() if lw != null else null
-		var merged_bytes := hw.bytes()
-		if lw != null:
-			var lb := lw.bytes()
-			for i in merged_bytes.size():
-				merged_bytes[i] = maxi(merged_bytes[i], lb[i])
-		water_after[c] = merged_bytes
-	if not water_after.is_empty():
-		var water_cmd := WaterEditCommand.new(lo, label, water_before, water_after)
-		water_cmd.apply()
-		parts.append(water_cmd)
 	var before := LayerStackCommand.capture(world)
 	var stack := world.layers.duplicate()
 	stack.erase(hi)
@@ -620,6 +619,15 @@ func generate_at(world_pos: Vector2) -> bool:
 		unlock = UnlockChunkCommand.new(world, c)
 		unlock.apply()
 		parts.append(unlock)
+	# Firm ground, with a beach towards the ocean around (ADR-0022 §6).
+	_bodies_before = water_bodies.snapshot()
+	var heights := Coast.generate(world, c)
+	var area := WorldData.chunk_rect(c)
+	for n in heights:
+		area = area.merge(WorldData.chunk_rect(n))
+	world.height_changed.emit(area)
+	parts.append(_height_command(label, heights, area))
+	_bodies_before = null
 	var canvas := _new_canvas(layer, label)
 	canvas.write_generated(c)
 	var ground := canvas.finish()
@@ -660,6 +668,8 @@ func begin_stroke(settings: BrushSettings) -> void:
 		return
 	_pending = parts
 	_brush = GroundBrush.new(_new_canvas(layer, label), settings)
+	if settings.mode == GroundBrush.Mode.PAINT and not settings.ground_id in ["", ChunkData.TRANSPARENT]:
+		_begin_height(settings.diameter, settings.rise_speed, true)
 	if settings.mode == GroundBrush.Mode.PAINT and settings.ground_id == ChunkData.TRANSPARENT and settings.erase_decor:
 		_decor_eraser = DecorEraser.new(layer, label, settings.diameter, settings.erase_decor_ids)
 	if settings.mode == GroundBrush.Mode.PAINT and settings.ground_id == ChunkData.TRANSPARENT and settings.erase_wear:
@@ -669,6 +679,7 @@ func begin_stroke(settings: BrushSettings) -> void:
 func stroke_to(world_pos: Vector2) -> void:
 	if _brush != null:
 		_brush.stroke_to(world_pos)
+		_hold_height(world_pos)
 	if _decor_eraser != null:
 		_decor_eraser.stroke_to(world_pos)
 	if _wear_eraser != null:
@@ -678,6 +689,7 @@ func stroke_to(world_pos: Vector2) -> void:
 func process_stroke(budget_usec := 6000) -> void:
 	if _brush != null:
 		_brush.process(budget_usec)
+	_hold_height(_height_at)
 
 
 func end_stroke() -> void:
@@ -695,39 +707,148 @@ func end_stroke() -> void:
 		_wear_eraser = null
 		if wear_cmd != null:
 			cmd = wear_cmd if cmd == null else CompositeCommand.new([cmd, wear_cmd] as Array[EditCommand], cmd.label())
+	if _height_brush != null:
+		var parts: Array[EditCommand] = []
+		if cmd != null:
+			parts.append(cmd)
+		parts.append_array(_end_height("Faire monter la terre" if cmd == null else cmd.label()))
+		cmd = null if parts.is_empty() else (parts[0] if parts.size() == 1 else CompositeCommand.new(parts, parts[0].label()))
 	_push_with_pending(cmd)
 
 
-## Lake brush (ADR-0020 §3): size is the diameter in world units; erase removes water. One undo per stroke.
-func begin_water_stroke(size: float, erase: bool) -> void:
+## The water tool (ADR-0022 §2): digs the world under the brush while held, whatever the active layer. size is the
+## diameter in world units, speed an index of HeightBrush.SPEEDS. One undo step per stroke.
+func begin_dig(size: float, speed := 1) -> void:
 	if is_busy():
 		return
+	_digging = true
+	_begin_height(size, speed, false)
+
+
+func dig_to(world_pos: Vector2) -> void:
+	if _digging:
+		_hold_height(world_pos)
+
+
+func end_dig() -> void:
+	if not _digging:
+		return
+	_hold_height(_height_at)
+	_digging = false
+	var parts := _end_height("Creuser l'eau")
+	if not parts.is_empty():
+		_push(parts[0] if parts.size() == 1 else CompositeCommand.new(parts, parts[0].label()))
+
+
+## Holds the height brush where it is for dt seconds (tests, demos: nothing then depends on the real clock).
+func hold_stroke(dt: float) -> void:
+	if _height_brush != null and _height_at != Vector2.INF:
+		_height_brush.step_to(_height_at, dt)
+		_preview_drowned()
+	_height_time = Time.get_ticks_usec() / 1e6
+
+
+func _begin_height(size: float, speed: int, raise: bool) -> void:
+	_bodies_before = water_bodies.snapshot()
+	_height_brush = HeightBrush.begin(world, size,
+			HeightBrush.SPEEDS[clampi(speed, 0, HeightBrush.SPEEDS.size() - 1)], raise)
+	_height_at = Vector2.INF
+	_height_time = Time.get_ticks_usec() / 1e6
+
+
+## Moves the height brush to p during the time gone since the last call.
+func _hold_height(p: Vector2) -> void:
+	if _height_brush == null or p == Vector2.INF:
+		return
+	var now := Time.get_ticks_usec() / 1e6
+	_height_brush.step_to(p, minf(now - _height_time, 0.1))
+	_height_at = p
+	_height_time = now
+	_preview_drowned()
+
+
+## Digging: the decor already under water is hidden until the stroke ends.
+func _preview_drowned() -> void:
+	if not _digging or _height_brush.area.size == Vector2.ZERO:
+		return
+	var drowned := DecorClearing.ids(DecorClearing.for_water(world, _height_brush.area))
+	if drowned.size() != _preview_cleared.size():
+		_preview_cleared = drowned
+		decor_preview_changed.emit()
+
+
+## The commands of the height stroke, already applied: the ground, then the decor it drowned.
+func _end_height(label: String) -> Array[EditCommand]:
 	var parts: Array[EditCommand] = []
-	var layer := _edit_target(parts)
-	if layer == null:
-		return
-	_pending = parts
-	_water_brush = WaterBrush.new(layer, size, erase)
+	var area := _height_brush.area
+	var bytes := _height_brush.end()
+	_height_brush = null
+	_height_at = Vector2.INF
+	if not _preview_cleared.is_empty():
+		_preview_cleared = {}
+		decor_preview_changed.emit()
+	if not bytes.is_empty():
+		parts.append(_height_command(label, bytes, area))
+		parts.append_array(DecorClearing.apply(world, DecorClearing.for_water(world, area), label))
+	_bodies_before = null
+	return parts
 
 
-func water_stroke_to(world_pos: Vector2) -> void:
-	if _water_brush != null:
-		_water_brush.stroke_to(world_pos)
+## The command of a ground height already changed in the area: settles the player's water choices on the new shores
+## and tells the world. _bodies_before holds the waters from before the change.
+func _height_command(label: String, bytes: Dictionary, area: Rect2) -> HeightEditCommand:
+	var before := world.water_choices
+	var after := water_bodies.reconcile(_bodies_before, before)
+	var cmd := HeightEditCommand.new(world, label, bytes, before, after)
+	if not WaterChoice.same(before, after):
+		world.set_water_choices(after)
+	world.height_settled.emit(area)
+	return cmd
 
 
-func end_water_stroke() -> void:
-	if _water_brush == null:
-		return
-	var water := _water_brush.finish()
-	_water_brush = null
-	var cmd: EditCommand = water
-	if water != null and clear_decor:
-		var cleared := DecorClearing.for_water(world, trace_space, water.chunks())
-		if not cleared.is_empty():
-			var parts: Array[EditCommand] = [water]
-			parts.append_array(DecorClearing.apply(world, cleared, water.label()))
-			cmd = CompositeCommand.new(parts, water.label())
-	_push_with_pending(cmd)
+# --- Water bodies (ADR-0022 §4) ---------------------------------------------------------------------------
+
+## The water body under p, -1 on the land.
+func water_body_at(p: Vector2) -> int:
+	return water_bodies.body_at(p)
+
+
+## Gives the whole water under p a type (mer, lac or marais). One undo step.
+func set_water_type(p: Vector2, type_id: String) -> bool:
+	if not water_catalog.has_type(type_id):
+		return false
+	return _choose_water(p, "Type d'eau", func(c: WaterChoice): c.type_id = type_id)
+
+
+## Gives the whole water under p a colour, kept when its type changes. One undo step.
+func set_water_colour(p: Vector2, colour_id: String) -> bool:
+	if not water_catalog.has_colour(colour_id):
+		return false
+	return _choose_water(p, "Couleur de l'eau", func(c: WaterChoice): c.colour_id = colour_id)
+
+
+func _choose_water(p: Vector2, label: String, change: Callable) -> bool:
+	var id := water_bodies.body_at(p)
+	if id < 0 or is_busy():
+		return false
+	var current := water_bodies.choice_of(id)
+	var after: Array[WaterChoice] = []
+	var mine: WaterChoice = null
+	for c in world.water_choices:
+		var copy := c.copy()
+		if c == current:
+			mine = copy
+		after.append(copy)
+	if mine == null:
+		mine = WaterChoice.make(water_bodies.anchor_at(p), "", "")
+		after.append(mine)
+	change.call(mine)
+	if WaterChoice.same(world.water_choices, after):
+		return false
+	var cmd := WaterChoiceCommand.new(world, label, world.water_choices, after)
+	cmd.apply()
+	_push(cmd)
+	return true
 
 
 ## Starts a new river or path of this sort with one point at p, on the active layer, and chooses it. -1 when refused.
@@ -821,6 +942,19 @@ func set_trace_type(id: int, type_id: String) -> void:
 	for p in t.points:
 		p.width = def.clamp_width(p.width)
 	_commit_trace(l, before, t, "Modifier un tracé")
+
+
+## Colour of a river of the active layer (ADR-0022). One undo step.
+func set_trace_colour(id: int, colour_id: String) -> void:
+	var l := _trace_layer(id)
+	if l == null or not water_catalog.has_colour(colour_id):
+		return
+	var before := l.traces.get_trace(id)
+	if before.colour_id == colour_id:
+		return
+	var t := before.copy()
+	t.colour_id = colour_id
+	_commit_trace(l, before, t, "Couleur de la rivière")
 
 
 func select_trace(id: int) -> void:
@@ -1227,6 +1361,7 @@ func _set_world(w: WorldData, active_id: int) -> void:
 	history.clear()
 	world.layers_changed.connect(_on_layers_changed)
 	trace_space.bind(world, trace_registry)
+	water_bodies.bind(world, water_catalog)
 	simulation = Simulation.new()
 	simulation.setup(world, decor_registry, race_parts, trace_space)
 	simulation.progressed.connect(_set_dirty.bind(true))

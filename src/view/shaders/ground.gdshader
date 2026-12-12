@@ -23,6 +23,9 @@ uniform int motifs[8];          // 0 prairie, 1 cailloux, 2 fissures, 3 grain, 4
 uniform vec4 tex_params[8];     // nuance, grain, densite, contraste
 uniform float tex_tint[8];      // teinte: 0 cool .. 1 warm
 uniform float type_seeds[8];    // index of the type in the registry
+// Height of the ground (ADR-0022 §3), with a border of 12 texels: the painted grounds only show on firm ground, the
+// base (slot vierge_slot, the sand) shows below.
+uniform sampler2D height_tex : filter_linear, repeat_disable;
 uniform int vierge_slot = -1;
 uniform float grid_cells = 8.0;
 uniform bool grid_everywhere = false;
@@ -399,6 +402,19 @@ void fragment() {
 	float F = fbm(wp / 9.0, 37.0, 3);
 	float S = fbm(vec2(wp.x / 5.0 + wp.y / 16.0, wp.y / 22.0), 55.0, 3);
 
+	float h = texture(height_tex, (UV * 256.0 + 12.0) / 280.0).r * 255.0;
+	float firm = smoothstep(134.0, 148.0, h + (vnoise(wp / 22.0, 5.0) - 0.5) * 9.0 + (vnoise(wp / 6.0, 9.0) - 0.5) * 4.0);
+	if (vierge_slot >= 0) {
+		for (int i = 0; i < 8; i++) {
+			if (i != vierge_slot) { w[i] *= firm; }
+		}
+		float painted = 0.0;
+		for (int i = 0; i < 8; i++) {
+			if (i != vierge_slot) { painted += w[i]; }
+		}
+		w[vierge_slot] = max(1.0 - painted, 0.0);
+	}
+
 	float sel[8];
 	float tot = 0.0;
 	for (int i = 0; i < 8; i++) {
@@ -413,7 +429,6 @@ void fragment() {
 		tot += v;
 	}
 	vec3 col = vec3(0.0);
-	float vierge_share = 0.0;
 	if (tot > 0.0) {
 		for (int i = 0; i < 8; i++) {
 			if (sel[i] <= 0.0) {
@@ -421,13 +436,9 @@ void fragment() {
 			}
 			float s = sel[i] / tot;
 			col += shade(i, wp, B, F, S, detail) * s;
-			if (i == vierge_slot) {
-				vierge_share = s;
-			}
 		}
 	} else {
 		col = palette_colors[0].rgb;
-		vierge_share = vierge_slot == 0 ? 1.0 : 0.0;
 	}
 
 	// How the ground under this pixel receives marks: the "marques" of its types, mixed like their colours.
@@ -446,14 +457,12 @@ void fragment() {
 	}
 	col = draw_details(col, wp, UV, fwidth(wp).x, gp);
 
-	// Reference grid: on blank play space only, or everywhere with G (1 px at any zoom).
+	// Reference grid, with G (1 px at any zoom); the water shader draws it over the water.
 	vec2 g = UV * grid_cells;
 	vec2 d = abs(fract(g - 0.5) - 0.5) / fwidth(g);
 	float line = 1.0 - clamp(min(d.x, d.y), 0.0, 1.0);
 	vec2 de = min(UV, 1.0 - UV) / fwidth(UV);
 	float edge = 1.0 - clamp(min(de.x, de.y), 0.0, 1.0);
-	float vg = grid_everywhere ? 1.0 : vierge_share;
-	float boost = (grid_everywhere && vierge_share < 0.5) ? 1.6 : 1.0;
-	float a = max(line * grid_alpha, edge * edge_alpha) * vg * boost;
+	float a = grid_everywhere ? max(line * grid_alpha, edge * edge_alpha) * 1.6 : 0.0;
 	COLOR = vec4(mix(col, grid_color.rgb, a), 1.0);
 }

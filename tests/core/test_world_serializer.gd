@@ -210,7 +210,7 @@ func _filled(p_name: String, p_seed: int, ground: String) -> WorldData:
 func test_aller_retour_v2_a_lidentique():
 	var root := tmp_dir()
 	var s := WorldSession.new(root)
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var b := BrushSettings.new()
 	b.ground_id = "herbe"
 	b.detail_ids = PackedStringArray(["fleurs"])
@@ -243,7 +243,7 @@ func test_aller_retour_v2_a_lidentique():
 func test_session_rouvre_le_calque_actif():
 	var root := tmp_dir()
 	var s := WorldSession.new(root)
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.add_layer("A")
 	var bid := s.add_layer("B")
 	s.set_active_layer(s.world.layers[0].id)
@@ -562,7 +562,7 @@ func test_entree_de_decor_invalide_illisible():
 
 func _races_session() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("Peuples", "4", WorldSession.Template.VIERGE)
+	s.new_world("Peuples", "4", WorldSession.Template.TERRE)
 	return s
 
 
@@ -662,7 +662,7 @@ func test_la_session_recharge_ses_races():
 
 func _sim_session(dir_root: String) -> WorldSession:
 	var s := WorldSession.new(dir_root)
-	s.new_world("Serveur", "7", WorldSession.Template.VIERGE)
+	s.new_world("Serveur", "7", WorldSession.Template.TERRE)
 	return s
 
 

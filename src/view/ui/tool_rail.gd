@@ -8,15 +8,15 @@ signal layers_toggled(open: bool)
 
 const T := EditorUI.Tool
 const FAMILIES := [[T.NAVIGATE], [T.UNLOCK, T.GENERATE], [T.PAINT, T.ERASE, T.FILL, T.SMOOTH],
-		[T.RIVER, T.LAKE, T.PATH], [T.DECOR_PLACE, T.DECOR_BRUSH, T.SELECT], [T.MANNEQUIN]]
+		[T.RIVER, T.WATER, T.PATH], [T.DECOR_PLACE, T.DECOR_BRUSH, T.SELECT], [T.MANNEQUIN]]
 const NAMES := {T.NAVIGATE: "Navigation", T.UNLOCK: "Débloquer un bloc", T.GENERATE: "Générer un bloc",
 		T.PAINT: "Pinceau", T.ERASE: "Gomme", T.FILL: "Remplissage", T.SMOOTH: "Adoucir",
 		T.DECOR_PLACE: "Poser un décor", T.DECOR_BRUSH: "Pinceau de décor", T.SELECT: "Sélection",
-		T.MANNEQUIN: "Mannequin", T.RIVER: "Rivière", T.LAKE: "Lac", T.PATH: "Chemin"}
+		T.MANNEQUIN: "Mannequin", T.RIVER: "Rivière", T.WATER: "Eau", T.PATH: "Chemin"}
 const ICONS := {T.NAVIGATE: "move", T.UNLOCK: "grid-2x2-plus", T.GENERATE: "wand-sparkles", T.PAINT: "brush",
 		T.ERASE: "eraser", T.FILL: "paint-bucket", T.SMOOTH: "droplet", T.DECOR_PLACE: "tree-deciduous",
 		T.DECOR_BRUSH: "paintbrush", T.SELECT: "square-dashed", T.MANNEQUIN: "person-standing",
-		T.RIVER: "river", T.LAKE: "lake", T.PATH: "path"}
+		T.RIVER: "river", T.WATER: "water", T.PATH: "path"}
 const BUTTON := 44.0
 const WIDTH := BUTTON + 12.0 # 6 px of glass on each side
 

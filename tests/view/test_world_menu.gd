@@ -11,7 +11,7 @@ func after_each():
 
 func _menu(world_name := "m") -> WorldMenu:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world(world_name, "1", WorldSession.Template.VIERGE)
+	s.new_world(world_name, "1", WorldSession.Template.TERRE)
 	var w := WorldMenu.new(s)
 	(Engine.get_main_loop() as SceneTree).root.add_child(w)
 	_nodes.append(w)

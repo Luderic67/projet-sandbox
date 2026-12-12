@@ -4,7 +4,7 @@ extends TestCase
 
 func test_la_porte_de_debug_depasse_la_borne_sans_etre_sauvee():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.world.sim.settings.debug_override_count = 40
 	s.step_simulation(0.016)
 	assert_eq(s.world.sim.adventurers.size(), 40)
@@ -14,7 +14,7 @@ func test_la_porte_de_debug_depasse_la_borne_sans_etre_sauvee():
 
 func test_tout_le_monde_se_connecte():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.world.sim.settings.opening_count = 6
 	s.step_simulation(0.016)
 	s.simulation.debug_connect_all()
@@ -23,7 +23,7 @@ func test_tout_le_monde_se_connecte():
 
 func _opened(count: int) -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.world.sim.settings.opening_count = count
 	s.step_simulation(0.016)
 	for a in s.world.sim.adventurers: # everyone offline, whatever their slot
@@ -69,5 +69,5 @@ func test_les_partis_ne_reviennent_pas():
 
 func test_rien_avant_louverture_du_serveur():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	assert_eq(s.simulation.debug_connect_random(3).size(), 0)

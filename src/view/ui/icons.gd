@@ -5,9 +5,9 @@ extends RefCounted
 ## by the caller (modulate). An unknown name gives null.
 
 const DIR := "res://assets/icons/keyline/"
-## Icons drawn for the project in the same style where Keyline has none (palier 2: river, lake, path).
+## Icons drawn for the project in the same style where Keyline has none (palier 2: river, water, path).
 const OWN_DIR := "res://assets/icons/traces/"
-const OWN := ["river", "lake", "path"]
+const OWN := ["river", "water", "path"]
 const BOX := 24.0
 
 ## Every icon the interface uses; each has its file in DIR.

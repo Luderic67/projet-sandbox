@@ -11,7 +11,7 @@ func after_each():
 
 func _view() -> WorldView:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	var v := WorldView.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(v)
 	_nodes.append(v)

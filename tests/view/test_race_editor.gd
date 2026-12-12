@@ -24,7 +24,7 @@ func _ui(s: WorldSession) -> EditorUI:
 
 func _session() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	return s
 
 
@@ -152,7 +152,7 @@ func test_changer_de_monde_reprend_la_premiere_race():
 	var e := _editor(s)
 	e.select(3)
 	s.add_race()
-	s.new_world("n", "2", WorldSession.Template.VIERGE)
+	s.new_world("n", "2", WorldSession.Template.TERRE)
 	assert_eq(e.race_list().item_count, 4)
 	assert_eq(e.selected_id, 1)
 	assert_eq(e.name_edit().text, "Humains")
@@ -190,7 +190,7 @@ func test_l_apercu_cache_ne_travaille_pas():
 
 func test_supprimer_une_race_jouee_demande_confirmation():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.world.sim.settings.opening_count = 4
 	s.step_simulation(0.016)
 	var e := _editor(s)
@@ -214,7 +214,7 @@ func test_supprimer_une_race_jouee_demande_confirmation():
 
 func test_un_seul_joueur_au_singulier():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.world.sim.settings.opening_count = 2
 	s.step_simulation(0.016)
 	var e := _editor(s)

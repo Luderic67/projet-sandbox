@@ -89,7 +89,7 @@ func test_decor_reste_dans_le_bloc_et_espace():
 
 func test_generate_at_remplace_le_decor_du_bloc_et_s_annule_en_une_etape():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.add_layer("A")
 	var coords := s.world.unlocked_coords()
 	var a: Vector2i = coords[0]
@@ -107,7 +107,8 @@ func test_generate_at_remplace_le_decor_du_bloc_et_s_annule_en_une_etape():
 	assert_eq(s.history._undo.size(), steps + 1)
 	assert_false(l.decor.has(ids[0]), "le décor du bloc est remplacé")
 	assert_true(l.decor.has(ids[1]), "le bloc voisin garde le sien")
-	var expected := s.decor_generator.items_for(l, a)
+	var expected := s.decor_generator.items_for(l, a).filter(func(it: DecorItem):
+		return not s.trace_space.blocks_decor(it.pos, s.decor_registry.get_def(it.type_id).pied * it.taille))
 	assert_eq(l.decor.in_chunk(a).size(), expected.size())
 	for it in l.decor.in_chunk(a):
 		assert_true(it.id > ids[1], "nouveaux ids")

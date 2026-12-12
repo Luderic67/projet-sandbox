@@ -67,7 +67,9 @@ func setup(p_world: WorldData, p_decor_registry: DecorTypeRegistry, p_race_parts
 	world.layers_changed.connect(_on_layers_changed)
 	world.chunk_unlocked.connect(_on_chunk_unlocked)
 	world.layer_chunk_changed.connect(_on_chunk_painted)
+	world.height_settled.connect(_on_ground_moved)
 	if state.opened:
+		_dry_arrival()
 		_resume()
 
 
@@ -1088,6 +1090,20 @@ func _repair_paths() -> void:
 
 
 # --- World changes ----------------------------------------------------------------------------------------
+
+## The ground rose or was dug (ADR-0022 §7): nobody stays on the water, nor the arrival point.
+func _on_ground_moved(_area: Rect2) -> void:
+	if not state.opened:
+		return
+	_dry_arrival()
+	_nav_rev = _nav.revision
+	_repair_paths()
+
+
+func _dry_arrival() -> void:
+	if state.arrival != Vector2.INF and HeightMath.is_water(world, state.arrival):
+		state.arrival = _nav.nearest_free(state.arrival)
+
 
 func _index_decor() -> void:
 	_decor_cells.clear()

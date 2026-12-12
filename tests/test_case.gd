@@ -48,6 +48,19 @@ func layer_world() -> LayerData:
 
 
 ## A unique temporary directory under user://test_tmp, created on demand and removed after the test.
+## Digs through the points with the water tool, a second on each: deep water, whatever the speed of the machine.
+func dig(s: WorldSession, points: Array, size: float, seconds := 1.0) -> void:
+	s.begin_dig(size, 2)
+	for i in points.size():
+		var from: Vector2 = points[maxi(i - 1, 0)]
+		var steps := maxi(1, ceili(from.distance_to(points[i]) / (size * 0.3)))
+		for k in range(1, steps + 1):
+			s.dig_to(from.lerp(points[i], float(k) / steps))
+			for n in roundi(seconds * 10.0):
+				s.hold_stroke(0.1)
+	s.end_dig()
+
+
 func tmp_dir() -> String:
 	if _tmp_dir.is_empty():
 		_tmp_dir = "user://test_tmp/%d_%d" % [Time.get_ticks_usec(), randi()]

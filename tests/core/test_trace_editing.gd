@@ -3,7 +3,7 @@ extends TestCase
 
 func _session() -> WorldSession:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.decor_seed(7)
 	s.add_layer("A")
 	return s
@@ -218,9 +218,7 @@ func test_peindre_un_lac_degage_le_decor():
 	var s := _session()
 	var a := _put(s, Vector2(7000, 7000))
 	var b := _put(s, Vector2(7300, 7000))
-	s.begin_water_stroke(200, false)
-	s.water_stroke_to(Vector2(7000, 7000))
-	s.end_water_stroke()
+	dig(s, [Vector2(7000, 7000)], 200)
 	assert_false(_has_decor(s, a))
 	assert_true(_has_decor(s, b))
 	s.undo()

@@ -20,7 +20,7 @@ func _keep(n: Node) -> Node:
 
 func _ui() -> EditorUI:
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.add_layer("A")
 	var view := WorldView.new()
 	var cam := CameraController.new()
@@ -48,11 +48,11 @@ func _trace(ui: EditorUI) -> Trace:
 func test_rail_range_riviere_lac_chemin_entre_sols_et_decor():
 	var r: ToolRail = _keep(ToolRail.new())
 	assert_eq(r.families(), [[T.NAVIGATE], [T.UNLOCK, T.GENERATE], [T.PAINT, T.ERASE, T.FILL, T.SMOOTH],
-			[T.RIVER, T.LAKE, T.PATH], [T.DECOR_PLACE, T.DECOR_BRUSH, T.SELECT], [T.MANNEQUIN], ["layers"]])
-	for t in [T.RIVER, T.LAKE, T.PATH]:
+			[T.RIVER, T.WATER, T.PATH], [T.DECOR_PLACE, T.DECOR_BRUSH, T.SELECT], [T.MANNEQUIN], ["layers"]])
+	for t in [T.RIVER, T.WATER, T.PATH]:
 		assert_not_null(r.tool_button(t).icon)
 	assert_eq(r.tool_button(T.RIVER).tooltip_text, "Rivière")
-	assert_eq(r.tool_button(T.LAKE).tooltip_text, "Lac")
+	assert_eq(r.tool_button(T.WATER).tooltip_text, "Eau")
 	assert_eq(r.tool_button(T.PATH).tooltip_text, "Chemin")
 
 
@@ -64,7 +64,7 @@ func test_reglages_de_chaque_outil():
 			"Cliquez sur la carte pour poser des points. Glissez les points et leurs poignées pour dessiner le cours.")
 	assert_true(p.visible)
 	assert_false(p.kind_box.visible)
-	assert_false(p.lake_box.visible)
+	assert_false(p.colour_box.visible) # no river chosen yet
 	assert_true(p.clear_switch.visible)
 	assert_eq(p.clear_switch.text, "Dégager le décor")
 	assert_eq(p.new_button.text, "Nouvelle rivière")
@@ -84,12 +84,7 @@ func test_reglages_de_chaque_outil():
 	p.kind_segments.changed.emit(1)
 	assert_eq(p.kind_hint.text, "Étroit et tassé, sans ornières. Passerelle de bois sur les rivières.")
 	assert_eq(p.new_button.text, "Nouveau chemin")
-	ui._set_tool(T.LAKE)
-	assert_eq(ui._tool_panel.help_text(),
-			"Peignez l'eau au pinceau. Le lac se creuse loin de ses rives et se raccorde aux rivières.")
-	assert_true(p.lake_box.visible)
-	assert_eq([p.lake_segments.get_button(0).text, p.lake_segments.get_button(1).text], ["Peindre", "Retirer"])
-	assert_false(p.new_button.visible)
+	assert_false(p.colour_box.visible)
 	assert_true(p.clear_switch.visible)
 	p.clear_switch.button_pressed = false
 	assert_false(ui._session.clear_decor)
@@ -164,9 +159,11 @@ func test_barre_des_gestes_selon_l_outil():
 	ui._set_tool(T.RIVER)
 	assert_eq(ui._tool_panel.gestures_text(),
 			"Clic : poser un point · Glisser : déplacer · Suppr : retirer le point · Ctrl+Z : annuler")
-	ui._set_tool(T.LAKE)
-	assert_eq(ui._tool_panel.gestures_text(), "Glisser : peindre · Ctrl+Z : annuler")
+	ui._set_tool(T.WATER)
+	assert_eq(ui._tool_panel.gestures_text(), "Maintenir : creuser · Ctrl+Z : annuler")
 	ui._set_tool(T.PAINT)
+	assert_eq(ui._tool_panel.gestures_text(), "Maintenir : faire monter la terre · Ctrl+Z : annuler")
+	ui._set_tool(T.FILL)
 	assert_eq(ui._tool_panel.gestures_text(), "")
 
 
@@ -179,11 +176,12 @@ func test_gomme_a_la_puce_sentiers_naturels():
 	assert_true(ui.brush_settings().erase_wear)
 
 
-func test_lac_peint_au_glisser():
+func test_eau_creusee_au_glisser():
 	var ui := _ui()
-	ui._set_tool(T.LAKE)
-	ui._trace_press(Vector2(7000, 7000))
-	ui._trace_motion(Vector2(7100, 7000))
-	ui._trace_release(Vector2(7100, 7000))
-	assert_true(ui._session.trace_space.water_at(Vector2(7050, 7000)))
-	assert_eq(ui._session.history.undo_label(), "Peindre un lac")
+	ui._set_tool(T.WATER)
+	ui._water_press(Vector2(7000, 7000))
+	for i in 10:
+		ui._session.hold_stroke(0.1)
+	ui._trace_release(Vector2(7000, 7000))
+	assert_true(ui._session.trace_space.water_at(Vector2(7000, 7000)))
+	assert_eq(ui._session.history.undo_label(), "Creuser l'eau")

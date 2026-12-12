@@ -8,7 +8,7 @@ var _nodes: Array[Node] = []
 
 func before_each():
 	_s = WorldSession.new(tmp_dir())
-	_s.new_world("m", "1", WorldSession.Template.VIERGE)
+	_s.new_world("m", "1", WorldSession.Template.TERRE)
 	_s.world.sim.settings.opening_count = 3
 	_s.step_simulation(0.016)
 	for i in 400:

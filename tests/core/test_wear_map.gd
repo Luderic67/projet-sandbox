@@ -70,7 +70,7 @@ func test_chunk_values_cuit_la_valeur_a_now():
 
 func test_gomme_efface_et_s_annule():
 	var s := WorldSession.new(tmp_dir())
-	s.new_world("m", "1", WorldSession.Template.VIERGE)
+	s.new_world("m", "1", WorldSession.Template.TERRE)
 	s.add_layer("A")
 	var wear := s.simulation.state.wear
 	var now := s.simulation.state.clock.minutes
