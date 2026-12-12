@@ -1,0 +1,8 @@
+{
+  "water_types": [
+    { "id": "mer", "name": "Mer", "couleur": "eau_de_mer", "houle": 1, "rides": 0.2, "courant": 0, "roseaux": 0 },
+    { "id": "lac", "name": "Lac", "couleur": "eau_calme", "houle": 0, "rides": 0.6, "courant": 0, "roseaux": 0 },
+    { "id": "marais", "name": "Marais", "couleur": "eau_marecageuse", "houle": 0, "rides": 0.12, "courant": 0, "roseaux": 1 },
+    { "id": "riviere", "name": "Rivière", "couleur": "eau_claire", "houle": 0, "rides": 0.35, "courant": 1, "roseaux": 0 }
+  ]
+}

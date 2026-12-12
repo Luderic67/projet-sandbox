@@ -1,0 +1,9 @@
+{
+  "water_colours": [
+    { "id": "eau_de_mer", "name": "Eau de mer", "profond": "#102432", "peu_profond": "#346068" },
+    { "id": "eau_claire", "name": "Eau claire", "profond": "#1c404a", "peu_profond": "#56867e" },
+    { "id": "eau_calme", "name": "Eau calme", "profond": "#243c46", "peu_profond": "#445e5e" },
+    { "id": "eau_sale", "name": "Eau sale", "profond": "#30342a", "peu_profond": "#64624a" },
+    { "id": "eau_marecageuse", "name": "Eau marécageuse", "profond": "#222e22", "peu_profond": "#4e583a" }
+  ]
+}
