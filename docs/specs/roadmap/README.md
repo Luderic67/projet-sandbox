@@ -17,9 +17,12 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Outils de debug (mode dev : connecter des aventuriers au hasard) | [Les outils de debug](../debug/README.md) | **En vérification** |
 | | Grande échelle (milliers d'aventuriers, temps accéléré) | — | Plus tard |
 | | Monstres | — | Plus tard |
+| | Refonte des pensées des aventuriers (plus profondes, et plus légères à l'écran) ⁹ | — | Plus tard |
 | **C. Les règles** | Stats personnalisées | — | Plus tard |
 | | Races · apparence (éditeur de races, personnages, groupes) ³ | [Les races](../races/README.md) | **En vérification** |
 | | Races · règles (stats et bonus raciaux) | — | Plus tard |
+| | Refonte des personnages et de la création des races ¹⁰ | — | À spécifier |
+| | Statistiques sur tous les éléments (décors et autres : chacun a ses stats, visibles par le joueur) | — | À spécifier |
 | | Combat au tour par tour | — | Plus tard |
 | | Éditeur de sorts et labo de combat | — | Plus tard |
 | | Classes | — | Plus tard |
@@ -38,6 +41,7 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 | | Groupes et guildes | — | Plus tard |
 | **Interface** | Charte et refonte (rail d'outils, dock des menus, fenêtres, pile de messages) ⁵ | [L'interface](../interface/README.md) | **En vérification** |
 | | Fondu de brume en bordure de carte (brume, points du vide, ombres de nuages, pinceau assorti) | [La bordure du monde](../bordure/README.md) | Fait |
+| | QOL, correctifs et UI (menu pause, menu réglages, mode normal hors édition, aventuriers bloqués, décors qui clignotent, chasse aux bugs) ¹¹ | — | À spécifier |
 | | Versions des cartes (faire des versions, les revoir, les publier) ⁶ | — | Plus tard |
 | Hors phase | Relief sculptable (collines, falaises) | — | Repoussé |
 
@@ -56,3 +60,9 @@ Le jeu se construit par **petits paliers**, chacun testable de lui-même. On ne 
 ⁷ Le palier vient après la phase B : l'eau arrête les aventuriers, qui passent par les ponts. Les sentiers naturels (idée de l'utilisateur, 2026-12-09) font partie du même palier, à sa demande.
 
 ⁸ Idée de l'utilisateur (carte « Water System and Island » du kanban, 2026-12-09), choisie comme palier suivant le 2026-12-10, avant les zones.
+
+⁹ Demandé par l'utilisateur le 2026-12-12 : les pensées actuelles sont trop superficielles. À revoir quand le jeu aura plus de contenu sur lequel s'appuyer, avec une refonte visuelle pour ne pas surcharger l'interface (à spécifier en détail).
+
+¹⁰ Demandé par l'utilisateur le 2026-12-12 : le rendu actuel des personnages et de l'éditeur de races n'est pas assez identitaire ni assez soigné, et paraît cheap à côté du reste du jeu. Il est à refaire entièrement.
+
+¹¹ Demandé par l'utilisateur le 2026-12-12. Le mode normal permet de se balader et d'interagir avec les éléments et les joueurs sans être en édition de carte ni ouvrir le menu Joueurs. Les autres points se spécifient ensemble pendant le palier.
