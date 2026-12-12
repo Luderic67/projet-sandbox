@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-PC game for Steam, built with Godot 4.7.2 in GDScript (Compatibility renderer), played with mouse and keyboard on a desktop screen. The interface is built in Godot. The HTML mockups in `.superpowers/brainstorm/` and `docs/maquettes/` are design references only. "web" above is the nearest value the schema offers for a desktop, mouse-driven interface. It is not a web product.
+PC game for Steam, built with Godot 4.7.2 in GDScript (Compatibility renderer), played with mouse and keyboard on a desktop screen. The interface is built in Godot. The HTML mockups in `docs/maquettes/` are design references only. "web" above is the nearest value the schema offers for a desktop, mouse-driven interface. It is not a web product.
 
 ## Users
 
