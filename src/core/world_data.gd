@@ -17,6 +17,10 @@ signal layer_trace_changed(layer_id: int, id: int)
 signal layer_water_changed(layer_id: int, c: Vector2i, area: Rect2)
 ## The races of the world changed: added, removed, renamed or edited (ADR-0016).
 signal races_changed
+## The height of the ground changed inside the rectangle (ADR-0022), also while a stroke is in progress (the view).
+signal height_changed(area: Rect2)
+## Same, once the stroke is over, or after an undo: what follows the ground (navigation, arrival) updates here.
+signal height_settled(area: Rect2)
 
 const CHUNK_SIZE := 1024
 const TEXELS_PER_CHUNK := 256
@@ -35,6 +39,7 @@ var races: Array[RaceDef] = []
 var sim := SimState.new()
 
 var _unlocked: Dictionary = {} # Vector2i -> true
+var _heights := {} # Vector2i -> HeightChunk, one per unlocked chunk
 var _next_layer_id := 1
 var _next_folder_id := 1
 var _next_decor_id := 1
@@ -46,8 +51,8 @@ var _relays: Dictionary = {} # LayerData -> Callable
 var _decor_relays: Dictionary = {} # LayerData -> Callable
 
 
-## Unlocks the 4 × 4 chunks at the centre; no layer.
-static func create_new(p_name: String, p_seed: int) -> WorldData:
+## Unlocks the 4 × 4 chunks at the centre, at the given ground height (firm ground by default); no layer.
+static func create_new(p_name: String, p_seed: int, height := HeightMath.LAND) -> WorldData:
 	var w := WorldData.new()
 	w.world_name = p_name
 	w.world_seed = p_seed
@@ -55,6 +60,7 @@ static func create_new(p_name: String, p_seed: int) -> WorldData:
 	for y in range(start, start + START_UNLOCKED):
 		for x in range(start, start + START_UNLOCKED):
 			w._unlocked[Vector2i(x, y)] = true
+			w._heights[Vector2i(x, y)] = HeightChunk.create(Vector2i(x, y), height)
 	return w
 
 
@@ -99,18 +105,43 @@ func unlock_chunk(c: Vector2i) -> bool:
 	if not can_unlock(c):
 		return false
 	_unlocked[c] = true
+	_heights[c] = HeightChunk.create(c, HeightMath.OCEAN)
 	chunk_unlocked.emit(c)
 	return true
 
 
 func lock_chunk(c: Vector2i) -> void:
 	if _unlocked.erase(c):
+		_heights.erase(c)
 		chunk_locked.emit(c)
 
 
 ## Used by the loader: no signal.
 func add_unlocked(c: Vector2i) -> void:
 	_unlocked[c] = true
+	_heights[c] = HeightChunk.create(c, HeightMath.OCEAN)
+
+
+# --- Height of the ground (ADR-0022) ----------------------------------------------------------------------
+
+## Null on a locked chunk.
+func get_height(c: Vector2i) -> HeightChunk:
+	return _heights.get(c)
+
+
+## Replaces the height of an unlocked chunk. No signal: call notify_height() once everything is in place.
+func set_height(c: Vector2i, h: HeightChunk) -> void:
+	if _unlocked.has(c):
+		_heights[c] = h
+
+
+func notify_height(area: Rect2) -> void:
+	height_changed.emit(area)
+	height_settled.emit(area)
+
+
+static func chunk_rect(c: Vector2i) -> Rect2:
+	return Rect2(Vector2(c) * CHUNK_SIZE, Vector2.ONE * CHUNK_SIZE)
 
 
 ## Sorted by y, then x.
